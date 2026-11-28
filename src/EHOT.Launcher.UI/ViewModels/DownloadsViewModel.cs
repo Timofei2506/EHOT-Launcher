@@ -172,7 +172,7 @@ public sealed partial class DownloadsViewModel : ViewModelBase
 
         foreach (var row in visible)
         {
-            row.Finalize();
+            row.FinalizeRow();
         }
 
         InstallGroups.Clear();
@@ -368,7 +368,7 @@ public sealed partial class DownloadGroupRow : ObservableObject
         return new DownloadGroupRow(key, "Прочее", "IconDownload", key);
     }
 
-    public void Finalize()
+    public void FinalizeRow()
     {
         Fraction = TotalBytes > 0 ? Math.Clamp((double)ReceivedBytes / TotalBytes, 0, 1) : 0;
         PercentText = TotalBytes > 0 ? $"{(int)Math.Round(Fraction * 100)}%" : "";
