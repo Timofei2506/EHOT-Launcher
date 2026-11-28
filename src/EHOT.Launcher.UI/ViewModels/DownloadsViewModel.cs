@@ -36,6 +36,8 @@ public sealed partial class DownloadsViewModel : ViewModelBase
 
     public ObservableCollection<DownloadSnapshot> Active { get; } = [];
 
+    public ObservableCollection<DownloadGroupRow> InstallGroups { get; } = [];
+
     public ObservableCollection<DownloadHistoryEntry> History { get; } = [];
 
     [ObservableProperty]
@@ -44,11 +46,26 @@ public sealed partial class DownloadsViewModel : ViewModelBase
     [ObservableProperty]
     private double _totalSpeed;
 
+    /// <summary>Совокупный прогресс активных загрузок (0..1) по файлам с известным размером.</summary>
+    [ObservableProperty]
+    private double _overallFraction;
+
+    [ObservableProperty]
+    private string _overallText = "Нет активных загрузок";
+
+    [ObservableProperty]
+    private string _percentText = "";
+
+    public bool HasInstallGroups => InstallGroups.Count > 0;
+
     public override async Task OnNavigatedToAsync(CancellationToken ct = default)
     {
         _timer.Start();
         Refresh();
-        await Task.CompletedTask;
+        if (History.Count == 0)
+        {
+            await LoadHistoryAsync().ConfigureAwait(true);
+        }
     }
 
     public override Task OnNavigatedFromAsync()
@@ -78,6 +95,152 @@ public sealed partial class DownloadsViewModel : ViewModelBase
         Summary = running == 0 && queued == 0
             ? "Нет активных загрузок"
             : $"Активных: {running} · В очереди: {queued} · {Converters.BytesToHumanConverter.Format((long)TotalSpeed)}/с";
+
+        RebuildGroups(snapshot);
+
+        var known = snapshot.Where(s => s.TotalBytes is > 0).ToList();
+        var totalBytes = known.Sum(s => s.TotalBytes!.Value);
+        var received = known.Sum(s => s.BytesReceived);
+        OverallFraction = totalBytes > 0 ? Math.Clamp((double)received / totalBytes, 0, 1) : 0;
+        PercentText = totalBytes > 0 ? $"{(int)Math.Round(OverallFraction * 100)}%" : "";
+        OverallText = running == 0 && queued == 0
+            ? "Нет активных загрузок"
+            : totalBytes > 0
+                ? $"{Converters.BytesToHumanConverter.Format(received)} из {Converters.BytesToHumanConverter.Format(totalBytes)} · {Converters.BytesToHumanConverter.Format((long)TotalSpeed)}/с"
+                : $"Загружается файлов: {running + queued} · {Converters.BytesToHumanConverter.Format((long)TotalSpeed)}/с";
+    }
+
+    /// <summary>Группирует плоскую очередь по логическим установкам: версия (клиент+библиотеки+нативы+ассеты), лоадер, Java, контент, .mrpack.</summary>
+    private void RebuildGroups(IReadOnlyList<DownloadSnapshot> snapshot)
+    {
+        var groups = new List<DownloadGroupRow>();
+        foreach (var item in snapshot)
+        {
+            if (item.State is DownloadState.Cancelled)
+            {
+                continue;
+            }
+
+            var rawGroup = string.IsNullOrWhiteSpace(item.Group) ? "other" : item.Group;
+            var key = EffectiveGroupKey(rawGroup);
+            var row = groups.FirstOrDefault(g => g.Key == key);
+            if (row is null)
+            {
+                row = DownloadGroupRow.For(key);
+                groups.Add(row);
+            }
+
+            row.RawGroups.Add(rawGroup);
+            row.FilesTotal++;
+            if (item.State == DownloadState.Completed)
+            {
+                row.FilesDone++;
+            }
+            else if (item.State == DownloadState.Failed)
+            {
+                row.HasError = true;
+                row.ErrorText = item.Error;
+            }
+            else if (item.State == DownloadState.Paused)
+            {
+                row.HasPaused = true;
+            }
+            else if (item.State is DownloadState.Running or DownloadState.Verifying or DownloadState.Queued)
+            {
+                row.IsActive = true;
+            }
+
+            if (item.TotalBytes is > 0)
+            {
+                row.TotalBytes += item.TotalBytes.Value;
+                row.ReceivedBytes += Math.Min(item.BytesReceived, item.TotalBytes.Value);
+            }
+
+            if (item.State == DownloadState.Running)
+            {
+                row.Speed += item.BytesPerSecond;
+            }
+        }
+
+        // Показываем только то, что видно имеет смысл: активное или упавшее. Полностью
+        // завершённые установки исчезают в историю.
+        var visible = groups
+            .Where(g => g.IsActive || g.HasError || (g.FilesTotal > 0 && g.FilesDone < g.FilesTotal))
+            .OrderByDescending(g => g.IsActive)
+            .ThenBy(g => g.Label, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        foreach (var row in visible)
+        {
+            row.Finalize();
+        }
+
+        InstallGroups.Clear();
+        foreach (var row in visible)
+        {
+            InstallGroups.Add(row);
+        }
+
+        OnPropertyChanged(nameof(HasInstallGroups));
+    }
+
+    private static string EffectiveGroupKey(string raw)
+    {
+        if (raw.StartsWith("install-", StringComparison.OrdinalIgnoreCase))
+        {
+            return "version:" + raw["install-".Length..];
+        }
+
+        if (raw.StartsWith("assets-", StringComparison.OrdinalIgnoreCase))
+        {
+            return "version:" + raw["assets-".Length..];
+        }
+
+        if (raw.StartsWith("loader-", StringComparison.OrdinalIgnoreCase))
+        {
+            return "loader:" + raw["loader-".Length..];
+        }
+
+        if (raw.Equals("optifine", StringComparison.OrdinalIgnoreCase))
+        {
+            return "optifine";
+        }
+
+        if (raw.Equals("java", StringComparison.OrdinalIgnoreCase))
+        {
+            return "java";
+        }
+
+        if (raw.StartsWith("content-", StringComparison.OrdinalIgnoreCase))
+        {
+            return "content:" + raw["content-".Length..];
+        }
+
+        if (raw.StartsWith("mrpack-", StringComparison.OrdinalIgnoreCase))
+        {
+            return "mrpack:" + raw["mrpack-".Length..];
+        }
+
+        if (raw.Equals("mrpack", StringComparison.OrdinalIgnoreCase))
+        {
+            return "mrpack";
+        }
+
+        return raw;
+    }
+
+    [RelayCommand]
+    private void CancelGroup(DownloadGroupRow? row)
+    {
+        if (row is null)
+        {
+            return;
+        }
+
+        foreach (var raw in row.RawGroups)
+        {
+            _downloads.CancelGroup(raw);
+        }
     }
 
     [RelayCommand]
@@ -99,4 +262,127 @@ public sealed partial class DownloadsViewModel : ViewModelBase
 
     [RelayCommand]
     private void Cancel(DownloadSnapshot snapshot) => _downloads.Cancel(snapshot.Id);
+}
+
+/// <summary>Одна логическая установка в очереди: версия, лоадер, Java, контент или сборка.</summary>
+public sealed partial class DownloadGroupRow : ObservableObject
+{
+    private DownloadGroupRow(string key, string label, string iconKey, string subtitle)
+    {
+        Key = key;
+        Label = label;
+        IconKey = iconKey;
+        Subtitle = subtitle;
+    }
+
+    public string Key { get; }
+
+    public string Label { get; }
+
+    public string IconKey { get; }
+
+    public string Subtitle { get; }
+
+    public HashSet<string> RawGroups { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    public int FilesTotal { get; set; }
+
+    public int FilesDone { get; set; }
+
+    public bool IsActive { get; set; }
+
+    public bool HasError { get; set; }
+
+    public bool HasPaused { get; set; }
+
+    public string? ErrorText { get; set; }
+
+    public long TotalBytes { get; set; }
+
+    public long ReceivedBytes { get; set; }
+
+    public double Speed { get; set; }
+
+    [ObservableProperty]
+    private double _fraction;
+
+    [ObservableProperty]
+    private string _percentText = "";
+
+    [ObservableProperty]
+    private string _detailText = "";
+
+    [ObservableProperty]
+    private string _speedText = "—";
+
+    [ObservableProperty]
+    private string _filesText = "";
+
+    [ObservableProperty]
+    private string _stateLabel = "В очереди";
+
+    [ObservableProperty]
+    private bool _canCancel = true;
+
+    public static DownloadGroupRow For(string key)
+    {
+        if (key.StartsWith("version:", StringComparison.OrdinalIgnoreCase))
+        {
+            var id = key["version:".Length..];
+            return new DownloadGroupRow(key, $"Версия {id}", "IconCube", "Клиент, библиотеки, нативы и ассеты");
+        }
+
+        if (key.StartsWith("loader:", StringComparison.OrdinalIgnoreCase))
+        {
+            var id = key["loader:".Length..];
+            return new DownloadGroupRow(key, $"Загрузчик {id}", "IconPuzzle", "Fabric / Forge / OptiFine");
+        }
+
+        if (key.Equals("optifine", StringComparison.OrdinalIgnoreCase))
+        {
+            return new DownloadGroupRow(key, "OptiFine", "IconPuzzle", "Оптимизация графики");
+        }
+
+        if (key.Equals("java", StringComparison.OrdinalIgnoreCase))
+        {
+            return new DownloadGroupRow(key, "Java Runtime", "IconDownload", "Платформа для запуска игры");
+        }
+
+        if (key.StartsWith("content:", StringComparison.OrdinalIgnoreCase))
+        {
+            var id = key["content:".Length..];
+            return new DownloadGroupRow(key, "Моды и ресурсы", "IconPuzzle", $"Профиль {id}");
+        }
+
+        if (key.StartsWith("mrpack:", StringComparison.OrdinalIgnoreCase))
+        {
+            var id = key["mrpack:".Length..];
+            return new DownloadGroupRow(key, "Импорт .mrpack", "IconBox", id);
+        }
+
+        if (key.Equals("mrpack", StringComparison.OrdinalIgnoreCase))
+        {
+            return new DownloadGroupRow(key, "Импорт .mrpack", "IconBox", "Сборка из архива Modrinth");
+        }
+
+        return new DownloadGroupRow(key, "Прочее", "IconDownload", key);
+    }
+
+    public void Finalize()
+    {
+        Fraction = TotalBytes > 0 ? Math.Clamp((double)ReceivedBytes / TotalBytes, 0, 1) : 0;
+        PercentText = TotalBytes > 0 ? $"{(int)Math.Round(Fraction * 100)}%" : "";
+        FilesText = $"{FilesDone} из {FilesTotal} файлов";
+        SpeedText = Speed > 0 ? Converters.BytesToHumanConverter.Format((long)Speed) + "/с" : "—";
+        DetailText = TotalBytes > 0
+            ? $"{Converters.BytesToHumanConverter.Format(ReceivedBytes)} из {Converters.BytesToHumanConverter.Format(TotalBytes)}"
+            : "Размер неизвестен";
+
+        StateLabel = HasError ? "Ошибка"
+            : HasPaused ? "Пауза"
+            : Fraction >= 1 ? "Проверяется / готово"
+            : IsActive ? "Загружается"
+            : "В очереди";
+        CanCancel = IsActive;
+    }
 }

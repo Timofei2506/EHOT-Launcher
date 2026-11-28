@@ -47,11 +47,11 @@ public sealed class NavigationService(IServiceProvider services, ILogger<Navigat
         new("news", "Новости", "IconNews", typeof(NewsViewModel)),
         new("servers", "Серверы", "IconServer", typeof(ServersViewModel)),
         new("builds", "Сборки", "IconBox", typeof(BuildsViewModel)),
+        new("downloads", "Загрузки", "IconDownload", typeof(DownloadsViewModel)),
         new("settings", "Настройки", "IconSettings", typeof(SettingsViewModel)),
 
         // Скрытые, но рабочие разделы: открываются из настроек/аккаунта/обновления.
         new("accounts", "Аккаунт", "IconUser", typeof(AccountsViewModel), IsPrimary: false),
-        new("downloads", "Загрузки", "IconDownload", typeof(DownloadsViewModel), IsPrimary: false),
         new("network", "Game Network", "IconNetwork", typeof(GameNetworkViewModel), IsPrimary: false),
         new("import", "Импорт", "IconImport", typeof(ImportViewModel), IsPrimary: false)
     ];

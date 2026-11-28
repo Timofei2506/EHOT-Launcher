@@ -141,7 +141,6 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 
         // Аккаунт не пункт рельса: подсветку не переносим, текущий раздел остаётся как есть.
         if (string.Equals(key, "accounts", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(key, "downloads", StringComparison.OrdinalIgnoreCase)
             || string.Equals(key, "import", StringComparison.OrdinalIgnoreCase)
             || string.Equals(key, "network", StringComparison.OrdinalIgnoreCase))
         {
