@@ -16,6 +16,7 @@ public sealed record CreateProfileRequest
     public int MemoryMb { get; init; } = 4096;
     public string? ModpackId { get; init; }
     public string? BaseDirectory { get; init; }
+    public string? JavaPath { get; init; }
 }
 
 /// <summary>Управление игровыми профилями: независимые папки, клонирование, удаление с подтверждением.</summary>
@@ -87,6 +88,7 @@ public sealed class ProfileManager(
             AllocatedMemoryMb = request.MemoryMb,
             AccountId = request.AccountId,
             ModpackId = request.ModpackId,
+            JavaPath = request.JavaPath,
             CreatedAt = DateTimeOffset.UtcNow
         };
 

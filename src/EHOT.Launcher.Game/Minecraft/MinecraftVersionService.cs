@@ -53,6 +53,33 @@ public sealed class MinecraftVersionService(
     private static VersionManifestDto? _cached;
     private static DateTimeOffset _cachedAt;
 
+    /// <summary>Манифест сначала с официального Mojang, при недоступности — с зеркала BMCLAPI.</summary>
+    private async Task<VersionManifestDto?> FetchManifestAsync(CancellationToken ct)
+    {
+        var official = await http.GetJsonAsync<VersionManifestDto>(new Uri(ManifestUrl), ct: ct).ConfigureAwait(false);
+        if (official is not null && official.Versions.Count > 0)
+        {
+            return official;
+        }
+
+        log.Warn("Minecraft", "Манифест Mojang недоступен, пробую зеркало BMCLAPI.");
+        try
+        {
+            var mirror = await http.GetJsonAsync<VersionManifestDto>(MojangMirror.ManifestMirror, ct: ct).ConfigureAwait(false);
+            if (mirror is not null && mirror.Versions.Count > 0)
+            {
+                log.Info("Minecraft", "Манифест версий получен с зеркала BMCLAPI.");
+                return mirror;
+            }
+        }
+        catch (Exception ex)
+        {
+            log.Warn("Minecraft", "Зеркало BMCLAPI не ответило.", ex);
+        }
+
+        return null;
+    }
+
     public async Task<OperationResult<VersionManifestDto>> GetManifestAsync(bool forceRefresh = false, CancellationToken ct = default)
     {
         await Gate.WaitAsync(ct).ConfigureAwait(false);
@@ -63,12 +90,12 @@ public sealed class MinecraftVersionService(
                 return OperationResult<VersionManifestDto>.Ok(_cached);
             }
 
-            var manifest = await http.GetJsonAsync<VersionManifestDto>(new Uri(ManifestUrl), ct: ct).ConfigureAwait(false);
+            var manifest = await FetchManifestAsync(ct).ConfigureAwait(false);
             if (manifest is null || manifest.Versions.Count == 0)
             {
                 return _cached is not null
                     ? OperationResult<VersionManifestDto>.Ok(_cached) // используем устаревший кэш вместо ошибки
-                    : OperationResult<VersionManifestDto>.Fail(ErrorCode.Network, "Не удалось получить список версий Minecraft.");
+                    : OperationResult<VersionManifestDto>.Fail(ErrorCode.Network, "Не удалось получить список версий Minecraft. Проверьте соединение.");
             }
 
             _cached = manifest;
@@ -132,9 +159,23 @@ public sealed class MinecraftVersionService(
             return OperationResult<VersionDto>.Fail(summary.Code, summary.Message ?? string.Empty);
         }
 
+        async Task<VersionDto?> FetchDtoAsync(Uri uri) =>
+            await http.GetJsonAsync<VersionDto>(uri, ct: ct).ConfigureAwait(false);
+
         try
         {
-            var dto = await http.GetJsonAsync<VersionDto>(new Uri(summary.Value!.Url), ct: ct).ConfigureAwait(false);
+            var primary = new Uri(summary.Value!.Url);
+            var dto = await FetchDtoAsync(primary).ConfigureAwait(false);
+            if (dto is null && MojangMirror.ToMirror(primary) is { } mirror)
+            {
+                log.Warn("Minecraft", $"version.json для {versionId} не скачался с Mojang, пробую зеркало BMCLAPI.");
+                dto = await FetchDtoAsync(mirror).ConfigureAwait(false);
+                if (dto is not null)
+                {
+                    log.Info("Minecraft", $"version.json для {versionId} получен с зеркала BMCLAPI.");
+                }
+            }
+
             if (dto is null)
             {
                 return OperationResult<VersionDto>.Fail(ErrorCode.Network, $"Не удалось скачать version.json для {versionId}.");

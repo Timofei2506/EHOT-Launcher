@@ -91,6 +91,13 @@ public interface IForeignGameFilesService
     /// Никогда не бросает наружу — любая ошибка означает «просто не подтянулось».
     /// </summary>
     Task<(int Linked, int Copied)> LinkMissingAsync(string destinationMinecraftDirectory, string versionId, CancellationToken ct = default);
+
+    /// <summary>
+    /// То же самое, но из конкретного локального каталога (а не из чужих лаунчеров):
+    /// подтягивает ассеты и библиотеки целиком и папки versions/&lt;id&gt; для каждого переданного id.
+    /// Используется для синхронизации глобальной установки лаунчера в инстанс профиля перед запуском.
+    /// </summary>
+    Task<(int Linked, int Copied)> LinkMissingFromAsync(string sourceMinecraftDirectory, string destinationMinecraftDirectory, IReadOnlyList<string> versionIds, CancellationToken ct = default);
 }
 
 public sealed class ForeignGameFilesService(ILogService log) : IForeignGameFilesService
@@ -389,6 +396,46 @@ public sealed class ForeignGameFilesService(ILogService log) : IForeignGameFiles
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 log.Warn("ForeignGameFiles", $"Не удалось подтянуть файлы из других лаунчеров: {ex.Message}");
+            }
+
+            return (linked, copied);
+        }, ct);
+
+    public Task<(int Linked, int Copied)> LinkMissingFromAsync(string sourceMinecraftDirectory, string destinationMinecraftDirectory, IReadOnlyList<string> versionIds, CancellationToken ct = default)
+        => Task.Run(() =>
+        {
+            var linked = 0;
+            var copied = 0;
+            var skipped = 0;
+            var failed = 0;
+            try
+            {
+                if (!Directory.Exists(sourceMinecraftDirectory) || string.Equals(
+                        Path.GetFullPath(sourceMinecraftDirectory).TrimEnd(Path.DirectorySeparatorChar),
+                        Path.GetFullPath(destinationMinecraftDirectory).TrimEnd(Path.DirectorySeparatorChar),
+                        StringComparison.OrdinalIgnoreCase))
+                {
+                    return (0, 0);
+                }
+
+                MergeTree(Path.Combine(sourceMinecraftDirectory, "assets"), Path.Combine(destinationMinecraftDirectory, "assets"), ct,
+                    ref linked, ref copied, ref skipped, ref failed);
+                MergeTree(Path.Combine(sourceMinecraftDirectory, "libraries"), Path.Combine(destinationMinecraftDirectory, "libraries"), ct,
+                    ref linked, ref copied, ref skipped, ref failed);
+                foreach (var versionId in versionIds.Where(v => !string.IsNullOrWhiteSpace(v)).Distinct(StringComparer.OrdinalIgnoreCase))
+                {
+                    MergeTree(Path.Combine(sourceMinecraftDirectory, "versions", versionId), Path.Combine(destinationMinecraftDirectory, "versions", versionId), ct,
+                        ref linked, ref copied, ref skipped, ref failed);
+                }
+
+                if (linked + copied > 0)
+                {
+                    log.Info("ForeignGameFiles", $"Синхронизация глобальной установки в инстанс: ссылок {linked}, копий {copied}, пропущено {skipped}, ошибок {failed}");
+                }
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                log.Warn("ForeignGameFiles", $"Не удалось синхронизировать файлы в инстанс: {ex.Message}");
             }
 
             return (linked, copied);

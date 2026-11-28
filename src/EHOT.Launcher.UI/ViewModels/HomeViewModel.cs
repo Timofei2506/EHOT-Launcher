@@ -7,10 +7,12 @@ using EHOT.Launcher.Content;
 using EHOT.Launcher.Core.Diagnostics;
 using EHOT.Launcher.Core.Models;
 using EHOT.Launcher.Core.Results;
+using EHOT.Launcher.Game.Import;
 using EHOT.Launcher.Game.Install;
 using EHOT.Launcher.Game.Launch;
 using EHOT.Launcher.Game.Minecraft;
 using EHOT.Launcher.Game.Profiles;
+using EHOT.Launcher.Game.Runtimes;
 using EHOT.Launcher.Storage;
 using EHOT.Launcher.UI.Services;
 
@@ -32,6 +34,8 @@ public sealed partial class HomeViewModel : ViewModelBase, INavigationAware
     private readonly ILoaderInstaller _loaders;
     private readonly IProfileManager _profiles;
     private readonly OptiFineInstaller _optifine;
+    private readonly JavaRuntimeManager _javaManager;
+    private readonly IForeignGameFilesService _foreign;
     private IReadOnlyList<VersionSummary> _allVersions = [];
     private string? _latestRelease;
 
@@ -48,7 +52,9 @@ public sealed partial class HomeViewModel : ViewModelBase, INavigationAware
         IGameInstaller installer,
         ILoaderInstaller loaders,
         IProfileManager profiles,
-        OptiFineInstaller optifine)
+        OptiFineInstaller optifine,
+        JavaRuntimeManager javaManager,
+        IForeignGameFilesService foreign)
     {
         _state = state;
         _launcher = launcher;
@@ -63,6 +69,8 @@ public sealed partial class HomeViewModel : ViewModelBase, INavigationAware
         _loaders = loaders;
         _profiles = profiles;
         _optifine = optifine;
+        _javaManager = javaManager;
+        _foreign = foreign;
 
         _launcher.SessionEnded += OnSessionEnded;
         _state.Changed += () => Dispatcher.UIThread.Post(Refresh);
@@ -461,10 +469,31 @@ public sealed partial class HomeViewModel : ViewModelBase, INavigationAware
                 launchVersionId = installed.Value!;
             }
 
+            // Java качается вместе с версией: если на машине нет нужной — лаунчер скачивает
+            // официальный Adoptium JRE до первого запуска (и запоминает путь в профиле).
+            var resolvedForJava = await _versions.ResolveAsync(launchVersionId, Path.Combine(_state.MinecraftRoot, "versions")).ConfigureAwait(true);
+            var javaMajor = resolvedForJava.IsSuccess && resolvedForJava.Value!.JavaMajorVersion > 0
+                ? resolvedForJava.Value.JavaMajorVersion
+                : 21;
+            var javaBase = InstallProgress;
+            var javaProgress = new Progress<JavaProgress>(p =>
+            {
+                InstallProgress = Math.Clamp(javaBase + ((1 - javaBase) * p.Fraction), 0, 1);
+                InstallStatus = p.Detail is null
+                    ? $"Java Runtime · {p.Stage}"
+                    : $"Java Runtime · {p.Stage} · {p.Detail}";
+            });
+            var java = await _javaManager.EnsureJavaAsync(javaMajor, allowDownload: true, progress: javaProgress).ConfigureAwait(true);
+            if (!java.IsSuccess)
+            {
+                _toasts.Error("Java не установлена", java.Message ?? $"Не удалось подготовить Java {javaMajor}.");
+                return;
+            }
+
             InstallProgress = 1;
             InstallStatus = "Запускаю игру…";
 
-            var profile = await FindOrCreateProfileAsync(account, version.Id, launchVersionId, launchLoader, loaderVersion).ConfigureAwait(true);
+            var profile = await FindOrCreateProfileAsync(account, version.Id, launchVersionId, launchLoader, loaderVersion, java.Value!.JavaPath).ConfigureAwait(true);
             if (profile is null)
             {
                 return;
@@ -483,6 +512,25 @@ public sealed partial class HomeViewModel : ViewModelBase, INavigationAware
             if (session.Value!.IsOffline)
             {
                 _toasts.Warning("Локальный профиль", "Официальные серверы недоступны: игра запустится оффлайн.");
+            }
+
+            // Инстанс профиля запускается из своей папки: подтягиваем туда общую установку
+            // (versions/<id>, libraries, assets) — жёсткими ссылками, без дублирования места.
+            try
+            {
+                var syncVersions = new List<string> { launchVersionId };
+                var resolvedBase = resolvedForJava.IsSuccess ? resolvedForJava.Value : null;
+                if (resolvedBase is not null
+                    && !string.Equals(resolvedBase.BaseVersionId, launchVersionId, StringComparison.OrdinalIgnoreCase))
+                {
+                    syncVersions.Add(resolvedBase.BaseVersionId);
+                }
+
+                await _foreign.LinkMissingFromAsync(_state.MinecraftRoot, profile.InstanceDirectory, syncVersions).ConfigureAwait(true);
+            }
+            catch (Exception ex)
+            {
+                _log.Warn("Launch", $"Не удалось синхронизировать файлы инстанса: {ex.Message}");
             }
 
             var result = await _launcher.LaunchAsync(profile, account, session.Value.AccessToken).ConfigureAwait(true);
@@ -505,11 +553,20 @@ public sealed partial class HomeViewModel : ViewModelBase, INavigationAware
         }
     }
 
-    private async Task<GameProfile?> FindOrCreateProfileAsync(AccountInfo account, string baseVersion, string launchVersionId, LoaderKind loader, string? loaderVersion)
+    private async Task<GameProfile?> FindOrCreateProfileAsync(AccountInfo account, string baseVersion, string launchVersionId, LoaderKind loader, string? loaderVersion, string? javaPath)
     {
         var existing = _state.Profiles.FirstOrDefault(p => string.Equals(p.MinecraftVersion, launchVersionId, StringComparison.OrdinalIgnoreCase));
         if (existing is not null)
         {
+            // У старых профилей путь к Java не сохранялся — дозаписываем, чтобы игра запускалась.
+            if (javaPath is not null && (string.IsNullOrEmpty(existing.JavaPath) || !File.Exists(existing.JavaPath)))
+            {
+                var updated = existing with { JavaPath = javaPath };
+                var saved = await _profiles.UpdateAsync(updated).ConfigureAwait(true);
+                existing = saved.IsSuccess ? saved.Value! : updated;
+                await _state.RefreshProfilesAsync().ConfigureAwait(true);
+            }
+
             return existing;
         }
 
@@ -524,7 +581,8 @@ public sealed partial class HomeViewModel : ViewModelBase, INavigationAware
             Loader = loader,
             LoaderVersion = loaderVersion,
             AccountId = account.Id,
-            MemoryMb = 4096
+            MemoryMb = 4096,
+            JavaPath = javaPath
         }).ConfigureAwait(true);
 
         if (!created.IsSuccess)

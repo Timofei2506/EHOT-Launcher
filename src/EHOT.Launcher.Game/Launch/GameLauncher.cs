@@ -49,6 +49,7 @@ public sealed class GameLauncher(
     IProcessRunner processRunner,
     ILaunchHistoryRepository history,
     IProfileRepository profiles,
+    Runtimes.JavaRuntimeManager javaManager,
     ILogService log) : IGameLauncher
 {
     private readonly ConcurrentDictionary<string, RunningGame> _running = new(StringComparer.Ordinal);
@@ -98,12 +99,31 @@ public sealed class GameLauncher(
                 $"Установка не завершена: отсутствует {missing.Count} файл(ов). Повторите установку версии {profile.MinecraftVersion}.");
         }
 
-        // Java.
+        // Java: если путь не задан (старые профили) или файл пропал — гарантируем нужную
+        // версию сами, при необходимости скачиваем официальный Adoptium JRE.
         var javaPath = profile.JavaPath;
         if (string.IsNullOrWhiteSpace(javaPath) || !File.Exists(javaPath))
         {
-            return OperationResult<LaunchSession>.Fail(ErrorCode.JavaNotFound,
-                "Java не выбрана. Укажите путь к Java в настройках профиля.");
+            var required = version.JavaMajorVersion > 0 ? version.JavaMajorVersion : 21;
+            log.Info("Launch", $"Java для профиля не задана/недоступна, обеспечиваю Java {required} (как при установке версии).");
+            var ensured = await javaManager.EnsureJavaAsync(required, allowDownload: true, ct: ct).ConfigureAwait(false);
+            if (!ensured.IsSuccess)
+            {
+                return OperationResult<LaunchSession>.Fail(ensured.Code,
+                    ensured.Message ?? $"Java {required} не найдена и не удалось скачать её автоматически.");
+            }
+
+            javaPath = ensured.Value!.JavaPath;
+
+            // Запоминаем путь в профиле, чтобы следующий запуск не требовал скачивания.
+            try
+            {
+                await profiles.SaveAsync(profile with { JavaPath = javaPath }, ct).ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                log.Warn("Launch", $"Не удалось сохранить путь к Java в профиль: {ex.Message}");
+            }
         }
 
         var logDir = Path.Combine(instanceDir, "logs");

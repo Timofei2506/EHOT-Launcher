@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Security.Cryptography;
+using Net = EHOT.Launcher.Core.Net;
 
 namespace EHOT.Launcher.Core.Downloads;
 
@@ -36,6 +37,9 @@ public sealed record DownloadRequest
 
     /// <summary>Если файл уже существует и хэш совпадает — не скачивать.</summary>
     public bool SkipIfVerified { get; init; } = true;
+
+    /// <summary>Дополнительные источники (например, зеркало Mojang), пробуются после основного URL.</summary>
+    public IReadOnlyList<Uri>? FallbackUrls { get; init; }
 }
 
 public sealed record DownloadSnapshot(
@@ -419,6 +423,29 @@ public sealed class DownloadManager(
         }
     }
 
+    /// <summary>Основной URL + зеркала (автоматически для файлов Mojang и/или явные из запроса).</summary>
+    private static List<Uri> CandidateUrls(DownloadRequest request)
+    {
+        var candidates = new List<Uri> { request.Url };
+        if (request.FallbackUrls is not null)
+        {
+            foreach (var fallback in request.FallbackUrls)
+            {
+                if (!candidates.Contains(fallback))
+                {
+                    candidates.Add(fallback);
+                }
+            }
+        }
+
+        if (Net.MojangMirror.ToMirror(request.Url) is { } mirror && !candidates.Contains(mirror))
+        {
+            candidates.Add(mirror);
+        }
+
+        return candidates;
+    }
+
     private async Task<bool> DownloadCoreAsync(DownloadTaskItem item, CancellationToken ct)
     {
         var request = item.Request;
@@ -432,6 +459,29 @@ public sealed class DownloadManager(
             return true;
         }
 
+        var candidates = CandidateUrls(request);
+        for (var candidateIndex = 0; candidateIndex < candidates.Count; candidateIndex++)
+        {
+            var candidate = candidates[candidateIndex];
+            var isMirror = !candidate.Equals(request.Url);
+            if (isMirror)
+            {
+                log.Warn("Download", $"Основной источник недоступен для {request.Id}, пробую зеркало {candidate.Host}");
+            }
+
+            if (await DownloadFromUrlAsync(item, candidate, ct).ConfigureAwait(false))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private async Task<bool> DownloadFromUrlAsync(DownloadTaskItem item, Uri url, CancellationToken ct)
+    {
+        var request = item.Request;
+        var destination = request.DestinationPath;
         var partPath = PartPath(request);
         var existingLength = File.Exists(partPath) ? new FileInfo(partPath).Length : 0;
 
@@ -473,7 +523,7 @@ public sealed class DownloadManager(
                     }
                 }
 
-                using var response = await http.OpenReadAsync(request.Url, resumeOffset > 0 ? resumeOffset : null, ct).ConfigureAwait(false);
+                using var response = await http.OpenReadAsync(url, resumeOffset > 0 ? resumeOffset : null, ct).ConfigureAwait(false);
 
                 var fileMode = resumeOffset > 0 ? FileMode.Append : FileMode.Create;
                 item.TotalBytes = request.ExpectedSize;
