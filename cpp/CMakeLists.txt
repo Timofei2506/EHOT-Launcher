@@ -14,6 +14,10 @@ qt_add_executable(ehot-launcher-prototype
     src/main.cpp
     src/VersionsModel.cpp
     src/VersionsModel.h
+    src/SkinPreviewItem.cpp
+    src/SkinPreviewItem.h
+    src/SkinFetcher.cpp
+    src/SkinFetcher.h
     resources.qrc
 )
 

@@ -12,7 +12,7 @@ Rectangle {
     property string iconPath: ""
     signal backToPlay()
 
-    Rectangle { anchors.fill: parent; gradient: Gradient { GradientStop { position: 0; color: "#18171066" } GradientStop { position: 1; color: "#111216" } } }
+    Rectangle { anchors.fill: parent; gradient: Gradient { GradientStop { position: 0; color: "#66181710" } GradientStop { position: 1; color: "#111216" } } }
 
     Column {
         anchors.centerIn: parent

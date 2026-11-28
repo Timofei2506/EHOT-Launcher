@@ -7,8 +7,17 @@
         <file>qml/HomeScreen.qml</file>
         <file>qml/PlaceholderScreen.qml</file>
         <file>assets/home-bg.jpg</file>
+        <file>assets/hero-cliff.jpg</file>
+        <file>assets/news-garden.jpg</file>
         <file>assets/ehot-logo-orange.png</file>
         <file>assets/mascot-raccoon.png</file>
         <file>assets/ehot-512.png</file>
+        <file>assets/ember.png</file>
+        <file>assets/skins/enot.png</file>
+        <file>assets/skins/enot_face.png</file>
+        <file>assets/skins/lis.png</file>
+        <file>assets/skins/lis_face.png</file>
+        <file>assets/skins/cave.png</file>
+        <file>assets/skins/cave_face.png</file>
     </qresource>
 </RCC>

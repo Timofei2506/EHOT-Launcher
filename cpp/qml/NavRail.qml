@@ -1,13 +1,17 @@
 import QtQuick
 import QtQuick.Effects
 
-// Левый рельс навигации — концепт: куб EHOT вверху, пункты, карточка аккаунта внизу.
+// Левый рельс на новом концепте: матовое тёмное стекло поверх мира,
+// мягкий блюр фона, верхняя кромка-блик, аккуратная карточка аккаунта внизу.
 Rectangle {
     id: root
-    width: 232
-    color: "#131419"
+    width: 236
 
     property string currentKey: "play"
+    property string faceSource: "qrc:/assets/skins/enot_face.png"
+    /// Путь к арту фона — тот же, что под окном; нужен для блюра под стеклом.
+    property url backdrop: "qrc:/assets/hero-cliff.jpg"
+    property real backdropWidth: 1280
     signal navigate(string key)
 
     readonly property var items: [
@@ -16,42 +20,83 @@ Rectangle {
         { key: "rp",       label: "Ресурспаки",  icon: "M12 3 3 7.5 12 12l9-4.5zM3 12.2l9 4.5 9-4.5M3 16.8l9 4.5 9-4.5", filled: false },
         { key: "gallery",  label: "Галерея",     icon: "M4 5h16a1.4 1.4 0 0 1 1.4 1.4v11.2A1.4 1.4 0 0 1 20 19H4a1.4 1.4 0 0 1-1.4-1.4V6.4A1.4 1.4 0 0 1 4 5zM4 15l4.5-4.2 4.2 3.7L17.4 9 21 12.8", filled: false },
         { key: "news",     label: "Новости",     icon: "M5 4h11a1 1 0 0 1 1 1v14M5 4a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h11M8 8h5M8 12h5M8 16h3", filled: false },
-        { key: "servers",  label: "Серверы",     icon: "M4 5.5h16a1.4 1.4 0 0 1 1.4 1.4v3.2a1.4 1.4 0 0 1-1.4 1.4H4a1.4 1.4 0 0 1-1.4-1.4V6.9A1.4 1.4 0 0 1 4 5.5zM4 14h16a1.4 1.4 0 0 1 1.4 1.4v3.2a1.4 1.4 0 0 1-1.4 1.4H4a1.4 1.4 0 0 1-1.4-1.4v-3.2A1.4 1.4 0 0 1 4 14z", filled: false },
+        { key: "servers",  label: "Серверы",     icon: "M4 5.5h16a1.4 1.4 0 0 1 1.4 1.4v3.2a1.4 1.4 0 0 1-1.4 1.4H4a1.4 1.4 0 0 1-1.4-1.4V6.9A1.4 1.4 0 0 1 4 5.5zM4 14h16a1.4 1.4 0 0 1 1.4 1.4v3.2a1.4 1.4 0 0 1-1.4 1.4H4a1.4 1.4 0 0 1-1.4-1.4v-3.2A1.4 1.4 0 0 1 4 14zM7.2 8.6h.1M7.2 17.1h.1", filled: false },
         { key: "builds",   label: "Сборки",      icon: "M12 3 4 7v10l8 4 8-4V7zM4 7l8 4 8-4M12 11v10", filled: false },
         { key: "settings", label: "Настройки",   icon: "M12 8.6a3.4 3.4 0 1 1 0 6.8 3.4 3.4 0 0 1 0-6.8zM19.2 12c0-.5 0-1-.1-1.4l2-1.4-1.9-3.3-2.3.9c-.7-.5-1.4-.9-2.2-1.2L14.3 3h-3.9l-.4 2.6c-.8.3-1.5.7-2.2 1.2l-2.3-.9-1.9 3.3 2 1.4c-.1.4-.1.9-.1 1.4s0 1 .1 1.4l-2 1.4 1.9 3.3 2.3-.9c.7.5 1.4.9 2.2 1.2l.4 2.6h3.9l.4-2.6c.8-.3 1.5-.7 2.2-1.2l2.3.9 1.9-3.3-2-1.4c.1-.4.1-.9.1-1.4z", filled: false },
         { key: "about",    label: "О лаунчере",  icon: "M12 3.4a8.6 8.6 0 1 1 0 17.2 8.6 8.6 0 0 1 0-17.2zM12 10.2v6M12 7.4v.2", filled: false }
     ]
 
-    // Тонкая правая граница — отделение от фона
-    Rectangle { width: 1; height: parent.height; anchors.left: parent.right; color: "#1F2127" }
+    color: "transparent" // сам — только стекло; фон рисует Main под рельсом
+
+    // ── Стекло: блюр фона + тёмный тинт + блики ──
+    Item {
+        id: glass
+        anchors.fill: parent
+        clip: true
+
+        Image {
+            id: bgCopy
+            source: root.backdrop
+            width: root.backdropWidth
+            height: root.height
+            fillMode: Image.PreserveAspectCrop
+        }
+        MultiEffect {
+            anchors.fill: parent
+            source: bgCopy
+            blurEnabled: true
+            blur: 0.72
+            blurMax: 44
+            brightness: -0.22
+            autoPaddingEnabled: false
+        }
+        // плотный тёмный тинт: дымчатое стекло, а не прозрачность
+        Rectangle { anchors.fill: parent; color: "#FF12131B" }
+        // еле заметный диагональный блик слева сверху — стеклянная кромка
+        Rectangle {
+            anchors.fill: parent
+            gradient: Gradient {
+                GradientStop { position: 0; color: "#142B2C36" }
+                GradientStop { position: 0.22; color: "#101B1C24" }
+                GradientStop { position: 0.5; color: "#0012131B" }
+            }
+        }
+        // левый внутренний блик (стеклянная кромка)
+        Rectangle { anchors.left: parent.left; width: 1; height: parent.height; color: "#26FFFFFF" }
+        // правая граница: мягкая белая линия + тень
+        Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: "#2B2C34" }
+        Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: "#0A000000" }
+    }
 
     Column {
         anchors.fill: parent
-        anchors.topMargin: 18
-        anchors.leftMargin: 16
-        anchors.rightMargin: 16
+        anchors.topMargin: 16
+        anchors.leftMargin: 14
+        anchors.rightMargin: 14
         anchors.bottomMargin: 16
-        spacing: 4
+        spacing: 3
+        z: 2
 
-        // Куб + вордмарк
+        // Лого + вордмарк
         Row {
-            spacing: 10
-            height: 44
+            spacing: 9
+            height: 42
             Image {
                 source: "qrc:/assets/ehot-logo-orange.png"
-                width: 34; height: 34
+                width: 32; height: 32
                 fillMode: Image.PreserveAspectFit
+                anchors.verticalCenter: parent.verticalCenter
             }
             Row {
+                anchors.verticalCenter: parent.verticalCenter
                 spacing: 5
-                y: 7
                 Text {
                     text: "EHOT"
                     color: "#FFFFFF"
                     font.pixelSize: 17
                     font.weight: Font.Black
                     font.letterSpacing: 0.4
-                    font.family: "Segoe UI, Inter, Noto Sans, DejaVu Sans, sans-serif"
+                    leftPadding: 0
                 }
                 Text {
                     text: "Launcher"
@@ -59,19 +104,19 @@ Rectangle {
                     font.pixelSize: 17
                     font.weight: Font.Black
                     font.letterSpacing: 0.4
-                    font.family: "Segoe UI, Inter, Noto Sans, DejaVu Sans, sans-serif"
                 }
             }
         }
 
-        Item { width: 1; height: 14 }
+        Item { width: 1; height: 12 }
 
+        // Разделы
         Repeater {
             model: root.items
             delegate: Rectangle {
                 id: row
                 width: parent.width
-                height: 42
+                height: 41
                 radius: 11
                 required property var modelData
 
@@ -79,34 +124,45 @@ Rectangle {
                 readonly property bool hovered: hoverArea.containsMouse
 
                 gradient: Gradient {
-                    GradientStop { position: 0; color: row.selected ? "#FF8A3C" : "transparent" }
-                    GradientStop { position: 0.55; color: row.selected ? "#F07832" : "transparent" }
-                    GradientStop { position: 1; color: row.selected ? "#D65A24" : "transparent" }
+                    GradientStop { position: 0; color: row.selected ? "#FF8A3C" : "#00000000" }
+                    GradientStop { position: 0.55; color: row.selected ? "#F07832" : "#00000000" }
+                    GradientStop { position: 1; color: row.selected ? "#C85A22" : "#00000000" }
                 }
-                color: !row.selected && row.hovered ? "#1D1E24" : "transparent"
+                color: !row.selected && row.hovered ? "#1E1F26" : "transparent"
+                border.color: row.selected ? "#66FFB066" : "#00000000"
+                border.width: 1
 
                 Behavior on color { ColorAnimation { duration: 100 } }
+                Behavior on border.color { ColorAnimation { duration: 100 } }
+
+                // мягкое свечение выбранного пункта
+                Rectangle {
+                    visible: row.selected
+                    anchors.fill: parent
+                    radius: parent.radius
+                    color: "#F07832"
+                    opacity: 0.16
+                }
 
                 Row {
                     anchors.fill: parent
-                    anchors.leftMargin: 12
-                    anchors.rightMargin: 12
-                    spacing: 13
+                    anchors.leftMargin: 11
+                    anchors.rightMargin: 11
+                    spacing: 12
                     Icon {
                         width: 21; height: 21
                         y: 10
                         pathData: row.modelData.icon
                         filled: row.modelData.filled
-                        color: row.selected ? "#FFFFFF" : "#B9BBC4"
+                        color: row.selected ? "#FFFFFF" : "#C4C5CD"
                         strokeWidth: 1.55
                     }
                     Text {
-                        y: 12
+                        y: 11
                         text: row.modelData.label
-                        color: row.selected ? "#FFFFFF" : "#D7D8DE"
+                        color: row.selected ? "#FFFFFF" : "#DCDCE1"
                         font.pixelSize: 13
                         font.weight: row.selected ? Font.Bold : Font.Normal
-                        font.family: "Segoe UI, Inter, Noto Sans, DejaVu Sans, sans-serif"
                     }
                 }
 
@@ -120,22 +176,18 @@ Rectangle {
             }
         }
 
-        // Распорка-пружинка не нужна: аккаунт прижат к низу отдельно.
-    }
+        // ── Карточка аккаунта (прижата к низу) ──
+        Item { width: 1; height: Math.max(1, parent.height - 560) }
 
-    // Карточка аккаунта — прижата к низу рельса
-    Rectangle {
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.bottom: parent.bottom
-            anchors.leftMargin: 16
-            anchors.rightMargin: 16
-            anchors.bottomMargin: 18
+        Rectangle {
+            width: parent.width
             height: 64
             radius: 13
-            color: accountArea.containsMouse ? "#1E1F26" : "#1A1B21"
-            border.color: "#262932"
+            color: accountArea.containsMouse ? "#1F2028" : "#191A21"
+            border.color: accountArea.containsMouse ? "#3A3B45" : "#26272F"
             border.width: 1
+            Behavior on color { ColorAnimation { duration: 110 } }
+            Behavior on border.color { ColorAnimation { duration: 110 } }
 
             Row {
                 anchors.fill: parent
@@ -144,31 +196,31 @@ Rectangle {
 
                 Rectangle {
                     width: 44; height: 44
+                    radius: 10
                     y: 1
-                    radius: 11
                     color: "#241D18"
                     clip: true
+                    // Лицо скина (голова + шляпа, 8× апскейл) — синхронно с превью
                     Image {
                         anchors.fill: parent
-                        source: "qrc:/assets/mascot-raccoon.png"
-                        fillMode: Image.PreserveAspectCrop
+                        source: root.faceSource
+                        fillMode: Image.Stretch
+                        smooth: false
                     }
                 }
                 Column {
                     y: 8
                     spacing: 2
                     Text {
-                        text: "EHOT_EHOTы4"
+                        text: "EhotPlay"
                         color: "#FFFFFF"
-                        font.pixelSize: 12
+                        font.pixelSize: 13
                         font.weight: Font.Bold
-                        font.family: "Segoe UI, Inter, Noto Sans, DejaVu Sans, sans-serif"
                     }
                     Text {
-                        text: "UUID: ab6969eb…"
-                        color: "#8B8D97"
+                        text: "Microsoft · Java"
+                        color: "#8B8C95"
                         font.pixelSize: 10
-                        font.family: "Segoe UI, Inter, Noto Sans, DejaVu Sans, sans-serif"
                     }
                 }
                 Item { width: 1 }
@@ -177,7 +229,7 @@ Rectangle {
                     width: 14; height: 14
                     pathData: "M9 6l6 6-6 6"
                     strokeWidth: 1.8
-                    color: "#8B8D97"
+                    color: accountArea.containsMouse ? "#D8D8DE" : "#8B8C95"
                 }
             }
 
@@ -189,4 +241,5 @@ Rectangle {
                 onClicked: root.navigate("account")
             }
         }
+    }
 }

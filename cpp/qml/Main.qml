@@ -1,6 +1,8 @@
 import QtQuick
+import QtQuick.Effects
 
-// Окно прототипа: безрамочное, перетаскивание за шапку, кастомные кнопки окна.
+// Окно прототипа по новому концепту: воксельный мир за стеклянным рельсом,
+// тёплая "сценатика" справа с живым скином.
 Window {
     id: win
     title: "EHOT Launcher"
@@ -16,27 +18,44 @@ Window {
     property string toastText: ""
     property bool toastVisible: false
 
-    // ── Фоновое тело окна: рельс + контент ──
-    NavRail {
-        id: rail
-        height: parent.height
-        currentKey: win.currentKey
-        onNavigate: (key) => win.currentKey = key
+    // ══ Фон: воксельная деревня на закате ══
+    Image {
+        id: hero
+        anchors.fill: parent
+        source: "qrc:/assets/hero-cliff.jpg"
+        fillMode: Image.PreserveAspectCrop
+        smooth: true
+        z: 0
     }
+    // затемнение слева под текст + лёгкая виньетка по краям
+    Rectangle {
+        anchors.fill: parent
+        z: 0
+        gradient: Gradient {
+            GradientStop { position: 0; color: "#D9121017" }
+            GradientStop { position: 0.34; color: "#8C121017" }
+            GradientStop { position: 0.62; color: "#33121017" }
+            GradientStop { position: 1; color: "#00121017" }
+        }
+    }
+    Rectangle { anchors.fill: parent; z: 0; color: "#100E14"; opacity: 0.18 }
 
-    // ── Контент (справа от рельса) ──
+    // ══ Контент (справа от рельса) ══
     Item {
+        id: content
         anchors.left: rail.right
         anchors.right: parent.right
         anchors.top: parent.top
         anchors.bottom: parent.bottom
         clip: true
+        z: 1
 
         HomeScreen {
             id: home
             anchors.fill: parent
             visible: win.currentKey === "play"
             onToast: (msg) => win.showToast(msg)
+            onNavigate: (key) => win.currentKey = key
         }
 
         Loader {
@@ -57,7 +76,7 @@ Window {
             }
         }
 
-        // ── Шапка окна: перетаскивание + статус + кнопки окна ──
+        // ── Шапка окна: перетаскивание, статус, колокольчик, кнопки окна ──
         Item {
             id: titleBar
             anchors.left: parent.left
@@ -68,7 +87,6 @@ Window {
 
             MouseArea {
                 anchors.fill: parent
-                // Перетаскивание окна за пустую область шапки
                 onPressed: win.startSystemMove()
             }
 
@@ -76,94 +94,183 @@ Window {
                 anchors.right: parent.right
                 anchors.rightMargin: 10
                 anchors.verticalCenter: parent.verticalCenter
-                spacing: 10
+                spacing: 9
 
-                // Статус справа-сверху
+                // Статус «Онлайн» с пульсирующей точкой
                 Rectangle {
-                    width: 132; height: 26
-                    radius: 13
-                    y: 2
-                    color: "#161B16E6"
-                    border.color: "#284B2F"
+                    width: 112; height: 28
+                    radius: 14
+                    y: 0
+                    color: "#E0121A14"
+                    border.color: "#254A30"
                     border.width: 1
+                    anchors.verticalCenter: parent.verticalCenter
                     Row {
                         anchors.centerIn: parent
                         spacing: 7
-                        Rectangle { width: 7; height: 7; radius: 4; color: "#3DDC84"; anchors.verticalCenter: parent.verticalCenter }
+                        Rectangle {
+                            id: onlineDot
+                            width: 8; height: 8; radius: 4
+                            color: "#3DDC84"
+                            anchors.verticalCenter: parent.verticalCenter
+                            SequentialAnimation on opacity {
+                                loops: Animation.Infinite
+                                running: true
+                                NumberAnimation { from: 1.0; to: 0.35; duration: 1100; easing.type: Easing.InOutSine }
+                                NumberAnimation { from: 0.35; to: 1.0; duration: 1100; easing.type: Easing.InOutSine }
+                            }
+                        }
                         Text {
-                            text: "Готов к игре"
-                            color: "#B9E6C9"
+                            text: "Онлайн"
+                            color: "#C9F2D8"
                             font.pixelSize: 11
-                            font.weight: Font.Normal
-                            font.family: "Segoe UI, Inter, Noto Sans, DejaVu Sans, sans-serif"
+                            font.weight: Font.Medium
                             anchors.verticalCenter: parent.verticalCenter
                         }
                     }
                 }
 
-                Row {
-                    spacing: 0
+                // Колокольчик уведомлений
+                Rectangle {
+                    width: 32; height: 30
+                    radius: 8
+                    color: bellMouse.containsMouse ? "#E623242B" : "transparent"
+                    anchors.verticalCenter: parent.verticalCenter
+                    Behavior on color { ColorAnimation { duration: 110 } }
+                    Icon {
+                        anchors.centerIn: parent
+                        width: 16; height: 16
+                        pathData: "M12 4a5 5 0 0 1 5 5v3.6l1.7 3.4a.62.62 0 0 1-.56.8H5.86a.62.62 0 0 1-.56-.8L7 12.6V9a5 5 0 0 1 5-5zM10.2 20a2 2 0 0 0 3.6 0"
+                        strokeWidth: 1.6
+                        color: "#D8D9DE"
+                    }
+                    MouseArea {
+                        id: bellMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: win.showToast("Уведомлений нет — всё спокойно")
+                    }
+                }
 
-                    Rectangle { // свернуть
-                        width: 44; height: 30
-                        radius: 7
-                        color: minMouse.containsMouse ? "#23242B" : "transparent"
-                        Icon { anchors.centerIn: parent; width: 14; height: 14; pathData: "M5 12h14"; strokeWidth: 1.5; color: "#C9CAD0" }
-                        MouseArea { id: minMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: win.showMinimized() }
+                // Проверка обновлений
+                Rectangle {
+                    width: 32; height: 30
+                    radius: 8
+                    color: refreshMouse2.containsMouse ? "#E623242B" : "transparent"
+                    anchors.verticalCenter: parent.verticalCenter
+                    Behavior on color { ColorAnimation { duration: 110 } }
+                    Icon {
+                        id: refreshGlyph
+                        anchors.centerIn: parent
+                        width: 15; height: 15
+                        pathData: "M20 12a8 8 0 1 1-2.6-5.9M20 4v4.4h-4.4"
+                        strokeWidth: 1.6
+                        color: "#D8D9DE"
                     }
-                    Rectangle { // развернуть/восстановить
-                        width: 44; height: 30
-                        radius: 7
-                        color: maxMouse.containsMouse ? "#23242B" : "transparent"
-                        Icon { anchors.centerIn: parent; width: 13; height: 13; pathData: "M6 6h12v12H6z"; strokeWidth: 1.5; color: "#C9CAD0" }
-                        MouseArea { id: maxMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: win.visibility === Window.Maximized ? win.showNormal() : win.showMaximized() }
+                    MouseArea {
+                        id: refreshMouse2
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            win.showToast("Проверяю обновления…")
+                            refreshGlyph.rotation = 0
+                            spinAnimation.restart()
+                            updateCheckTimer.restart()
+                        }
                     }
-                    Rectangle { // закрыть — красная подсветка на hover
-                        width: 44; height: 30
-                        radius: 7
-                        color: closeMouse.containsMouse ? "#D83A34" : "transparent"
-                        Icon { anchors.centerIn: parent; width: 14; height: 14; pathData: "M6 6l12 12M18 6 6 18"; strokeWidth: 1.6; color: closeMouse.containsMouse ? "#FFFFFF" : "#C9CAD0" }
-                        MouseArea { id: closeMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: win.close() }
-                    }
+                }
+
+                Rectangle { width: 1; height: 20; color: "#2A2B33"; anchors.verticalCenter: parent.verticalCenter }
+
+                // Свернуть
+                Rectangle {
+                    width: 44; height: 30
+                    radius: 7
+                    color: minMouse.containsMouse ? "#23242B" : "transparent"
+                    Icon { anchors.centerIn: parent; width: 14; height: 14; pathData: "M5 12h14"; strokeWidth: 1.5; color: "#C9CAD0" }
+                    MouseArea { id: minMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: win.showMinimized() }
+                }
+                // Развернуть
+                Rectangle {
+                    width: 44; height: 30
+                    radius: 7
+                    color: maxMouse.containsMouse ? "#23242B" : "transparent"
+                    Icon { anchors.centerIn: parent; width: 13; height: 13; pathData: "M6 6h12v12H6z"; strokeWidth: 1.5; color: "#C9CAD0" }
+                    MouseArea { id: maxMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: win.visibility === Window.Maximized ? win.showNormal() : win.showMaximized() }
+                }
+                // Закрыть — красная подсветка
+                Rectangle {
+                    width: 44; height: 30
+                    radius: 7
+                    color: closeMouse.containsMouse ? "#D83A34" : "transparent"
+                    Icon { anchors.centerIn: parent; width: 14; height: 14; pathData: "M6 6l12 12M18 6 6 18"; strokeWidth: 1.6; color: closeMouse.containsMouse ? "#FFFFFF" : "#C9CAD0" }
+                    MouseArea { id: closeMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: win.close() }
                 }
             }
         }
     }
 
-    // ── Тост снизу по центру ──
+    // ══ Рельс: стеклянный, поверх фона ══
+    NavRail {
+        id: rail
+        height: parent.height
+        z: 3
+        currentKey: win.currentKey
+        faceSource: home.currentFace
+        backdrop: "qrc:/assets/hero-cliff.jpg"
+        backdropWidth: win.width
+        onNavigate: (key) => win.currentKey = key
+    }
+
+    // ══ Вращение иконки обновления ══
+    RotationAnimation {
+        id: spinAnimation
+        target: refreshGlyph
+        from: 0; to: 360
+        duration: 700
+        easing.type: Easing.InOutQuad
+    }
+    Timer {
+        id: updateCheckTimer
+        interval: 1700
+        onTriggered: win.showToast("Лаунчер обновлён · 0.7.0 (тестовый канал)")
+    }
+
+    // ══ Тост ══
     Rectangle {
         id: toast
         z: 200
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: 30
+        anchors.bottomMargin: 26
         anchors.horizontalCenter: parent.horizontalCenter
-        width: toastLabel.implicitWidth + 84
-        height: 48
+        width: toastLabel.implicitWidth + 78
+        height: 46
         radius: 12
-        color: "#1E1F26F5"
-        border.color: "#33353F"
+        color: "#F71E1F26"
+        border.color: "#37383F"
         border.width: 1
         opacity: win.toastVisible ? 1.0 : 0.0
         visible: opacity > 0.01
-        Behavior on opacity { NumberAnimation { duration: 180 } }
-
-        Behavior on y { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+        Behavior on opacity { NumberAnimation { duration: 170 } }
 
         Row {
             anchors.centerIn: parent
             spacing: 10
             Icon {
-                width: 18; height: 18
+                anchors.verticalCenter: parent.verticalCenter
+                width: 17; height: 17
                 pathData: "M12 3.4a8.6 8.6 0 1 1 0 17.2 8.6 8.6 0 0 1 0-17.2zM12 10.2v6M12 7.4v.2"
                 strokeWidth: 1.7
                 color: "#FF9A45"
             }
             Text {
                 id: toastLabel
+                anchors.verticalCenter: parent.verticalCenter
                 text: win.toastText
                 color: "#EDEEEF"
                 font.pixelSize: 12
-                font.family: "Segoe UI, Inter, Noto Sans, DejaVu Sans, sans-serif"
             }
         }
     }
@@ -175,16 +282,16 @@ Window {
     }
 
     function showToast(msg) {
-        toastText = msg;
-        toastVisible = true;
-        toastTimer.restart();
+        toastText = msg
+        toastVisible = true
+        toastTimer.restart()
     }
 
     function itemInfo(key) {
-        const r = rail.items;
+        const r = rail.items
         for (let i = 0; i < r.length; i++)
             if (r[i].key === key)
-                return r[i];
-        return { label: "Раздел", icon: "M12 3.4a8.6 8.6 0 1 1 0 17.2" };
+                return r[i]
+        return { label: "Раздел", icon: "M12 3.4a8.6 8.6 0 1 1 0 17.2" }
     }
 }
