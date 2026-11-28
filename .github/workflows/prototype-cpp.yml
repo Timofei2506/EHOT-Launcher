@@ -1,0 +1,32 @@
+name: Прототип C++/Qt
+
+# Собирает C++/Qt6-прототип оболочки (ветка cpp-qt-prototype) на GitHub Actions:
+# установка Qt6, конфигурация CMake, сборка. Артефакт — бинарник для Linux.
+on:
+  push:
+    branches: [cpp-qt-prototype]
+    paths: ['cpp/**', '.github/workflows/prototype-cpp.yml']
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Установить Qt 6
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            qt6-base-dev qt6-declarative-dev libgl1-mesa-dev \
+            qml6-module-qtquick qml6-module-qtquick-window qml6-module-qtquick-layouts \
+            qml6-module-qtquick-effects qml6-module-qtquick-shapes qml6-module-qtquick-controls
+      - name: CMake configure
+        run: cmake -S cpp -B cpp/build -DCMAKE_BUILD_TYPE=Release
+      - name: Собрать
+        run: cmake --build cpp/build -j"$(nproc)"
+      - name: Выложить бинарник
+        uses: actions/upload-artifact@v4
+        with:
+          name: ehot-launcher-prototype-linux-x64
+          path: cpp/build/ehot-launcher-prototype
+          if-no-files-found: error

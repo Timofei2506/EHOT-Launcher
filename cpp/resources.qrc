@@ -1,0 +1,14 @@
+<RCC>
+    <qresource prefix="/">
+        <file>qml/Main.qml</file>
+        <file>qml/Icon.qml</file>
+        <file>qml/GlassButton.qml</file>
+        <file>qml/NavRail.qml</file>
+        <file>qml/HomeScreen.qml</file>
+        <file>qml/PlaceholderScreen.qml</file>
+        <file>assets/home-bg.jpg</file>
+        <file>assets/ehot-logo-orange.png</file>
+        <file>assets/mascot-raccoon.png</file>
+        <file>assets/ehot-512.png</file>
+    </qresource>
+</RCC>
