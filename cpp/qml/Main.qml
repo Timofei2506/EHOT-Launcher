@@ -39,6 +39,16 @@ Window {
         }
     }
     Rectangle { anchors.fill: parent; z: 0; color: "#100E14"; opacity: 0.18 }
+    Image { // тёплый отблеск костров снизу справа
+        source: "qrc:/assets/glow-warm.png"
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        anchors.rightMargin: -160
+        anchors.bottomMargin: -190
+        width: 720; height: 720
+        opacity: 0.75
+        z: 0
+    }
 
     // ══ Контент (справа от рельса) ══
     Item {
@@ -58,10 +68,32 @@ Window {
             onNavigate: (key) => win.currentKey = key
         }
 
+        ModsScreen {
+            id: modsScreen
+            anchors.fill: parent
+            visible: win.currentKey === "mods"
+            onToast: (msg) => win.showToast(msg)
+        }
+
+        NewsScreen {
+            id: newsScreen
+            anchors.fill: parent
+            visible: win.currentKey === "news"
+            onToast: (msg) => win.showToast(msg)
+        }
+
+        ServersScreen {
+            id: serversScreen
+            anchors.fill: parent
+            visible: win.currentKey === "servers"
+            onToast: (msg) => win.showToast(msg)
+        }
+
         Loader {
             id: placeholderLoader
             anchors.fill: parent
-            active: win.currentKey !== "play"
+            active: win.currentKey !== "play" && win.currentKey !== "mods"
+                     && win.currentKey !== "news" && win.currentKey !== "servers"
             sourceComponent: placeholderComponent
         }
 
@@ -84,6 +116,15 @@ Window {
             anchors.top: parent.top
             height: 46
             z: 100
+
+            Rectangle { // мягкое затемнение сверху под кнопки окна
+                anchors.fill: parent
+                gradient: Gradient {
+                    GradientStop { position: 0; color: "#8C0E0F13" }
+                    GradientStop { position: 0.55; color: "#380E0F13" }
+                    GradientStop { position: 1; color: "#000E0F13" }
+                }
+            }
 
             MouseArea {
                 anchors.fill: parent
@@ -248,9 +289,20 @@ Window {
         width: toastLabel.implicitWidth + 78
         height: 46
         radius: 12
-        color: "#F71E1F26"
-        border.color: "#37383F"
+        gradient: Gradient {
+            GradientStop { position: 0; color: "#2B242C" }
+            GradientStop { position: 1; color: "#1E1B22" }
+        }
+        border.color: "#3B3742"
         border.width: 1
+
+        Rectangle { // кромка-блик
+            anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
+            anchors.margins: 1
+            height: 1.2
+            radius: 1
+            color: "#1EFFFFFF"
+        }
         opacity: win.toastVisible ? 1.0 : 0.0
         visible: opacity > 0.01
         Behavior on opacity { NumberAnimation { duration: 170 } }

@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Effects
-import QtQuick.Shapes
 import QtQuick.Particles
 import EHOT.Controls 1.0
 
@@ -175,7 +174,10 @@ Item {
                 id: versionPill
                 width: 142; height: 38
                 radius: 11
-                color: "#F6191922"
+                gradient: Gradient {
+                    GradientStop { position: 0; color: "#26232D" }
+                    GradientStop { position: 1; color: "#1B1A20" }
+                }
                 border.color: dropdownOpen ? "#FF9A45" : "#3B3C46"
                 border.width: 1
                 property bool dropdownOpen: false
@@ -284,7 +286,10 @@ Item {
                 id: loaderPill
                 width: 156; height: 38
                 radius: 11
-                color: "#F6191922"
+                gradient: Gradient {
+                    GradientStop { position: 0; color: "#26232D" }
+                    GradientStop { position: 1; color: "#1B1A20" }
+                }
                 border.color: "#3B3C46"
                 border.width: 1
 
@@ -403,85 +408,51 @@ Item {
 
             Repeater {
                 model: [
-                    { name: "Sodium", dl: "12.5M", g0: "#3FBE5A", g1: "#1E7A2E", glyph: "flame" },
-                    { name: "Iris Shaders", dl: "8.7M", g0: "#B95BF0", g1: "#6E2EA8", glyph: "flower" },
-                    { name: "Xaero's Minimap", dl: "7.1M", g0: "#38C7D8", g1: "#146E7E", glyph: "map" },
-                    { name: "JourneyMap", dl: "6.4M", g0: "#F09A3E", g1: "#8A4A12", glyph: "mountain" }
+                    { name: "Sodium", dl: "12.5M", icon: "qrc:/assets/mods/sodium.png" },
+                    { name: "Iris Shaders", dl: "8.7M", icon: "qrc:/assets/mods/iris.png" },
+                    { name: "Xaero's Minimap", dl: "7.1M", icon: "qrc:/assets/mods/xaero.png" },
+                    { name: "JourneyMap", dl: "6.4M", icon: "qrc:/assets/mods/journeymap.png" }
                 ]
                 delegate: Rectangle {
                     required property var modelData
-                    width: 132; height: 96
+                    width: 132; height: 104
                     radius: 13
-                    color: "#E01C1B22"
-                    border.color: cardMouse.containsMouse ? "#FF8A3C" : "#2E2F38"
+                    gradient: Gradient {
+                        GradientStop { position: 0; color: cardMouse.containsMouse ? "#26232E" : "#211F28" }
+                        GradientStop { position: 1; color: cardMouse.containsMouse ? "#1C1A22" : "#17151C" }
+                    }
+                    border.color: cardMouse.containsMouse ? "#FF8A3C" : "#2E2C36"
                     border.width: 1
                     y: cardMouse.containsMouse ? -2 : 0
                     Behavior on border.color { ColorAnimation { duration: 120 } }
                     Behavior on y { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
 
+                    Rectangle { // кромка-блик сверху
+                        anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
+                        anchors.margins: 1
+                        height: 1.2
+                        radius: 1
+                        color: "#1DFFFFFF"
+                    }
+
                     Column {
                         anchors.centerIn: parent
-                        spacing: 6
+                        spacing: 5
 
                         Rectangle {
-                            width: 42; height: 42
-                            radius: 10
+                            width: 44; height: 44
+                            radius: 11
                             anchors.horizontalCenter: parent.horizontalCenter
-                            gradient: Gradient {
-                                GradientStop { position: 0; color: modelData.g0 }
-                                GradientStop { position: 1; color: modelData.g1 }
-                            }
-                            // Глиф мода
-                            Shape {
-                                anchors.centerIn: parent
-                                width: 22; height: 22
-                                preferredRendererType: Shape.CurveRenderer
-                                visible: modelData.glyph === "flame"
-                                ShapePath {
-                                    fillColor: "#FFFFFF"; strokeColor: "transparent"
-                                    PathSvg { path: "M11 2c1.5 4.5-3 5.5-3 9.5a4.2 4.2 0 0 0 8.4 0c0-2-1-3.2-1-3.2s-.3 1.5-1.9 1.5c.3-3-1-6.2-2.5-7.8z" }
-                                }
-                            }
-                            Item {
-                                anchors.centerIn: parent
-                                width: 22; height: 22
-                                visible: modelData.glyph === "flower"
-                                Repeater {
-                                    model: 6
-                                    delegate: Rectangle {
-                                        required property int index
-                                        width: 8; height: 10
-                                        radius: 4
-                                        color: "#FFFFFF"
-                                        x: 11 - 4; y: 11 - 12
-                                        transform: Rotation {
-                                            origin.x: 4; origin.y: 12
-                                            angle: index * 60
-                                        }
-                                    }
-                                }
-                                Rectangle { width: 7; height: 7; radius: 3.5; color: "#FFE066"; anchors.centerIn: parent }
-                            }
-                            Shape {
-                                anchors.centerIn: parent
-                                width: 24; height: 24
-                                preferredRendererType: Shape.CurveRenderer
-                                visible: modelData.glyph === "map"
-                                ShapePath {
-                                    fillColor: "transparent"; strokeColor: "#FFFFFF"; strokeWidth: 1.5
-                                    capStyle: ShapePath.RoundCap; joinStyle: ShapePath.RoundJoin
-                                    PathSvg { path: "M4 6l5.3-2 5.4 2 5.3-2v14l-5.3 2-5.4-2-5.3 2zM9.3 4v14M14.7 6v14" }
-                                }
-                            }
-                            Shape {
-                                anchors.centerIn: parent
-                                width: 24; height: 24
-                                preferredRendererType: Shape.CurveRenderer
-                                visible: modelData.glyph === "mountain"
-                                ShapePath {
-                                    fillColor: "#FFFFFF"; strokeColor: "transparent"
-                                    PathSvg { path: "M3 18l6.5-11 4.3 7.4 2.4-3.4 4.8 7z" }
-                                }
+                            clip: true
+                            color: "#141217"
+                            border.color: "#2E2C35"
+                            border.width: 1
+                            Image {
+                                anchors.fill: parent
+                                source: modelData.icon
+                                fillMode: Image.PreserveAspectCrop
+                                smooth: true
+                                mipmap: true
                             }
                         }
                         Column {
@@ -740,7 +711,7 @@ Item {
         id: newsCard
         x: 34
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: 18
+        anchors.bottomMargin: 16
         width: 616
         height: 104
         radius: 16
@@ -766,7 +737,7 @@ Item {
                 border.width: 1
                 Image {
                     anchors.fill: parent
-                    source: "qrc:/assets/news-garden.jpg"
+                    source: "qrc:/assets/news-live.jpg"
                     fillMode: Image.PreserveAspectCrop
                     smooth: true
                 }
@@ -788,7 +759,7 @@ Item {
                     font.weight: Font.Bold
                 }
                 Text {
-                    text: "Новые биомы, мобы и функции — в официальном блоге."
+                    text: "Новые биомы, мобы и функции — уже в игре."
                     color: "#A9A8B0"
                     font.pixelSize: 10
                     width: 420

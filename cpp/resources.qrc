@@ -6,6 +6,9 @@
         <file>qml/NavRail.qml</file>
         <file>qml/HomeScreen.qml</file>
         <file>qml/PlaceholderScreen.qml</file>
+        <file>qml/ModsScreen.qml</file>
+        <file>qml/NewsScreen.qml</file>
+        <file>qml/ServersScreen.qml</file>
         <file>assets/home-bg.jpg</file>
         <file>assets/hero-cliff.jpg</file>
         <file>assets/news-garden.jpg</file>
@@ -13,6 +16,20 @@
         <file>assets/mascot-raccoon.png</file>
         <file>assets/ehot-512.png</file>
         <file>assets/ember.png</file>
+        <file>assets/glow-warm.png</file>
+        <file>assets/news-live.jpg</file>
+        <file>assets/mods/sodium.png</file>
+        <file>assets/mods/iris.png</file>
+        <file>assets/mods/xaero.png</file>
+        <file>assets/mods/journeymap.png</file>
+        <file>assets/mods/ferritecore.png</file>
+        <file>assets/mods/faithful.png</file>
+        <file>assets/mods/fresh.png</file>
+        <file>assets/mods/complementary.png</file>
+        <file>assets/servers/hypixel.png</file>
+        <file>assets/servers/mineblaze.png</file>
+        <file>assets/servers/vime.png</file>
+        <file>assets/servers/really.png</file>
         <file>assets/skins/enot.png</file>
         <file>assets/skins/enot_face.png</file>
         <file>assets/skins/lis.png</file>

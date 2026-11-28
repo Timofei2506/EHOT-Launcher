@@ -17,7 +17,6 @@ Rectangle {
     readonly property var items: [
         { key: "play",     label: "Играть",      icon: "M8 5.2 18.6 12 8 18.8z", filled: true },
         { key: "mods",     label: "Моды",        icon: "M9 3h3v2.2a1.8 1.8 0 1 0 3.6 0V3H19a1 1 0 0 1 1 1v4.4h-2.2a1.8 1.8 0 1 0 0 3.6H20V20a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-8h2.2a1.8 1.8 0 1 0 0-3.6H4V4a1 1 0 0 1 1-1z", filled: false },
-        { key: "rp",       label: "Ресурспаки",  icon: "M12 3 3 7.5 12 12l9-4.5zM3 12.2l9 4.5 9-4.5M3 16.8l9 4.5 9-4.5", filled: false },
         { key: "gallery",  label: "Галерея",     icon: "M4 5h16a1.4 1.4 0 0 1 1.4 1.4v11.2A1.4 1.4 0 0 1 20 19H4a1.4 1.4 0 0 1-1.4-1.4V6.4A1.4 1.4 0 0 1 4 5zM4 15l4.5-4.2 4.2 3.7L17.4 9 21 12.8", filled: false },
         { key: "news",     label: "Новости",     icon: "M5 4h11a1 1 0 0 1 1 1v14M5 4a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h11M8 8h5M8 12h5M8 16h3", filled: false },
         { key: "servers",  label: "Серверы",     icon: "M4 5.5h16a1.4 1.4 0 0 1 1.4 1.4v3.2a1.4 1.4 0 0 1-1.4 1.4H4a1.4 1.4 0 0 1-1.4-1.4V6.9A1.4 1.4 0 0 1 4 5.5zM4 14h16a1.4 1.4 0 0 1 1.4 1.4v3.2a1.4 1.4 0 0 1-1.4 1.4H4a1.4 1.4 0 0 1-1.4-1.4v-3.2A1.4 1.4 0 0 1 4 14zM7.2 8.6h.1M7.2 17.1h.1", filled: false },
@@ -50,8 +49,36 @@ Rectangle {
             brightness: -0.22
             autoPaddingEnabled: false
         }
-        // плотный тёмный тинт: дымчатое стекло, а не прозрачность
-        Rectangle { anchors.fill: parent; color: "#FF12131B" }
+        // тёмное стекло с лёгким тёплым отливом снизу (от костров мира)
+        Rectangle {
+            anchors.fill: parent
+            gradient: Gradient {
+                GradientStop { position: 0; color: "#F312131C" }
+                GradientStop { position: 0.55; color: "#EC120F17" }
+                GradientStop { position: 1; color: "#F2141310" }
+            }
+        }
+        // тёплая засветка снизу (от мира) — стекло ловит отблеск
+        Image {
+            source: "qrc:/assets/glow-warm.png"
+            width: 380; height: 380
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: -150
+            opacity: 0.5
+        }
+        // диагональная полоса-блик (стеклянная кромка по диагонали)
+        Rectangle {
+            x: -66; y: -70
+            width: 110; height: 620
+            rotation: 16
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0; color: "#1FFFFFFF" }
+                GradientStop { position: 0.45; color: "#0AFFFFFF" }
+                GradientStop { position: 1; color: "#00FFFFFF" }
+            }
+        }
         // еле заметный диагональный блик слева сверху — стеклянная кромка
         Rectangle {
             anchors.fill: parent
@@ -135,13 +162,24 @@ Rectangle {
                 Behavior on color { ColorAnimation { duration: 100 } }
                 Behavior on border.color { ColorAnimation { duration: 100 } }
 
-                // мягкое свечение выбранного пункта
+                // свечение выбранного пункта + внутренняя кромка
                 Rectangle {
                     visible: row.selected
                     anchors.fill: parent
                     radius: parent.radius
                     color: "#F07832"
-                    opacity: 0.16
+                    opacity: 0.22
+                }
+                Rectangle { // верхний блик на выбранной пилюле
+                    visible: row.selected
+                    anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
+                    anchors.margins: 1
+                    height: parent.height * 0.48
+                    radius: parent.radius - 1
+                    gradient: Gradient {
+                        GradientStop { position: 0; color: "#33FFFFFF" }
+                        GradientStop { position: 1; color: "#00FFFFFF" }
+                    }
                 }
 
                 Row {
@@ -183,11 +221,21 @@ Rectangle {
             width: parent.width
             height: 64
             radius: 13
-            color: accountArea.containsMouse ? "#1F2028" : "#191A21"
-            border.color: accountArea.containsMouse ? "#3A3B45" : "#26272F"
+            gradient: Gradient {
+                GradientStop { position: 0; color: accountArea.containsMouse ? "#282019" : "#211C18" }
+                GradientStop { position: 1; color: accountArea.containsMouse ? "#1D1815" : "#191512" }
+            }
+            border.color: accountArea.containsMouse ? "#4A3A2E" : "#2E2925"
             border.width: 1
-            Behavior on color { ColorAnimation { duration: 110 } }
             Behavior on border.color { ColorAnimation { duration: 110 } }
+
+            Rectangle { // стеклянная кромка сверху карточки
+                anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
+                anchors.margins: 1
+                height: 1.2
+                radius: 1
+                color: "#1EFFFFFF"
+            }
 
             Row {
                 anchors.fill: parent
