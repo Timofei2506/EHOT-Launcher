@@ -9,4 +9,7 @@
     <PackageReference Include="Microsoft.Extensions.Options" />
     <PackageReference Include="Microsoft.Extensions.Http" />
   </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="EHOT.Launcher.Tests" />
+  </ItemGroup>
 </Project>

@@ -8,4 +8,7 @@
     <ProjectReference Include="../EHOT.Launcher.Platform/EHOT.Launcher.Platform.csproj" />
     <ProjectReference Include="../EHOT.Launcher.Storage/EHOT.Launcher.Storage.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="EHOT.Launcher.Tests" />
+  </ItemGroup>
 </Project>

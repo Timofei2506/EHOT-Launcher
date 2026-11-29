@@ -194,7 +194,7 @@ public sealed class GameInstaller(
                         DestinationPath = Path.Combine(librariesDir, path.Replace('/', Path.DirectorySeparatorChar)),
                         DisplayName = coordinate.ToNotation(),
                         Group = $"install-{versionId}",
-                        SkipIfVerified = false
+                        SkipIfVerified = true
                     });
                 }
 
@@ -234,7 +234,7 @@ public sealed class GameInstaller(
                                 DestinationPath = nativePath,
                                 DisplayName = full.ToNotation(),
                                 Group = $"install-{versionId}",
-                                SkipIfVerified = false
+                                SkipIfVerified = true
                             });
                             nativeJars.Add((nativePath, library.Extract?.Exclude ?? []));
                         }

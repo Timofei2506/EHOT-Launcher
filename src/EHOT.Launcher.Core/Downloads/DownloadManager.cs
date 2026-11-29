@@ -591,15 +591,23 @@ public sealed class DownloadManager(
         return false;
     }
 
-    private static async Task<bool> VerifyFileIfPossibleAsync(string path, DownloadRequest request, CancellationToken ct)
+    internal static async Task<bool> VerifyFileIfPossibleAsync(string path, DownloadRequest request, CancellationToken ct)
     {
-        var algorithm = HashAlgorithmFor(request);
-        if (algorithm is null)
+        if (!File.Exists(path))
         {
             return false;
         }
 
         var info = new FileInfo(path);
+        var algorithm = HashAlgorithmFor(request);
+        if (algorithm is null)
+        {
+            // Хэш неизвестен (библиотеки лоадеров с Maven, каталоги установщиков без суммы):
+            // проверяем то, что можем — размер (если он известен), иначе факт наличия непустого файла.
+            // Иначе лаунчер перекачивал такие файлы при КАЖДОМ запуске игры.
+            return request.ExpectedSize is > 0 ? info.Length == request.ExpectedSize : info.Length > 0;
+        }
+
         if (request.ExpectedSize is > 0 && info.Length != request.ExpectedSize)
         {
             return false;

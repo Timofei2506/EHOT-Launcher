@@ -119,6 +119,30 @@ public sealed class UpdateServiceTests
     }
 
     [Fact]
+    public void ResolveCurrentVersion_PrefersAssemblyInformationalVersion()
+    {
+        // Ядро бага «баннер висит вечно»: апхост без ProductVersion (пустая строка)
+        // больше не даёт 0.1.0 — приоритет у версии из сборки.
+        var version = GitHubUpdateService.ResolveCurrentVersion("0.7.1+01ebd30", "");
+
+        Assert.Equal(new Version(0, 7, 1), version);
+    }
+
+    [Fact]
+    public void ResolveCurrentVersion_FallsBackToProcessVersion()
+    {
+        Assert.Equal(new Version(0, 7, 0), GitHubUpdateService.ResolveCurrentVersion(null, "0.7.0"));
+        Assert.Equal(new Version(0, 7, 0), GitHubUpdateService.ResolveCurrentVersion("", "0.7.0"));
+    }
+
+    [Fact]
+    public void ResolveCurrentVersion_FallsBackTo010WhenNothingAvailable()
+    {
+        Assert.Equal(new Version(0, 1, 0), GitHubUpdateService.ResolveCurrentVersion(null, null));
+        Assert.Equal(new Version(0, 1, 0), GitHubUpdateService.ResolveCurrentVersion("", ""));
+    }
+
+    [Fact]
     public void UpdateCheckResult_HasUpdateOnlyWhenAvailable()
     {
         var release = new ReleaseInfo(

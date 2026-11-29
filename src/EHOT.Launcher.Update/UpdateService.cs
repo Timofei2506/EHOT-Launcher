@@ -1,4 +1,5 @@
 using System.Net.Http.Headers;
+using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -62,15 +63,18 @@ public sealed class GitHubUpdateService(
     };
 
     public Version CurrentVersion
-    {
-        get
-        {
-            var raw = Environment.ProcessPath is { } path
-                ? System.Diagnostics.FileVersionInfo.GetVersionInfo(path).ProductVersion
-                : null;
-            return ParseVersion(raw) ?? new Version(0, 1, 0);
-        }
-    }
+        => ResolveCurrentVersion(
+            Assembly.GetEntryAssembly()?.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
+            ?? typeof(GitHubUpdateService).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion,
+            Environment.ProcessPath is { } path ? System.Diagnostics.FileVersionInfo.GetVersionInfo(path).ProductVersion : null);
+
+    /// <summary>
+    /// Определяет версию сборки. Главный источник — атрибут сборки (туда Directory.Build.props кладёт
+    /// «0.7.1+&lt;sha&gt;»): нативный апхост версию продукта НЕ несёт — на Unix FileVersionInfo.ProductVersion
+    /// пустой, и лаунчер вечно считал себя 0.1.0, предлагая «обновление» на каждом запуске.
+    /// </summary>
+    public static Version ResolveCurrentVersion(string? informationalVersion, string? processProductVersion)
+        => ParseVersion(informationalVersion) ?? ParseVersion(processProductVersion) ?? new Version(0, 1, 0);
 
     public bool IsConfigured => options.IsConfigured;
 
@@ -153,6 +157,14 @@ public sealed class GitHubUpdateService(
         Directory.CreateDirectory(staging);
         var target = Path.Combine(staging, asset.Name);
 
+        // Файл уже скачан и цел — не тянем его заново на каждый заход в «Обновления».
+        if (File.Exists(target) && await VerifyDownloadedFileAsync(target, asset, release, ct).ConfigureAwait(false))
+        {
+            log.Info("Update", $"Обновление уже скачано и прошло проверку: {target}");
+            progress?.Report(new UpdateProgress(UpdateStage.Ready, 1, "Обновление уже скачано"));
+            return new UpdatePlan(release, asset, target, staging);
+        }
+
         progress?.Report(new UpdateProgress(UpdateStage.Downloading, 0, $"Скачивание {asset.Name}"));
 
         using var request = new HttpRequestMessage(HttpMethod.Get, asset.DownloadUrl);
@@ -188,26 +200,14 @@ public sealed class GitHubUpdateService(
 
         progress?.Report(new UpdateProgress(UpdateStage.Verifying, 1, "Проверка файла"));
 
-        var actualSize = new FileInfo(target).Length;
-        if (asset.SizeBytes > 0 && actualSize != asset.SizeBytes)
+        if (!await VerifyDownloadedFileAsync(target, asset, release, ct).ConfigureAwait(false))
         {
             File.Delete(target);
             throw new InvalidOperationException(
-                $"Размер скачанного файла не совпал: {actualSize} вместо {asset.SizeBytes}. Файл удалён.");
+                "Скачанное обновление не прошло проверку целостности и было удалено. Попробуйте ещё раз.");
         }
 
-        if (release.Sha256 is { Length: 64 } expected)
-        {
-            await using var stream = File.OpenRead(target);
-            var hash = Convert.ToHexString(await SHA256.HashDataAsync(stream, ct).ConfigureAwait(false));
-            if (!hash.Equals(expected, StringComparison.OrdinalIgnoreCase))
-            {
-                File.Delete(target);
-                throw new InvalidOperationException("Контрольная сумма обновления не совпала. Файл удалён.");
-            }
-        }
-
-        log.Info("Update", $"Обновление скачано: {target} ({actualSize} байт)");
+        log.Info("Update", $"Обновление скачано: {target} ({new FileInfo(target).Length} байт)");
         progress?.Report(new UpdateProgress(UpdateStage.Ready, 1, "Готово к установке"));
         return new UpdatePlan(release, asset, target, staging);
     }
@@ -324,6 +324,25 @@ public sealed class GitHubUpdateService(
         Architecture.X86 => "x86",
         _ => "x64"
     };
+
+    /// <summary>Размер + SHA-256 (если релиз её публикует). false — файл подозрительный/битый.</summary>
+    private static async Task<bool> VerifyDownloadedFileAsync(string target, ReleaseAsset asset, ReleaseInfo release, CancellationToken ct)
+    {
+        var actualSize = new FileInfo(target).Length;
+        if (asset.SizeBytes > 0 && actualSize != asset.SizeBytes)
+        {
+            return false;
+        }
+
+        if (release.Sha256 is { Length: 64 } expected)
+        {
+            await using var stream = File.OpenRead(target);
+            var hash = Convert.ToHexString(await SHA256.HashDataAsync(stream, ct).ConfigureAwait(false));
+            return hash.Equals(expected, StringComparison.OrdinalIgnoreCase);
+        }
+
+        return true;
+    }
 
     private static ReleaseInfo? ToReleaseInfo(GitHubRelease release)
     {

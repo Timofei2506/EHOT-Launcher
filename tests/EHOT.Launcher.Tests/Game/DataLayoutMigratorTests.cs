@@ -69,7 +69,7 @@ public sealed class DataLayoutMigratorTests : IDisposable
         });
 
         var paths = new TempAppPaths(_root);
-        var result = await DataLayoutMigrator.RunAsync(paths, new MemorySettings(null), db, new NullLog());
+        var result = await DataLayoutMigrator.RunAsync(paths, new MemorySettings(null), db, new NullLog(), TestContext.Current.CancellationToken);
 
         Assert.True(result.Ran);
         Assert.Equal(0, result.Errors);
@@ -95,7 +95,7 @@ public sealed class DataLayoutMigratorTests : IDisposable
         Assert.True(File.Exists(Path.Combine(paths.LogsDirectory, "Prof-aaaaaaaaaaaa-launch-20261129-163047.log")));
 
         // база обновлена
-        var migrated = await db.GetAsync("Prof-aaaaaaaaaaaa");
+        var migrated = await db.GetAsync("Prof-aaaaaaaaaaaa", TestContext.Current.CancellationToken);
         Assert.Equal(Path.GetFullPath(profileDir), Path.GetFullPath(migrated!.InstanceDirectory));
 
         // старый корень исчез
@@ -125,7 +125,7 @@ public sealed class DataLayoutMigratorTests : IDisposable
         });
 
         var paths = new TempAppPaths(_root);
-        var result = await DataLayoutMigrator.RunAsync(paths, new MemorySettings(null), db, new NullLog());
+        var result = await DataLayoutMigrator.RunAsync(paths, new MemorySettings(null), db, new NullLog(), TestContext.Current.CancellationToken);
 
         Assert.True(result.Ran);
         Assert.Equal(0, result.Errors);
@@ -142,7 +142,7 @@ public sealed class DataLayoutMigratorTests : IDisposable
         // неизвестные папки НЕ попали в game\
         Assert.False(Directory.Exists(Path.Combine(paths.DefaultMinecraftDirectory, "МояСборка-bbbbbbbbbbbb")));
 
-        var migrated = await db.GetAsync("bbbbbbbbbbbb");
+        var migrated = await db.GetAsync("bbbbbbbbbbbb", TestContext.Current.CancellationToken);
         Assert.Equal(Path.GetFullPath(profileDir), Path.GetFullPath(migrated!.InstanceDirectory));
     }
 
@@ -154,7 +154,7 @@ public sealed class DataLayoutMigratorTests : IDisposable
 
         var paths = new TempAppPaths(_root);
         var result = await DataLayoutMigrator.RunAsync(
-            paths, new MemorySettings(@"D:\Games\Minecraft"), new MemoryProfiles(), new NullLog());
+            paths, new MemorySettings(@"D:\Games\Minecraft"), new MemoryProfiles(), new NullLog(), TestContext.Current.CancellationToken);
 
         Assert.False(result.Ran);
         Assert.True(File.Exists(Path.Combine(legacy, "versions", "1.21.11", "1.21.11.jar")));
@@ -164,7 +164,7 @@ public sealed class DataLayoutMigratorTests : IDisposable
     public async Task NoLegacyDirectory_NothingToDo()
     {
         var paths = new TempAppPaths(_root);
-        var result = await DataLayoutMigrator.RunAsync(paths, new MemorySettings(null), new MemoryProfiles(), new NullLog());
+        var result = await DataLayoutMigrator.RunAsync(paths, new MemorySettings(null), new MemoryProfiles(), new NullLog(), TestContext.Current.CancellationToken);
         Assert.False(result.Ran);
         Assert.Null(result.Note);
     }
@@ -175,8 +175,8 @@ public sealed class DataLayoutMigratorTests : IDisposable
         var legacy = Path.Combine(_root, "instances");
         WriteFile(Path.Combine(legacy, "versions", "1.21.11", "1.21.11.json"), "{}");
         var paths = new TempAppPaths(_root);
-        var first = await DataLayoutMigrator.RunAsync(paths, new MemorySettings(null), new MemoryProfiles(), new NullLog());
-        var second = await DataLayoutMigrator.RunAsync(paths, new MemorySettings(null), new MemoryProfiles(), new NullLog());
+        var first = await DataLayoutMigrator.RunAsync(paths, new MemorySettings(null), new MemoryProfiles(), new NullLog(), TestContext.Current.CancellationToken);
+        var second = await DataLayoutMigrator.RunAsync(paths, new MemorySettings(null), new MemoryProfiles(), new NullLog(), TestContext.Current.CancellationToken);
         Assert.True(first.Ran);
         Assert.False(second.Ran); // legacy уже нет — перезапуск ничего не делает
         Assert.Equal(0, second.Errors);

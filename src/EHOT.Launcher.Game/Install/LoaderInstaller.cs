@@ -183,6 +183,15 @@ public sealed class LoaderInstaller(
                 return OperationResult<string>.Fail(baseInstall.Code, baseInstall.Message ?? "Базовая версия не установлена.");
             }
 
+            // Лоадер уже установлен и его библиотеки на месте? Тогда не лезем в сеть вообще:
+            // раньше каждый запуск перекачивал библиотеки лоадера и заново гонял Forge-установщик.
+            if (FindInstalledLoaderVersionId(minecraftDirectory, minecraftVersion, loader, loaderVersion) is { } installedId)
+            {
+                log.Info("Loader", $"{loader} для {minecraftVersion} уже установлен ({installedId}). Перекачка не требуется.");
+                progress?.Report(new InstallProgress("Лоадер на месте", 1, installedId));
+                return OperationResult<string>.Ok(installedId);
+            }
+
             return loader switch
             {
                 LoaderKind.Fabric => await InstallFabricLikeAsync(minecraftDirectory, minecraftVersion, loader, loaderVersion, "https://meta.fabricmc.net/v2/versions/loader/{0}/{1}/profile/json", ct).ConfigureAwait(false),
@@ -200,6 +209,119 @@ public sealed class LoaderInstaller(
         {
             log.Error("Loader", $"Ошибка установки {loader}", ex);
             return OperationResult<string>.FromException(ex, ErrorCode.Io);
+        }
+    }
+
+    /// <summary>
+    /// Ищет уже установленную версию лоадера для указанного Minecraft: папка в versions/ с json внутри
+    /// и все библиотеки без «правил» на месте. null — надо ставить (или нет файлов).
+    ///
+    /// Fabric/Quilt — ищем папку, оканчивающуюся на «-&lt;mc&gt;»; Forge — «&lt;mc&gt;-forge-…».
+    /// NeoForge не проверяем: в имени папки нет версии Minecraft.
+    /// Библиотеки с правилами пропускаем — их наличие на ОС не гарантировано.
+    /// </summary>
+    internal static string? FindInstalledLoaderVersionId(
+        string minecraftDirectory, string minecraftVersion, LoaderKind loader, string? loaderVersion)
+    {
+        var versionsDir = Path.Combine(minecraftDirectory, "versions");
+        if (!Directory.Exists(versionsDir))
+        {
+            return null;
+        }
+
+        var prefixes = loader switch
+        {
+            LoaderKind.Fabric => new[] { "fabric-loader-", "fabric-" },
+            LoaderKind.Quilt => new[] { "quilt-loader-", "quilt-" },
+            LoaderKind.Forge => new[] { minecraftVersion + "-forge-" },
+            _ => Array.Empty<string>()
+        };
+
+        if (prefixes.Length == 0)
+        {
+            return null;
+        }
+
+        var candidates = Directory.EnumerateDirectories(versionsDir)
+            .Select(Path.GetFileName)
+            .Where(name => !string.IsNullOrEmpty(name))
+            .Where(name => prefixes.Any(p => name!.StartsWith(p, StringComparison.OrdinalIgnoreCase)))
+            .Where(name => loader is LoaderKind.Forge
+                || name!.EndsWith("-" + minecraftVersion, StringComparison.OrdinalIgnoreCase))
+            .Where(name => loaderVersion is null || name!.Contains(loaderVersion, StringComparison.OrdinalIgnoreCase))
+            .Where(name => File.Exists(Path.Combine(versionsDir, name!, name + ".json")))
+            .OrderByDescending(name => name, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        var librariesDir = Path.Combine(minecraftDirectory, "libraries");
+        foreach (var candidate in candidates)
+        {
+            if (LoaderLibrariesExist(librariesDir, Path.Combine(versionsDir, candidate!, candidate + ".json")))
+            {
+                return candidate;
+            }
+        }
+
+        return null;
+    }
+
+    private static bool LoaderLibrariesExist(string librariesDir, string jsonPath)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(File.ReadAllText(jsonPath));
+            if (!document.RootElement.TryGetProperty("libraries", out var libraries)
+                || libraries.ValueKind != JsonValueKind.Array)
+            {
+                return true; // секции библиотек нет — проверять нечего
+            }
+
+            foreach (var library in libraries.EnumerateArray())
+            {
+                // Библиотеки с правилами пропускаем: на чужой ОС они ожидаемо отсутствуют.
+                if (library.TryGetProperty("rules", out _))
+                {
+                    continue;
+                }
+
+                string? relative = null;
+                if (library.TryGetProperty("downloads", out var downloads)
+                    && downloads.TryGetProperty("artifact", out var artifact)
+                    && artifact.TryGetProperty("path", out var pathElement))
+                {
+                    relative = pathElement.GetString();
+                }
+                else if (library.TryGetProperty("name", out var nameElement)
+                         && nameElement.ValueKind == JsonValueKind.String
+                         && nameElement.GetString() is { } name)
+                {
+                    try
+                    {
+                        relative = MavenCoordinate.Parse(name).ToPath();
+                    }
+                    catch (FormatException)
+                    {
+                        continue;
+                    }
+                }
+
+                if (relative is null)
+                {
+                    continue;
+                }
+
+                var target = Path.Combine(librariesDir, relative.Replace('/', Path.DirectorySeparatorChar));
+                if (!File.Exists(target) || new FileInfo(target).Length == 0)
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
+        {
+            return false; // читать не смогли — пусть ставит заново, это безопасно
         }
     }
 
@@ -255,7 +377,7 @@ public sealed class LoaderInstaller(
                 DestinationPath = Path.Combine(minecraftDirectory, "libraries", path.Replace('/', Path.DirectorySeparatorChar)),
                 DisplayName = coordinate.ToNotation(),
                 Group = $"loader-{versionId}",
-                SkipIfVerified = false
+                SkipIfVerified = true
             });
         }
 
