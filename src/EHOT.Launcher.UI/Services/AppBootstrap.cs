@@ -106,6 +106,7 @@ public static class AppBootstrap
         // --- Домены ------------------------------------------------------
         services.AddEhotGame();
         services.AddEhotAuth();
+        services.AddSingleton<EHOT.Launcher.Auth.IEhotAccountService, EHOT.Launcher.Auth.EhotAccountService>();
         services.AddEhotContent(() => Environment.GetEnvironmentVariable("EHOT_CURSEFORGE_KEY"));
 
         services.AddSingleton<INetworkAdapter>(sp => CreateNetworkAdapter(sp));
@@ -158,6 +159,7 @@ public static class AppBootstrap
         services.AddSingleton<WorldsViewModel>();
         services.AddSingleton<GameNetworkViewModel>();
         services.AddSingleton<AccountsViewModel>();
+        services.AddSingleton<EhotViewModel>();
         services.AddSingleton<DownloadsViewModel>();
         services.AddSingleton<SettingsViewModel>();
 

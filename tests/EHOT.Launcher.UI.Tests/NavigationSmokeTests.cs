@@ -41,6 +41,7 @@ public sealed class NavigationSmokeTests
         { "gallery", "GalleryView" },
         { "news", "NewsView" },
         { "servers", "ServersView" },
+        { "ehot", "EhotView" },
         { "builds", "BuildsView" },
         { "settings", "SettingsView" },
         { "accounts", "AccountsView" },

@@ -1,0 +1,228 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:EHOT.Launcher.UI.ViewModels"
+             xmlns:controls="using:EHOT.Launcher.UI.Controls"
+             xmlns:conv="using:EHOT.Launcher.UI.Converters"
+             x:Class="EHOT.Launcher.UI.Views.EhotView"
+             x:DataType="vm:EhotViewModel">
+
+  <UserControl.Resources>
+    <conv:SelectedBackgroundConverter x:Key="SelectedBackground" />
+  </UserControl.Resources>
+
+  <Grid RowDefinitions="Auto,*" RowSpacing="16">
+    <StackPanel Grid.Row="0" Spacing="4">
+      <TextBlock Text="EHOT" Classes="h1" />
+      <TextBlock Text="Экосистема EHOT Launcher: свой аккаунт, друзья, личные сообщения и скины" Classes="body" TextWrapping="Wrap" />
+    </StackPanel>
+
+    <!-- ══════════ Вход / регистрация ══════════ -->
+    <Grid Grid.Row="1" IsVisible="{Binding !IsSignedIn}">
+      <Border Classes="glass-card" CornerRadius="18" Padding="26" MaxWidth="440"
+              HorizontalAlignment="Center" VerticalAlignment="Center">
+        <StackPanel Spacing="14">
+          <TextBlock Text="EHOT ID" Classes="eyebrow" />
+          <TextBlock Text="Вход в экосистему" Classes="h2" />
+          <TextBlock Text="Ник: 3–16 символов, латиница, цифры, подчёркивание. Пароль — минимум 6 символов. Аккаунт отдельный от Microsoft: он живёт на серверах EHOT и работает в любом режиме игры."
+                     Classes="caption" TextWrapping="Wrap" />
+
+          <TextBox Text="{Binding Nick}" PlaceholderText="Ник" />
+          <TextBox Text="{Binding Password}" PlaceholderText="Пароль" PasswordChar="●" />
+
+          <Border IsVisible="{Binding AuthError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                  Padding="12,9" CornerRadius="10" Background="#1AFBBF24">
+            <TextBlock Text="{Binding AuthError}" FontSize="11" TextWrapping="Wrap" Foreground="{StaticResource WarningBrush}" />
+          </Border>
+
+          <Button Classes="primary" HorizontalAlignment="Stretch" Content="Войти" Command="{Binding SignInCommand}" IsEnabled="{Binding !IsAuthBusy}" />
+          <Button Classes="ghost" HorizontalAlignment="Stretch" Content="Создать аккаунт" Command="{Binding RegisterCommand}" IsEnabled="{Binding !IsAuthBusy}" />
+        </StackPanel>
+      </Border>
+    </Grid>
+
+    <!-- ══════════ Экосистема (вход выполнен) ══════════ -->
+    <Grid Grid.Row="1" ColumnDefinitions="300,330,*" ColumnSpacing="14" IsVisible="{Binding IsSignedIn}">
+
+      <!-- Профиль и скин -->
+      <Border Grid.Column="0" Classes="glass-card" CornerRadius="16" Padding="18" VerticalAlignment="Top">
+        <StackPanel Spacing="12">
+          <TextBlock Text="Профиль" Classes="h3" />
+          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+            <Border Width="96" Height="110" CornerRadius="14" ClipToBounds="True" Background="{StaticResource GlassSurfaceBrush}">
+              <controls:Skin3DView SkinPath="{Binding ProfileSkinPath}" />
+            </Border>
+            <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+              <TextBlock Text="{Binding ProfileNick}" Classes="h3" TextWrapping="Wrap" />
+              <TextBlock Text="{Binding ProfileStatusLine}" Classes="caption" TextWrapping="Wrap" />
+              <TextBlock Text="{Binding ProfileSince}" Classes="caption" TextWrapping="Wrap" />
+            </StackPanel>
+          </Grid>
+
+          <TextBlock Text="{Binding SkinSourceLine}" Classes="caption" TextWrapping="Wrap" />
+
+          <Button Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                  Content="Загрузить скин (PNG)" Command="{Binding UploadSkinCommand}" />
+          <Button Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                  Content="Обновить скин с Mojang" Command="{Binding RefreshMojangSkinCommand}" />
+
+          <TextBlock Text="Лицензия Mojang (необязательно)" Classes="caption" />
+          <TextBox Text="{Binding MojangAccessToken}" PlaceholderText="Mojang accessToken" FontSize="11" />
+          <Button Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                  Content="Привязать Mojang" Command="{Binding LinkMojangCommand}" />
+
+          <Button Classes="danger" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                  Content="Выйти из EHOT" Command="{Binding SignOutCommand}" />
+        </StackPanel>
+      </Border>
+
+      <!-- Друзья -->
+      <Border Grid.Column="1" Classes="glass-card" CornerRadius="16" Padding="16">
+        <Grid RowDefinitions="Auto,Auto,Auto,*" RowSpacing="10">
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+              <TextBlock Text="Друзья" Classes="h3" VerticalAlignment="Center" />
+              <Border IsVisible="{Binding HasUnreadTotal}" MinWidth="22" Height="22" CornerRadius="11"
+                      Background="{StaticResource AccentBrush}" Padding="6,0" VerticalAlignment="Center">
+                <TextBlock Text="{Binding UnreadTotal}" FontSize="10.5" FontWeight="Bold" Foreground="#1B1B1B"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+              </Border>
+            </StackPanel>
+            <Button Grid.Column="1" Classes="icon" Command="{Binding RefreshCommand}" ToolTip.Tip="Обновить">
+              <Path Data="{StaticResource IconRefresh}" Classes="icon" Width="15" Height="15" />
+            </Button>
+          </Grid>
+
+          <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <TextBox Text="{Binding NewFriendNick}" PlaceholderText="Ник друга" />
+            <Button Grid.Column="1" Classes="primary" Content="Добавить" Command="{Binding AddFriendCommand}" />
+          </Grid>
+
+          <!-- Заявки -->
+          <StackPanel Grid.Row="2" Spacing="6" IsVisible="{Binding HasIncoming}">
+            <TextBlock Text="ЗАЯВКИ В ДРУЗЬЯ" Classes="eyebrow" />
+            <ItemsControl ItemsSource="{Binding IncomingRequests}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:EhotRequestRow">
+                  <Border Classes="glass-card" CornerRadius="12" Padding="10" Margin="0,0,0,6" Background="{StaticResource GlassSurfaceBrush}">
+                    <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8" VerticalAlignment="Center">
+                      <Border Width="30" Height="30" CornerRadius="15" Background="{StaticResource AccentBrush}">
+                        <TextBlock Text="{Binding Initial}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   FontWeight="SemiBold" Foreground="#1B1B1B" FontSize="13" />
+                      </Border>
+                      <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Nick}" FontWeight="SemiBold" FontSize="12.5" />
+                        <TextBlock Text="{Binding Created}" Classes="caption" FontSize="10" />
+                      </StackPanel>
+                      <Button Grid.Column="2" Classes="icon" ToolTip.Tip="Добавить"
+                              Command="{Binding $parent[ItemsControl].((vm:EhotViewModel)DataContext).AcceptRequestCommand}"
+                              CommandParameter="{Binding}">
+                        <Path Data="{StaticResource IconCheck}" Classes="icon" Width="15" Height="15" />
+                      </Button>
+                      <Button Grid.Column="3" Classes="icon" ToolTip.Tip="Отклонить"
+                              Command="{Binding $parent[ItemsControl].((vm:EhotViewModel)DataContext).DeclineRequestCommand}"
+                              CommandParameter="{Binding}">
+                        <Path Data="{StaticResource IconClose}" Classes="icon" Width="15" Height="15" />
+                      </Button>
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+
+          <!-- Список друзей -->
+          <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto">
+            <Grid>
+              <ItemsControl ItemsSource="{Binding Friends}" IsVisible="{Binding HasFriends}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:EhotFriendRow">
+                    <Button Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                            Padding="8" CornerRadius="12" Margin="0,0,0,6"
+                            Command="{Binding $parent[ItemsControl].((vm:EhotViewModel)DataContext).SelectFriendCommand}"
+                            CommandParameter="{Binding}"
+                            Background="{Binding IsSelected, Converter={StaticResource SelectedBackground}}">
+                      <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="10" VerticalAlignment="Center">
+                        <Border Width="34" Height="34" CornerRadius="17" Background="{StaticResource GlassSurfaceBrush}" BorderBrush="{StaticResource BorderSoftBrush}" BorderThickness="1">
+                          <TextBlock Text="{Binding Initial}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                     FontWeight="SemiBold" FontSize="14" />
+                        </Border>
+                        <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
+                          <TextBlock Text="{Binding Nick}" FontWeight="SemiBold" FontSize="12.5" />
+                          <TextBlock Text="Mojang" Classes="caption" FontSize="9.5" IsVisible="{Binding Verified}" />
+                        </StackPanel>
+                        <Border Grid.Column="2" MinWidth="22" Height="22" CornerRadius="11" Background="{StaticResource AccentBrush}"
+                                Padding="6,0" IsVisible="{Binding HasUnread}" VerticalAlignment="Center">
+                          <TextBlock Text="{Binding UnreadCount}" FontSize="10.5" FontWeight="Bold" Foreground="#1B1B1B" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <Button Grid.Column="3" Classes="icon" ToolTip.Tip="Удалить из друзей"
+                                Command="{Binding $parent[ItemsControl].((vm:EhotViewModel)DataContext).RemoveFriendCommand}"
+                                CommandParameter="{Binding}">
+                          <Path Data="{StaticResource IconClose}" Classes="icon" Width="13" Height="13" />
+                        </Button>
+                      </Grid>
+                    </Button>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+
+              <StackPanel IsVisible="{Binding !HasFriends}" Spacing="6" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="0,24">
+                <TextBlock Text="Пока пусто" Classes="h3" HorizontalAlignment="Center" />
+                <TextBlock Text="Добавьте первого друга по нику — он получит заявку." Classes="caption" TextWrapping="Wrap" HorizontalAlignment="Center" MaxWidth="230" TextAlignment="Center" />
+              </StackPanel>
+
+              <StackPanel IsVisible="{Binding HasOutgoing}" Spacing="6" Margin="0,8,0,0" VerticalAlignment="Bottom">
+                <TextBlock Text="ОЖИДАЮТ ОТВЕТА" Classes="eyebrow" />
+                <ItemsControl ItemsSource="{Binding OutgoingRequests}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:EhotRequestRow">
+                      <TextBlock FontSize="11.5" Opacity="0.75"><Run Text="{Binding Nick}" /><Run Text=" — заявка отправлена" /></TextBlock>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </Grid>
+          </ScrollViewer>
+        </Grid>
+      </Border>
+
+      <!-- Переписка -->
+      <Border Grid.Column="2" Classes="glass-card" CornerRadius="16" Padding="16">
+        <Grid RowDefinitions="Auto,*,Auto" RowSpacing="10">
+          <TextBlock Grid.Row="0" Text="{Binding ChatHeader, FallbackValue='Переписка'}" Classes="h3" />
+
+          <Grid Grid.Row="1">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" IsVisible="{Binding HasSelectedFriend}">
+              <ItemsControl ItemsSource="{Binding Messages}" Margin="2">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:EhotMessageRow">
+                    <StackPanel Margin="0,0,0,8" HorizontalAlignment="{Binding Mine, Converter={x:Static conv:MineToHorizontalAlignmentConverter.Instance}}" MaxWidth="440">
+                      <Border CornerRadius="14" Padding="12,9"
+                              Background="{Binding Mine, Converter={x:Static conv:MineToBubbleBrushConverter.Instance}}">
+                        <StackPanel Spacing="3">
+                          <TextBlock Text="{Binding Body}" TextWrapping="Wrap" FontSize="12.5" Foreground="{Binding Mine, Converter={x:Static conv:MineToForegroundConverter.Instance}}" />
+                          <TextBlock Text="{Binding TimeLabel}" FontSize="9" Opacity="0.65" HorizontalAlignment="Right" />
+                        </StackPanel>
+                      </Border>
+                    </StackPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
+
+            <StackPanel IsVisible="{Binding !HasSelectedFriend}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="10">
+              <Path Data="{StaticResource IconSparkle}" Classes="icon" Width="34" Height="34" Opacity="0.4" HorizontalAlignment="Center" />
+              <TextBlock Text="Выберите друга слева" Classes="h3" HorizontalAlignment="Center" />
+              <TextBlock Text="Личные сообщения видят только вы вдвоём." Classes="caption" HorizontalAlignment="Center" />
+            </StackPanel>
+          </Grid>
+
+          <Grid Grid.Row="2" ColumnDefinitions="*,Auto" ColumnSpacing="10" IsVisible="{Binding HasSelectedFriend}">
+            <TextBox Grid.Column="0" Text="{Binding Draft}" PlaceholderText="Сообщение…"
+                     KeyDown="OnDraftKeyDown" AcceptsReturn="False" />
+            <Button Grid.Column="1" Classes="primary" Content="Отправить" Command="{Binding SendMessageCommand}" IsEnabled="{Binding !IsChatBusy}" />
+          </Grid>
+        </Grid>
+      </Border>
+    </Grid>
+  </Grid>
+</UserControl>

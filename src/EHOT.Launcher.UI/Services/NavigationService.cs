@@ -46,6 +46,7 @@ public sealed class NavigationService(IServiceProvider services, ILogger<Navigat
         new("gallery", "Галерея", "IconGallery", typeof(GalleryViewModel)),
         new("news", "Новости", "IconNews", typeof(NewsViewModel)),
         new("servers", "Серверы", "IconServer", typeof(ServersViewModel)),
+        new("ehot", "EHOT", "IconSparkle", typeof(EhotViewModel)),
         new("builds", "Сборки", "IconBox", typeof(BuildsViewModel)),
         new("downloads", "Загрузки", "IconDownload", typeof(DownloadsViewModel)),
         new("settings", "Настройки", "IconSettings", typeof(SettingsViewModel)),
