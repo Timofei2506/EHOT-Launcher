@@ -38,6 +38,9 @@ public sealed partial class EhotFriendRow : ObservableObject
     private bool _isSelected;
 
     [ObservableProperty]
+    private string? _skinPath;
+
+    [ObservableProperty]
     private bool _hasUnread;
 
     partial void OnUnreadCountChanged(int value) => HasUnread = value > 0;
@@ -506,6 +509,8 @@ public sealed partial class EhotViewModel : ViewModelBase, IDisposable
                 row.IsSelected = SelectedFriend is not null && ReferenceEquals(row, SelectedFriend);
             }
 
+            _ = DownloadFriendSkinsAsync(friends.Value!);
+
             OnPropertyChanged(nameof(HasSelectedFriend));
             OnPropertyChanged(nameof(ChatHeader));
         }
@@ -631,6 +636,42 @@ public sealed partial class EhotViewModel : ViewModelBase, IDisposable
         => new(m.Body,
             m.CreatedAt.ToLocalTime().ToString("HH:mm", new System.Globalization.CultureInfo("ru-RU")),
             m.Mine);
+
+    /// <summary>Тянем скины друзей в кэш и показываем лица в списке (не больше 30).</summary>
+    private async Task DownloadFriendSkinsAsync(IReadOnlyList<EhotPlayer> players)
+    {
+        var count = 0;
+        foreach (var player in players)
+        {
+            if (count >= 30 || string.IsNullOrWhiteSpace(player.SkinUrl))
+            {
+                continue;
+            }
+
+            count++;
+            try
+            {
+                var dir = _paths.CacheDirectory;
+                Directory.CreateDirectory(dir);
+                var path = Path.Combine(dir, $"ehot-friend-{player.Uuid}.png");
+                if (!File.Exists(path))
+                {
+                    var bytes = await SkinHttp.GetByteArrayAsync(player.SkinUrl).ConfigureAwait(true);
+                    await File.WriteAllBytesAsync(path, bytes).ConfigureAwait(true);
+                }
+
+                var row = Friends.FirstOrDefault(r => r.Nick == player.Nick);
+                if (row is not null && row.SkinPath != path)
+                {
+                    row.SkinPath = path;
+                }
+            }
+            catch (Exception ex) when (ex is IOException or HttpRequestException or TaskCanceledException or UnauthorizedAccessException)
+            {
+                _log.Info("EhotFriends", $"Скин {player.Nick} не скачался: {ex.Message}");
+            }
+        }
+    }
 
     private async Task DownloadProfileSkinAsync(CancellationToken ct)
     {

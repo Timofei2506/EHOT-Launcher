@@ -22,22 +22,25 @@
             <TextBlock Text="{Binding Hint}" Classes="body" FontSize="14" />
           </StackPanel>
 
-          <!-- Версия + канал -->
-          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10" MaxWidth="640">
-            <ComboBox ItemsSource="{Binding Channels}" SelectedItem="{Binding SelectedChannel, Mode=TwoWay}"
-                      Width="132" ToolTip.Tip="Тип версий" />
-            <ComboBox Grid.Column="1" ItemsSource="{Binding Versions}" SelectedItem="{Binding SelectedVersion, Mode=TwoWay}"
-                      PlaceholderText="Версия Minecraft">
-              <ComboBox.ItemTemplate>
-                <DataTemplate x:DataType="vm:VersionChoice">
-                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                    <TextBlock Text="{Binding Id}" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
-                    <TextBlock Grid.Column="1" Text="{Binding TypeLabel}" Classes="caption" />
-                  </Grid>
-                </DataTemplate>
-              </ComboBox.ItemTemplate>
-            </ComboBox>
-          </Grid>
+          <!-- Выбор версии: кнопка открывает панель со скачанными и новыми -->
+          <Button Command="{Binding OpenVersionPanelCommand}" Classes="ghost" MaxWidth="640" HorizontalAlignment="Stretch"
+                  HorizontalContentAlignment="Stretch" Padding="16,13" CornerRadius="16"
+                  Background="#26FFFFFF" BorderBrush="{StaticResource BorderSoftBrush}" BorderThickness="1"
+                  ToolTip.Tip="Список всех версий: поиск, фильтры и пометки «скачана»">
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
+              <Border Width="42" Height="42" CornerRadius="12" Background="#33F07832" VerticalAlignment="Center">
+                <Path Data="{StaticResource IconCube}" Classes="icon" Width="22" Height="22"
+                      Stroke="{StaticResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+              </Border>
+              <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                <TextBlock Text="{Binding SelectedVersion.Id, FallbackValue='Выберите версию'}" FontSize="18" FontWeight="Bold" />
+                <TextBlock Text="{Binding VersionBadgeText}" Classes="caption" FontSize="10.5"
+                           Foreground="{Binding VersionBadgeIsInstalled, Converter={x:Static conv:InstalledBadgeBrushConverter.Instance}}" />
+              </StackPanel>
+              <Path Grid.Column="2" Data="{StaticResource IconChevronDown}" Classes="icon" Width="16" Height="16"
+                    VerticalAlignment="Center" Opacity="0.6" />
+            </Grid>
+          </Button>
 
           <!-- Загрузчики -->
           <ItemsControl ItemsSource="{Binding LoaderOptions}" MaxWidth="640">
@@ -116,6 +119,85 @@
         </Grid>
       </Border>
     </Grid>
+
+    <!-- ═══ Выбор версии: поиск, фильтры, пометки «скачана» ═══ -->
+    <Border IsVisible="{Binding IsVersionPanelOpen}" Background="#8A000000"
+            PointerPressed="OnVersionScrimPointerPressed">
+      <Border x:Name="VersionPanel" HorizontalAlignment="Left" VerticalAlignment="Top"
+              Margin="26,120,0,0" Width="640" MaxHeight="600" CornerRadius="18" Padding="16"
+              Background="{StaticResource GlassCardBrush}" BorderBrush="{StaticResource GlassBorderBrush}" BorderThickness="1">
+        <Grid RowDefinitions="Auto,Auto,Auto,*,Auto" RowSpacing="10">
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Spacing="2" VerticalAlignment="Center">
+              <TextBlock Text="Версии Minecraft" Classes="h3" />
+              <TextBlock Text="Поиск и фильтры — список от свежих к старым" Classes="caption" />
+            </StackPanel>
+            <Button Grid.Column="1" Classes="icon" Command="{Binding CloseVersionPanelCommand}" VerticalAlignment="Center"
+                    ToolTip.Tip="Закрыть (Esc)">
+              <Path Data="{StaticResource IconClose}" Classes="icon" Width="16" Height="16" />
+            </Button>
+          </Grid>
+
+          <TextBox Grid.Row="1" Text="{Binding VersionQuery}" PlaceholderText="Поиск: 1.21, 1.20.4, 26…" />
+
+          <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="8">
+            <Button Classes="pill" Padding="12,6" Content="Все" Command="{Binding SetVersionFilterCommand}" CommandParameter="all"
+                    Opacity="{Binding VersionFilter, Converter={x:Static conv:FilterOpacityConverter.Instance} ConverterParameter=all}" />
+            <Button Classes="pill" Padding="12,6" Content="Скачаны" Command="{Binding SetVersionFilterCommand}" CommandParameter="installed"
+                    Opacity="{Binding VersionFilter, Converter={x:Static conv:FilterOpacityConverter.Instance} ConverterParameter=installed}" />
+            <Button Classes="pill" Padding="12,6" Content="Релизы" Command="{Binding SetVersionFilterCommand}" CommandParameter="release"
+                    Opacity="{Binding VersionFilter, Converter={x:Static conv:FilterOpacityConverter.Instance} ConverterParameter=release}" />
+            <Button Classes="pill" Padding="12,6" Content="Снапшоты" Command="{Binding SetVersionFilterCommand}" CommandParameter="snapshot"
+                    Opacity="{Binding VersionFilter, Converter={x:Static conv:FilterOpacityConverter.Instance} ConverterParameter=snapshot}" />
+          </StackPanel>
+
+          <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto">
+            <Grid>
+              <ItemsControl ItemsSource="{Binding VersionRows}">
+                <ItemsControl.DataTemplates>
+                  <DataTemplate DataType="vm:VersionHeaderRow">
+                    <Grid ColumnDefinitions="*,Auto" Margin="2,10,2,4">
+                      <TextBlock Text="{Binding Title}" Classes="eyebrow" />
+                      <TextBlock Grid.Column="1" Text="{Binding Count}" Classes="caption" FontSize="10" />
+                    </Grid>
+                  </DataTemplate>
+                  <DataTemplate DataType="vm:VersionItemRow">
+                    <Button Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                            Padding="10,7" CornerRadius="10" Margin="0,1"
+                            Command="{Binding $parent[ItemsControl].((vm:HomeViewModel)DataContext).SelectVersionCommand}"
+                            CommandParameter="{Binding Choice}">
+                      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                        <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                          <TextBlock Text="{Binding Choice.Id}" FontWeight="SemiBold" FontSize="13" />
+                          <TextBlock Text="{Binding Choice.TypeLabel}" Classes="caption" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                          <Path Data="{StaticResource IconCheck}" Classes="icon" Width="13" Height="13"
+                                Stroke="#3DD68C" IsVisible="{Binding Choice.IsInstalled}" />
+                          <TextBlock Text="Установлена" FontSize="10.5" Foreground="#3DD68C" VerticalAlignment="Center"
+                                     IsVisible="{Binding Choice.IsInstalled}" />
+                          <Path Data="{StaticResource IconDownload}" Classes="icon" Width="13" Height="13"
+                                Opacity="0.4" IsVisible="{Binding !Choice.IsInstalled}"
+                                ToolTip.Tip="Скачается при первом запуске" />
+                        </StackPanel>
+                      </Grid>
+                    </Button>
+                  </DataTemplate>
+                </ItemsControl.DataTemplates>
+              </ItemsControl>
+
+              <StackPanel VerticalAlignment="Center" Spacing="6" Margin="0,30"
+                          IsVisible="{Binding !HasShownVersions}">
+                <TextBlock Text="Ничего не найдено" Classes="h3" HorizontalAlignment="Center" />
+                <TextBlock Text="Попробуйте другой запрос или фильтр «Все»." Classes="caption" HorizontalAlignment="Center" />
+              </StackPanel>
+            </Grid>
+          </ScrollViewer>
+
+          <TextBlock Grid.Row="4" Text="{Binding ShownCount, StringFormat='Показано: {0}'}" Classes="caption" FontSize="10.5" HorizontalAlignment="Center" />
+        </Grid>
+      </Border>
+    </Border>
 
     <!-- Сплэш запуска: реальные стадии, без выдуманного процента -->
     <Grid IsVisible="{Binding IsBusy}" Background="#D9111216">

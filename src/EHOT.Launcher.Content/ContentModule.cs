@@ -22,6 +22,7 @@ public static class ContentModule
         services.AddSingleton<IContentInstallService, ContentInstallService>();
         services.AddSingleton<IGameInstallerBridge, GameInstallerBridge>();
         services.AddSingleton<IModpackService, ModpackService>();
+        services.AddSingleton<IModAutoUpdateService, ModAutoUpdateService>();
         services.AddSingleton<IInstalledContentRepository, InstalledContentRepository>();
         services.AddSingleton<IMinecraftNewsService, MinecraftNewsService>();
         services.AddSingleton<Optimization.OptimizationAdvisor>();

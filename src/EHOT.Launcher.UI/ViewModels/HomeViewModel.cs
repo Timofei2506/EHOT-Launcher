@@ -37,9 +37,11 @@ public sealed partial class HomeViewModel : ViewModelBase, INavigationAware
     private readonly JavaRuntimeManager _javaManager;
     private readonly IContentInstallService _content;
     private readonly IContentProviderRegistry _providers;
+    private readonly EHOT.Launcher.Content.Install.IModAutoUpdateService _modUpdater;
     private readonly SemaphoreSlim _loadersGate = new(1, 1);
     private IReadOnlyList<VersionSummary> _allVersions = [];
     private string? _latestRelease;
+    private IReadOnlySet<string> _installedIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
     public HomeViewModel(
         IAppState state,
@@ -56,7 +58,8 @@ public sealed partial class HomeViewModel : ViewModelBase, INavigationAware
         IProfileManager profiles,
         JavaRuntimeManager javaManager,
         IContentInstallService content,
-        IContentProviderRegistry providers)
+        IContentProviderRegistry providers,
+        EHOT.Launcher.Content.Install.IModAutoUpdateService modUpdater)
     {
         _state = state;
         _launcher = launcher;
@@ -73,6 +76,7 @@ public sealed partial class HomeViewModel : ViewModelBase, INavigationAware
         _javaManager = javaManager;
         _content = content;
         _providers = providers;
+        _modUpdater = modUpdater;
 
         _launcher.SessionEnded += OnSessionEnded;
         _state.Changed += () => Dispatcher.UIThread.Post(Refresh);
@@ -83,13 +87,36 @@ public sealed partial class HomeViewModel : ViewModelBase, INavigationAware
     public ObservableCollection<NewsItem> News { get; } = [];
     public ObservableCollection<VersionChoice> Versions { get; } = [];
     public ObservableCollection<LoaderOption> LoaderOptions { get; } = [];
-    public ObservableCollection<string> Channels { get; } = ["Релизы", "Снапшоты"];
+
+    /// <summary>Строки нового списка версий: заголовки линеек + сами версии (плоский список для шаблонов по типу).</summary>
+    public ObservableCollection<VersionListRow> VersionRows { get; } = [];
 
     [ObservableProperty]
     private string _greeting = "Добро пожаловать!";
 
     [ObservableProperty]
-    private string _selectedChannel = "Релизы";
+    private bool _isVersionPanelOpen;
+
+    [ObservableProperty]
+    private string _versionQuery = string.Empty;
+
+    /// <summary>Фильтр списка версий: all | installed | release | snapshot.</summary>
+    [ObservableProperty]
+    private string _versionFilter = "all";
+
+    [ObservableProperty]
+    private int _installedCount;
+
+    [ObservableProperty]
+    private int _shownCount;
+
+    public bool HasShownVersions => ShownCount > 0;
+
+    [ObservableProperty]
+    private bool _versionBadgeIsInstalled;
+
+    [ObservableProperty]
+    private string _versionBadgeText = string.Empty;
 
     [ObservableProperty]
     private VersionChoice? _selectedVersion;
@@ -99,6 +126,10 @@ public sealed partial class HomeViewModel : ViewModelBase, INavigationAware
 
     [ObservableProperty]
     private bool _selectedSodium;
+
+    /// <summary>«EHOT Оптимизация»: Fabric + кураторский набор модов производительности (1.20.1+).</summary>
+    [ObservableProperty]
+    private bool _selectedOptiPack;
 
     [ObservableProperty]
     private string _hint = "Выберите версию и отправляйтесь в игру.";
@@ -147,6 +178,22 @@ public sealed partial class HomeViewModel : ViewModelBase, INavigationAware
 
     [ObservableProperty]
     private bool _canPickSodium;
+
+    partial void OnSelectedSodiumChanged(bool value)
+    {
+        if (value)
+        {
+            SelectedOptiPack = false;
+        }
+    }
+
+    partial void OnSelectedOptiPackChanged(bool value)
+    {
+        if (value)
+        {
+            SelectedSodium = false;
+        }
+    }
 
     private void Refresh()
     {
@@ -224,41 +271,145 @@ public sealed partial class HomeViewModel : ViewModelBase, INavigationAware
 
         _allVersions = result.Value!.Versions;
         _latestRelease = result.Value.Latest?.Release;
-        ApplyVersionChannel();
+        await RefreshInstalledAsync(ct).ConfigureAwait(true);
         await RefreshInstallStatusAsync().ConfigureAwait(true);
         await RefreshLoaderAvailabilityAsync(ct).ConfigureAwait(true);
     }
 
-    private void ApplyVersionChannel()
+    /// <summary>Пересобрать отфильтрованный список версий и строки для отображения.</summary>
+    private void RebuildVersionFilters()
     {
-        var wantSnapshots = string.Equals(SelectedChannel, "Снапшоты", StringComparison.OrdinalIgnoreCase);
+        var query = VersionQuery?.Trim();
+        var filter = VersionFilter;
         var current = SelectedVersion?.Id;
 
         Versions.Clear();
-        foreach (var version in _allVersions.Where(v => wantSnapshots ? v.Type == "snapshot" : v.Type == "release").Take(150))
+        VersionRows.Clear();
+
+        var choices = new List<VersionChoice>();
+        foreach (var version in _allVersions)
         {
-            Versions.Add(new VersionChoice(version));
+            var type = version.Type == "snapshot" ? "snapshot" : "release";
+            if (filter == "release" && type != "release") continue;
+            if (filter == "snapshot" && type != "snapshot") continue;
+            if (filter == "installed" && !_installedIds.Contains(version.Id)) continue;
+            if (!VersionListLogic.Matches(version.Id, query)) continue;
+            choices.Add(new VersionChoice(version) { IsInstalled = _installedIds.Contains(version.Id) });
+            if (choices.Count >= 250) break;
         }
 
-        SelectedVersion = Versions.FirstOrDefault(v => v.Id == current)
-            ?? Versions.FirstOrDefault(v => v.Id == _latestRelease)
-            ?? Versions.FirstOrDefault();
+        foreach (var choice in choices)
+        {
+            Versions.Add(choice);
+        }
+
+        // Группировка: линейки по убыванию, снапшоты — в конец.
+        var grouped = choices
+            .GroupBy(c => VersionListLogic.GroupKey(c.Id))
+            .Select(g => (Key: g.Key, Items: (IReadOnlyList<VersionChoice>)g.ToList()))
+            .OrderBy(g => g.Key, Comparer<string?>.Create(VersionListLogic.CompareGroupKeys))
+            .ToList();
+
+        foreach (var (key, items) in grouped)
+        {
+            VersionRows.Add(new VersionHeaderRow(VersionListLogic.GroupTitle(key), items.Count));
+            foreach (var item in items)
+            {
+                VersionRows.Add(new VersionItemRow(item));
+            }
+        }
+
+        ShownCount = choices.Count;
+        OnPropertyChanged(nameof(HasShownVersions));
+        InstalledCount = _allVersions.Count(v => _installedIds.Contains(v.Id));
+
+        // Выбор сохраняем, пока версия существует в манифесте; иначе — свежий релиз.
+        var wanted = current is not null && _allVersions.Any(v => v.Id == current)
+            ? current
+            : _latestRelease;
+        if (SelectedVersion is null || SelectedVersion.Id != wanted)
+        {
+            SelectedVersion = wanted is null
+                ? Versions.FirstOrDefault()
+                : Versions.FirstOrDefault(v => v.Id == wanted) ?? new VersionChoice(_allVersions.First(v => v.Id == wanted)) { IsInstalled = _installedIds.Contains(wanted) };
+        }
+
+        UpdateVersionBadge();
     }
 
-    partial void OnSelectedChannelChanged(string value)
+    private void UpdateVersionBadge()
+    {
+        var id = SelectedVersion?.Id;
+        if (id is null)
+        {
+            VersionBadgeText = "Выберите версию";
+            VersionBadgeIsInstalled = false;
+            return;
+        }
+
+        VersionBadgeIsInstalled = _installedIds.Contains(id) || (SelectedVersion?.IsInstalled ?? false);
+        VersionBadgeText = VersionBadgeIsInstalled ? "Установлена — запустится сразу" : "Скачается при первом запуске";
+    }
+
+    private async Task RefreshInstalledAsync(CancellationToken ct = default)
+    {
+        try
+        {
+            _installedIds = await _installer.GetInstalledVersionIdsAsync(_state.MinecraftRoot, ct).ConfigureAwait(true);
+        }
+        catch (Exception ex)
+        {
+            _log.Warn("Versions", $"Сканирование установленных версий не удалось: {ex.Message}");
+            _installedIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        }
+
+        RebuildVersionFilters();
+    }
+
+    partial void OnVersionQueryChanged(string value)
     {
         _ = value;
-        ApplyVersionChannel();
-        _ = RefreshInstallStatusAsync();
-        _ = RefreshLoaderAvailabilityAsync(CancellationToken.None);
+        RebuildVersionFilters();
+    }
+
+    partial void OnVersionFilterChanged(string value)
+    {
+        _ = value;
+        RebuildVersionFilters();
     }
 
     partial void OnSelectedVersionChanged(VersionChoice? value)
     {
         _ = value;
+        UpdateVersionBadge();
         _ = RefreshInstallStatusAsync();
         _ = RefreshLoaderAvailabilityAsync(CancellationToken.None);
     }
+
+    [RelayCommand]
+    private void OpenVersionPanel()
+    {
+        IsVersionPanelOpen = true;
+        _ = RefreshInstalledAsync();
+    }
+
+    [RelayCommand]
+    private void CloseVersionPanel() => IsVersionPanelOpen = false;
+
+    [RelayCommand]
+    private void SelectVersion(VersionChoice? choice)
+    {
+        if (choice is null)
+        {
+            return;
+        }
+
+        SelectedVersion = choice;
+        IsVersionPanelOpen = false;
+    }
+
+    [RelayCommand]
+    private void SetVersionFilter(string filter) => VersionFilter = filter;
 
     private async Task RefreshLoaderAvailabilityAsync(CancellationToken ct)
     {
@@ -309,6 +460,15 @@ public sealed partial class HomeViewModel : ViewModelBase, INavigationAware
             fabricOk ? "Fabric + мод Sodium — максимальный FPS" : "Для этой версии Fabric недоступен")
         {
             IsSodium = true
+        });
+
+        // EHOT Оптимизация = Fabric + кураторский набор (Sodium, Lithium, FerriteCore, …) с Modrinth.
+        var optiOk = fabricOk && VersionListLogic.IsAtLeast(id!, 1, 20, 1);
+        LoaderOptions.Add(new LoaderOption("OptiPack", LoaderKind.Fabric, optiOk,
+            optiOk ? "Fabric + подбор EHOT: Sodium, Lithium, FerriteCore и др. (1.20.1+)"
+                   : "Для этой версии Fabric недоступен или версия ниже 1.20.1")
+        {
+            IsOpti = true
         });
     }
 
@@ -364,6 +524,7 @@ public sealed partial class HomeViewModel : ViewModelBase, INavigationAware
         }
 
         SelectedSodium = option.IsSodium;
+        SelectedOptiPack = option.IsOpti;
         SelectedLoader = option.Loader;
     }
 
@@ -418,7 +579,7 @@ public sealed partial class HomeViewModel : ViewModelBase, INavigationAware
             var launchLoader = SelectedLoader;
             string? loaderVersion = null;
 
-            if (SelectedSodium)
+            if (SelectedSodium || SelectedOptiPack)
             {
                 InstallStatus = "Проверяю Minecraft…";
                 if (!await _installer.IsInstalledAsync(root, version.Id).ConfigureAwait(true))
@@ -516,36 +677,53 @@ public sealed partial class HomeViewModel : ViewModelBase, INavigationAware
                 _toasts.Warning("Локальный профиль", "Официальные серверы недоступны: игра запустится оффлайн.");
             }
 
-            // Sodium — мод ставится прямо в профиль (mods\). Саму игру и Fabric мы уже обеспечили выше.
+            // Моды ставятся прямо в профиль (mods\). Саму игру и Fabric мы уже обеспечили выше.
             if (SelectedSodium)
             {
                 InstallStatus = "Ставлю Sodium…";
+                var (installed, _) = await InstallFabricModsAsync(
+                    profile, version.Id, ["sodium"], CancellationToken.None).ConfigureAwait(true);
+                if (installed == 0)
+                {
+                    _toasts.Warning("Sodium недоступен", $"Для Minecraft {version.Id} не нашлось сборки Sodium — запускаю просто Fabric.");
+                }
+            }
+            else if (SelectedOptiPack)
+            {
+                if (!VersionListLogic.IsAtLeast(version.Id, 1, 20, 1))
+                {
+                    _toasts.Warning("Оптимизация", "EHOT Оптимизация доступна с Minecraft 1.20.1 — запускаю просто Fabric.");
+                }
+                else
+                {
+                    InstallStatus = "Ставлю EHOT Оптимизацию…";
+                    var (installed, missing) = await InstallFabricModsAsync(
+                        profile, version.Id, OptimizationPackSlugs, CancellationToken.None).ConfigureAwait(true);
+                    _toasts.Success("EHOT Оптимизация",
+                        $"Поставлено модов: {installed}."
+                        + (missing.Count > 0 ? $" Нет сборок под {version.Id}: {string.Join(", ", missing)}." : string.Empty));
+                }
+            }
+
+            // Автообновление модов (настройка «Автоматически обновлять контент», включена по умолчанию).
+            if (_state.Settings.AutoUpdateContent && launchLoader != LoaderKind.Vanilla)
+            {
+                InstallStatus = "Проверяю обновления модов…";
                 try
                 {
-                    var sodiumVersions = await _providers.Primary
-                        .GetVersionsAsync("sodium", version.Id, LoaderKind.Fabric)
+                    var updates = await _modUpdater
+                        .UpdateAllAsync(profile.Id, profile.InstanceDirectory, version.Id, launchLoader, CancellationToken.None)
                         .ConfigureAwait(true);
-                    var sodium = sodiumVersions.FirstOrDefault(v => v.PrimaryFile is not null);
-                    if (sodium is null)
+                    if (updates.IsSuccess && updates.Value!.Updated > 0)
                     {
-                        _toasts.Warning("Sodium недоступен", $"Для Minecraft {version.Id} не нашлось сборки Sodium — запускаю просто Fabric.");
-                    }
-                    else
-                    {
-                        var installedContent = await _content.InstallAsync(
-                            sodium, ContentType.Mod, profile.InstanceDirectory, profile.Id).ConfigureAwait(true);
-                        if (!installedContent.IsSuccess)
-                        {
-                            _log.Warn("Launch", "Sodium не установился: " + installedContent.Message);
-                            _toasts.Warning("Sodium не установился", (installedContent.Message ?? "Ошибка загрузки") + " — Fabric всё равно запустится.");
-                        }
+                        _toasts.Success("Моды обновлены",
+                            $"{updates.Value.Updated}: {string.Join(", ", updates.Value.UpdatedTitles.Take(4))}");
                     }
                 }
                 catch (Exception ex)
                 {
-                    // Мод не критичен для запуска — Fabric-профиль запустится и без него.
-                    _log.Warn("Launch", "Sodium не поставился: " + ex.Message);
-                    _toasts.Warning("Sodium не поставился", "Fabric запустится без него: " + ex.Message);
+                    // Обновление не должно мешать запуску — только лог.
+                    _log.Warn("ModUpdate", ex.Message);
                 }
             }
 
@@ -567,6 +745,53 @@ public sealed partial class HomeViewModel : ViewModelBase, INavigationAware
             IsInstalling = false;
             IsBusy = false;
         }
+    }
+
+    private static readonly string[] OptimizationPackSlugs =
+        ["sodium", "lithium", "ferritecore", "entityculling", "immediatelyfast", "modernfix", "dynamic_fps", "indium"];
+
+    /// <summary>Установить набор Fabric-модов в профиль; недостающие сборки пропускаются.</summary>
+    private async Task<(int Installed, IReadOnlyList<string> Missing)> InstallFabricModsAsync(
+        GameProfile profile, string mcVersion, IReadOnlyList<string> slugs, CancellationToken ct)
+    {
+        var installed = 0;
+        var missing = new List<string>();
+        foreach (var slug in slugs)
+        {
+            ct.ThrowIfCancellationRequested();
+            try
+            {
+                var versions = await _providers.Primary
+                    .GetVersionsAsync(slug, mcVersion, LoaderKind.Fabric, ct)
+                    .ConfigureAwait(true);
+                var match = versions.FirstOrDefault(v => v.PrimaryFile is not null);
+                if (match is null)
+                {
+                    missing.Add(slug);
+                    continue;
+                }
+
+                var result = await _content
+                    .InstallAsync(match, ContentType.Mod, profile.InstanceDirectory, profile.Id, ct: ct)
+                    .ConfigureAwait(true);
+                if (result.IsSuccess)
+                {
+                    installed++;
+                }
+                else
+                {
+                    missing.Add(slug);
+                    _log.Warn("Launch", $"{slug}: {result.Message}");
+                }
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                missing.Add(slug);
+                _log.Warn("Launch", $"{slug} не поставился: {ex.Message}");
+            }
+        }
+
+        return (installed, missing);
     }
 
     private async Task<GameProfile?> FindOrCreateProfileAsync(AccountInfo account, string baseVersion, string launchVersionId, LoaderKind loader, string? loaderVersion, string? javaPath)
@@ -633,12 +858,31 @@ public sealed partial class HomeViewModel : ViewModelBase, INavigationAware
     }
 }
 
-public sealed record VersionChoice(VersionSummary Summary)
+public sealed partial class VersionChoice : ObservableObject
 {
+    public VersionChoice(VersionSummary summary) => Summary = summary;
+
+    public VersionSummary Summary { get; }
+
     public string Id => Summary.Id;
+
     public string TypeLabel => Summary.Type == "snapshot" ? "снапшот" : "релиз";
+
+    /// <summary>«Скачана» по грубой проверке versions/<id>/<id>.json+jar — в списке показываем именно её.</summary>
+    [ObservableProperty]
+    private bool _isInstalled;
+
     public override string ToString() => Id;
 }
+
+/// <summary>Базовая строка нового списка версий (заголовок линейки или сама версия).</summary>
+public abstract record VersionListRow;
+
+/// <summary>Заголовок линейки: «Minecraft 1.21», «Снапшоты».</summary>
+public sealed record VersionHeaderRow(string Title, int Count) : VersionListRow;
+
+/// <summary>Строка версии внутри линейки.</summary>
+public sealed record VersionItemRow(VersionChoice Choice) : VersionListRow;
 
 public sealed class LoaderOption
 {
@@ -655,4 +899,5 @@ public sealed class LoaderOption
     public bool IsAvailable { get; }
     public string Hint { get; }
     public bool IsSodium { get; init; }
+    public bool IsOpti { get; init; }
 }

@@ -1,6 +1,7 @@
 using System.Linq;
 using System.Threading.Tasks;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.VisualTree;
 
 namespace EHOT.Launcher.UI.Views;
@@ -11,6 +12,15 @@ public partial class HomeView : UserControl
     {
         InitializeComponent();
         Loaded += OnLoaded;
+    }
+
+    private void OnVersionScrimPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        // Клик по затемнению вокруг панели — закрываем список версий.
+        if (ReferenceEquals(sender, e.Source) && DataContext is ViewModels.HomeViewModel vm)
+        {
+            vm.CloseVersionPanelCommand.Execute(null);
+        }
     }
 
     private async void OnLoaded(object? sender, Avalonia.Interactivity.RoutedEventArgs e)

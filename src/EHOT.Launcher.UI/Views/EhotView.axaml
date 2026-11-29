@@ -142,10 +142,18 @@
                             CommandParameter="{Binding}"
                             Background="{Binding IsSelected, Converter={StaticResource SelectedBackground}}">
                       <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="10" VerticalAlignment="Center">
-                        <Border Width="34" Height="34" CornerRadius="17" Background="{StaticResource GlassSurfaceBrush}" BorderBrush="{StaticResource BorderSoftBrush}" BorderThickness="1">
-                          <TextBlock Text="{Binding Initial}" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                     FontWeight="SemiBold" FontSize="14" />
-                        </Border>
+                        <Panel Width="34" Height="34">
+                          <Border CornerRadius="17" ClipToBounds="True" IsVisible="{Binding SkinPath, Converter={x:Static ObjectConverters.IsNull}}"
+                                  Background="{StaticResource GlassSurfaceBrush}" BorderBrush="{StaticResource BorderSoftBrush}" BorderThickness="1">
+                            <TextBlock Text="{Binding Initial}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                       FontWeight="SemiBold" FontSize="14" />
+                          </Border>
+                          <Border CornerRadius="17" ClipToBounds="True" IsVisible="{Binding SkinPath, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                  Background="{StaticResource GlassSurfaceBrush}" BorderBrush="{StaticResource BorderSoftBrush}" BorderThickness="1">
+                            <Image Stretch="Uniform" RenderOptions.BitmapInterpolationMode="None"
+                                   Source="{Binding SkinPath, Converter={x:Static conv:SkinFaceConverter.Instance}}" />
+                          </Border>
+                        </Panel>
                         <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
                           <TextBlock Text="{Binding Nick}" FontWeight="SemiBold" FontSize="12.5" />
                           <TextBlock Text="Mojang" Classes="caption" FontSize="9.5" IsVisible="{Binding Verified}" />
