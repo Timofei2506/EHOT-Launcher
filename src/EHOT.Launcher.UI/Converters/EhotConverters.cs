@@ -45,3 +45,34 @@ public sealed class MineToForegroundConverter : IValueConverter
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
         => throw new NotSupportedException();
 }
+
+
+/// <summary>Фильтр выбран (значение == ConverterParameter) → 1.0, иначе — приглушённый 0.45.</summary>
+public sealed class FilterOpacityConverter : IValueConverter
+{
+    public static FilterOpacityConverter Instance { get; } = new();
+
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
+    {
+        var current = value as string ?? string.Empty;
+        var target = parameter as string ?? string.Empty;
+        return string.Equals(current, target, StringComparison.OrdinalIgnoreCase) ? 1.0 : 0.45;
+    }
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
+        => throw new NotSupportedException();
+}
+
+/// <summary>«Установлена» → зелёный; нет → серый «скачается».</summary>
+public sealed class InstalledBadgeBrushConverter : IValueConverter
+{
+    public static InstalledBadgeBrushConverter Instance { get; } = new();
+    private static readonly IBrush Installed = new SolidColorBrush(Color.Parse("#3DD68C"));
+    private static readonly IBrush Pending = new SolidColorBrush(Color.Parse("#9B9DA8"));
+
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
+        => value is bool b && b ? Installed : Pending;
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
+        => throw new NotSupportedException();
+}

@@ -32,6 +32,12 @@ public interface IGameInstaller
         CancellationToken ct = default);
 
     Task<bool> IsInstalledAsync(string minecraftDirectory, string versionId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Быстрый список установленных версий: один проход по папке versions/ (json+jar).
+    /// Не заменяет полную проверку перед запуском — только подсветка «скачано/не скачано» в списке.
+    /// </summary>
+    Task<IReadOnlySet<string>> GetInstalledVersionIdsAsync(string minecraftDirectory, CancellationToken ct = default);
 }
 
 /// <summary>
@@ -47,6 +53,40 @@ public sealed class GameInstaller(
     Import.IForeignGameFilesService foreign) : IGameInstaller
 {
     private const string ResourcesUrl = "https://resources.download.minecraft.net";
+
+    /// <summary>Сканирует versions/ без зависимостей — вынесено для тестов.</summary>
+    public static IReadOnlySet<string> ScanInstalledVersionIds(string minecraftDirectory)
+    {
+        var result = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var versionsDir = Path.Combine(minecraftDirectory, "versions");
+        if (!Directory.Exists(versionsDir))
+        {
+            return result;
+        }
+
+        foreach (var dir in Directory.EnumerateDirectories(versionsDir))
+        {
+            var id = Path.GetFileName(dir);
+            if (string.IsNullOrWhiteSpace(id))
+            {
+                continue;
+            }
+
+            // Метка «скачано» в списке — это грубая проверка json+jar; полноценную делает IsInstalledAsync перед запуском.
+            if (File.Exists(Path.Combine(dir, id + ".json")) && File.Exists(Path.Combine(dir, id + ".jar")))
+            {
+                result.Add(id);
+            }
+        }
+
+        return result;
+    }
+
+    public Task<IReadOnlySet<string>> GetInstalledVersionIdsAsync(string minecraftDirectory, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        return Task.FromResult<IReadOnlySet<string>>(ScanInstalledVersionIds(minecraftDirectory));
+    }
 
     public async Task<bool> IsInstalledAsync(string minecraftDirectory, string versionId, CancellationToken ct = default)
     {

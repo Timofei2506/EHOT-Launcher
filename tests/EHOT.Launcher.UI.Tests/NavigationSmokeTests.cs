@@ -174,3 +174,87 @@ public sealed class NavigationSmokeTests
         }
     }
 }
+
+
+/// <summary>
+/// Панель выбора версии на главной: открывается, показывает поиск/фильтры и строки версий.
+/// </summary>
+public sealed class VersionPanelScreenshotTests
+{
+    [AvaloniaFact]
+    public void VersionPanel_OpensAndRenders()
+    {
+        var services = AppBootstrap.BuildServiceProvider();
+        var main = services.GetRequiredService<MainWindowViewModel>();
+
+        var window = new MainWindow { DataContext = main };
+        window.Show();
+
+        Assert.True(WaitUntil(() => !main.IsBusy && CurrentKey(services) == "home", TimeSpan.FromSeconds(30)),
+            "Оболочка не завершила стартовую навигацию.");
+
+        var home = Assert.IsType<HomeViewModel>(main.CurrentPage);
+        home.OpenVersionPanelCommand.Execute(null);
+
+        Assert.True(WaitUntil(() => home.IsVersionPanelOpen, TimeSpan.FromSeconds(5)),
+            "Панель версий не открылась.");
+
+        // Дождаться загрузки списка (манифест версий тянется из сети; в CI она может быть, но тест не должен падать без неё)
+        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(20);
+        while (DateTime.UtcNow < deadline && home.VersionRows.Count == 0 && home.ErrorMessage is null)
+        {
+            Dispatcher.UIThread.RunJobs();
+            Thread.Sleep(20);
+        }
+
+        var deadline2 = DateTime.UtcNow + TimeSpan.FromSeconds(1.5);
+        while (DateTime.UtcNow < deadline2)
+        {
+            Dispatcher.UIThread.RunJobs();
+            Thread.Sleep(20);
+        }
+
+        window.UpdateLayout();
+
+        var panelTitle = window.GetVisualDescendants().OfType<TextBlock>()
+            .FirstOrDefault(t => t.Text?.Contains("Версии Minecraft", StringComparison.Ordinal) == true);
+        Assert.NotNull(panelTitle);
+
+        SaveScreen(window, "home-versions");
+        window.Close();
+    }
+
+    private static bool WaitUntil(Func<bool> condition, TimeSpan timeout)
+    {
+        var deadline = DateTime.UtcNow + timeout;
+        while (DateTime.UtcNow < deadline)
+        {
+            Dispatcher.UIThread.RunJobs();
+            if (condition())
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static string? CurrentKey(IServiceProvider services)
+        => services.GetRequiredService<INavigationService>().CurrentEntry?.Key;
+
+    private static void SaveScreen(Window window, string key)
+    {
+        try
+        {
+            var frame = window.CaptureRenderedFrame();
+            if (frame is null) { Console.WriteLine($"[screen] {key}: кадр не получен"); return; }
+            var dir = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "build", "ui-screens"));
+            Directory.CreateDirectory(dir);
+            frame.Save(Path.Combine(dir, $"{key}.png"), PngBitmapEncoderOptions.Default);
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[screen] {key}: {ex.GetType().Name}: {ex.Message}");
+        }
+    }
+}
