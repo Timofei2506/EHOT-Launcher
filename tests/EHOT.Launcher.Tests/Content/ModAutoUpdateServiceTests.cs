@@ -25,7 +25,7 @@ public sealed class ModAutoUpdateServiceTests
         var content = new FakeContentInstallService();
         var sut = new ModAutoUpdateService(repo, new FakeRegistry(provider), content, new NullLog());
 
-        var result = await sut.UpdateAllAsync("p1", "/tmp/mc", "1.21.4", LoaderKind.Fabric);
+        var result = await sut.UpdateAllAsync("p1", "/tmp/mc", "1.21.4", LoaderKind.Fabric, TestContext.Current.CancellationToken);
 
         Assert.True(result.IsSuccess);
         Assert.Equal(1, result.Value!.Updated);
@@ -49,7 +49,7 @@ public sealed class ModAutoUpdateServiceTests
             new FakeContentInstallService(),
             new NullLog());
 
-        var result = await sut.UpdateAllAsync("p1", "/tmp/mc", "1.21.4", LoaderKind.Fabric);
+        var result = await sut.UpdateAllAsync("p1", "/tmp/mc", "1.21.4", LoaderKind.Fabric, TestContext.Current.CancellationToken);
 
         Assert.Equal(0, result.Value!.Updated);
     }
@@ -69,8 +69,8 @@ public sealed class ModAutoUpdateServiceTests
             new FakeContentInstallService(),
             new NullLog());
 
-        var modded = await sut.UpdateAllAsync("p1", "/tmp/mc", "1.21.4", LoaderKind.Fabric);
-        var vanilla = await sut.UpdateAllAsync("p1", "/tmp/mc", "1.21.4", LoaderKind.Vanilla);
+        var modded = await sut.UpdateAllAsync("p1", "/tmp/mc", "1.21.4", LoaderKind.Fabric, TestContext.Current.CancellationToken);
+        var vanilla = await sut.UpdateAllAsync("p1", "/tmp/mc", "1.21.4", LoaderKind.Vanilla, TestContext.Current.CancellationToken);
 
         Assert.Equal(0, modded.Value!.Updated);
         Assert.Equal(0, vanilla.Value!.Updated);
@@ -91,7 +91,7 @@ public sealed class ModAutoUpdateServiceTests
             new FakeContentInstallService(),
             new NullLog());
 
-        var result = await sut.UpdateAllAsync("p1", "/tmp/mc", "1.21.4", LoaderKind.Fabric);
+        var result = await sut.UpdateAllAsync("p1", "/tmp/mc", "1.21.4", LoaderKind.Fabric, TestContext.Current.CancellationToken);
 
         Assert.True(result.IsSuccess);
         Assert.Equal(0, result.Value!.Updated);
