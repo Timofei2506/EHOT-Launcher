@@ -8,7 +8,9 @@ using Avalonia.Headless.XUnit;
 using EHOT.Launcher.Auth;
 using EHOT.Launcher.Core.Diagnostics;
 using EHOT.Launcher.Core.Platform;
+using EHOT.Launcher.Core.Models;
 using EHOT.Launcher.Core.Results;
+using EHOT.Launcher.Game.Launch;
 using EHOT.Launcher.UI.Services;
 using EHOT.Launcher.UI.ViewModels;
 using EHOT.Launcher.UI.Views;
@@ -26,12 +28,7 @@ public sealed class EhotSignedInTests
     public async Task SignedInState_RendersProfileFriendsAndChat()
     {
         var service = new FakeEhotAccountService();
-        var viewModel = new EhotViewModel(
-            service,
-            new ToastService(),
-            new FakeSkinFilePicker(),
-            new FakeAppPaths(),
-            new NullLogService());
+        var viewModel = CreateViewModel(service).ViewModel;
 
         var window = new Window { Width = 1360, Height = 820, Content = new EhotView { DataContext = viewModel } };
         window.Show();
@@ -62,8 +59,82 @@ public sealed class EhotSignedInTests
         Pump(window, TimeSpan.FromSeconds(1));
         Assert.Equal(before + 1, viewModel.Messages.Count);
 
-        SaveScreen(window);
+        SaveScreen(window, "ehot-signed-in.png");
         window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task Rooms_OpenJoinAndClose()
+    {
+        var service = new FakeEhotAccountService();
+        var fixture = CreateViewModel(service);
+        var viewModel = fixture.ViewModel;
+
+        var window = new Window { Width = 1360, Height = 820, Content = new EhotView { DataContext = viewModel } };
+        window.Show();
+
+        await viewModel.OnNavigatedToAsync();
+        Pump(window, TimeSpan.FromSeconds(1));
+
+        // Комната друга видна, своей пока нет
+        Assert.Single(viewModel.FriendRooms);
+        Assert.Equal("luna-test.gl.joinmc.link:25565", viewModel.FriendRooms[0].Address);
+        Assert.False(viewModel.HasMyRoom);
+        Assert.NotNull(FindText(window, "Комнаты"));
+        Assert.NotNull(FindText(window, "luna-test.gl.joinmc.link:25565"));
+
+        // Мусорный адрес отклоняется до сети
+        viewModel.RoomNameInput = "Вечерний мир";
+        viewModel.RoomAddressInput = "bad address!!";
+        await viewModel.OpenRoomCommand.ExecuteAsync(null);
+        Assert.False(viewModel.HasMyRoom);
+        Assert.NotEqual(string.Empty, viewModel.RoomsError);
+
+        // Открываем свою комнату
+        viewModel.RoomAddressInput = "timofei.gl.joinmc.link:25565";
+        await viewModel.OpenRoomCommand.ExecuteAsync(null);
+        Assert.True(viewModel.HasMyRoom);
+        Assert.Equal("timofei.gl.joinmc.link:25565", viewModel.MyRoomAddress);
+        Assert.Equal("Вечерний мир", viewModel.MyRoomName);
+        Assert.Equal(string.Empty, viewModel.RoomsError);
+        Assert.Single(viewModel.FriendRooms); // своя не появляется у друзей
+
+        await viewModel.CopyMyRoomAddressCommand.ExecuteAsync(null);
+        Assert.Equal("timofei.gl.joinmc.link:25565", fixture.Clipboard.Text);
+
+        // Вход к другу: игра стартует с --quickPlayMultiplayer <адрес>
+        await viewModel.JoinRoomCommand.ExecuteAsync(viewModel.FriendRooms[0]);
+        Assert.Equal(1, fixture.Launcher.LaunchCount);
+        Assert.NotNull(fixture.Launcher.LaunchedProfile);
+        Assert.Equal("test-token", fixture.Launcher.AccessToken);
+        Assert.Contains("--quickPlayMultiplayer", fixture.Launcher.LaunchedProfile!.ExtraGameArgs);
+        Assert.Contains("luna-test.gl.joinmc.link:25565", fixture.Launcher.LaunchedProfile!.ExtraGameArgs);
+
+        // Закрываем свою комнату
+        await viewModel.CloseRoomCommand.ExecuteAsync(null);
+        Assert.False(viewModel.HasMyRoom);
+
+        SaveScreen(window, "ehot-rooms.png");
+        window.Close();
+    }
+
+    private sealed record ViewModelFixture(EhotViewModel ViewModel, FakeGameLauncher Launcher, FakeClipboard Clipboard);
+
+    private static ViewModelFixture CreateViewModel(FakeEhotAccountService service)
+    {
+        var launcher = new FakeGameLauncher();
+        var clipboard = new FakeClipboard();
+        var viewModel = new EhotViewModel(
+            service,
+            new ToastService(),
+            new FakeSkinFilePicker(),
+            new FakeAppPaths(),
+            new NullLogService(),
+            new FakeAppState(),
+            new FakeAccountSessionProvider(),
+            launcher,
+            clipboard);
+        return new ViewModelFixture(viewModel, launcher, clipboard);
     }
 
     private static List<TextBlock> FindAllText(Window window) =>
@@ -84,14 +155,98 @@ public sealed class EhotSignedInTests
         window.UpdateLayout();
     }
 
-    private static void SaveScreen(Window window)
+    private static void SaveScreen(Window window, string fileName)
     {
+        // Без явного прогона раскладки bitmap может захватить "дорефрешную" геометрию
+        // (колонка комнат после Clear()/пересборки коллекции рендерилась пустой).
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
         Directory.CreateDirectory(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "build", "ui-screens"));
         var target = new RenderTargetBitmap(new Avalonia.PixelSize((int)window.Bounds.Width, (int)window.Bounds.Height));
         target.Render(window);
         target.Save(
-            Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "build", "ui-screens", "ehot-signed-in.png")),
+            Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "build", "ui-screens", fileName)),
             PngBitmapEncoderOptions.Default);
+    }
+
+    private sealed class FakeAppState : IAppState
+    {
+        private static readonly GameProfile Profile = new()
+        {
+            Id = "profile-1",
+            Name = "Тестовый профиль",
+            MinecraftVersion = "1.20.1",
+            InstanceDirectory = Path.Combine(Path.GetTempPath(), "ehot-ui-test-instance"),
+            ExtraGameArgs = [],
+            ExtraJvmArgs = [],
+            LastLaunchedAt = DateTimeOffset.UtcNow
+        };
+
+        private static readonly AccountInfo Account = new()
+        {
+            Id = "acc-1",
+            Username = "TestPlayer",
+            Uuid = Guid.NewGuid(),
+            Kind = AccountKind.Microsoft
+        };
+
+        public LauncherSettings Settings { get; } = LauncherSettings.Default;
+        public AccountInfo? CurrentAccount => Account;
+        public GameProfile? CurrentProfile => Profile;
+        public IReadOnlyList<AccountInfo> Accounts => [Account];
+        public IReadOnlyList<GameProfile> Profiles => [Profile];
+        public bool IsInitialized => true;
+        public string MinecraftRoot => Path.GetTempPath();
+#pragma warning disable CS0067
+        public event Action? Changed;
+#pragma warning restore CS0067
+        public Task InitializeAsync(CancellationToken ct = default) => Task.CompletedTask;
+        public Task RefreshAccountsAsync(CancellationToken ct = default) => Task.CompletedTask;
+        public Task RefreshProfilesAsync(CancellationToken ct = default) => Task.CompletedTask;
+        public Task SetAccountAsync(AccountInfo? account, CancellationToken ct = default) => Task.CompletedTask;
+        public Task SetProfileAsync(GameProfile? profile, CancellationToken ct = default) => Task.CompletedTask;
+        public Task SaveSettingsAsync(LauncherSettings settings, CancellationToken ct = default) => Task.CompletedTask;
+    }
+
+    private sealed class FakeAccountSessionProvider : IAccountSessionProvider
+    {
+        public Task<OperationResult<AccountSession>> GetSessionAsync(AccountInfo account, CancellationToken ct = default)
+            => Task.FromResult(OperationResult<AccountSession>.Ok(new AccountSession(account, "test-token", IsOffline: false, null)));
+    }
+
+    private sealed class FakeGameLauncher : IGameLauncher
+    {
+        public GameProfile? LaunchedProfile { get; private set; }
+        public string? AccessToken { get; private set; }
+        public int LaunchCount { get; private set; }
+
+        public Task<OperationResult<LaunchSession>> LaunchAsync(
+            GameProfile profile, AccountInfo account, string accessToken,
+            IReadOnlyDictionary<string, string>? extraUserProperties = null, CancellationToken ct = default)
+        {
+            LaunchCount++;
+            LaunchedProfile = profile;
+            AccessToken = accessToken;
+            return Task.FromResult(OperationResult<LaunchSession>.Ok(
+                new LaunchSession("sid-" + LaunchCount, profile.Id, 12345, DateTimeOffset.UtcNow, "log-path")));
+        }
+
+        public bool IsRunning(string profileId) => false;
+#pragma warning disable CS0067
+        public event Action<LaunchSession>? SessionStarted;
+        public event Action<string, LaunchOutcome>? SessionEnded;
+        public event Action<string, ProcessOutputLine>? OutputReceived;
+#pragma warning restore CS0067
+        public Task StopAsync(string profileId) => Task.CompletedTask;
+        public IReadOnlyList<LaunchSession> ActiveSessions => [];
+    }
+
+    private sealed class FakeClipboard : IClipboardService
+    {
+        public string? Text { get; private set; }
+        public Task<bool> SetTextAsync(string text) { Text = text; return Task.FromResult(true); }
+        public Task<string?> GetTextAsync() => Task.FromResult(Text);
+        public Task<bool> SetBitmapAsync(string path) => Task.FromResult(false);
     }
 
     private sealed class FakeSkinFilePicker : ISkinFilePicker
@@ -218,9 +373,54 @@ public sealed class EhotSignedInTests
         public Task<OperationResult> MarkMessagesReadAsync(string withNick, CancellationToken ct = default)
             => Task.FromResult(OperationResult.Ok());
 
+        private EhotRoom? _myRoom;
+
+        public int HeartbeatCount { get; private set; }
+
         public Task<OperationResult<IReadOnlyDictionary<string, int>>> GetUnreadAsync(CancellationToken ct = default)
             => Task.FromResult(OperationResult<IReadOnlyDictionary<string, int>>.Ok(
                 new Dictionary<string, int> { ["LunaVerified"] = 3 }));
+
+        public Task<OperationResult<IReadOnlyList<EhotRoom>>> GetRoomsAsync(CancellationToken ct = default)
+        {
+            var luna = new EhotRoom("LunaVerified", "uuid-luna", VerifiedMojang: true, SkinUrl: null,
+                Name: "Вечерний мир", Address: "luna-test.gl.joinmc.link:25565",
+                McVersion: "1.20.1", StartedAt: DateTimeOffset.Parse("2026-11-29T10:00:00Z"), Mine: false);
+            var list = new List<EhotRoom> { luna };
+            if (_myRoom is not null)
+            {
+                list.Insert(0, _myRoom);
+            }
+
+            return Task.FromResult(OperationResult<IReadOnlyList<EhotRoom>>.Ok(list));
+        }
+
+        public Task<OperationResult<EhotRoom>> OpenRoomAsync(string address, string? name, string? mcVersion, CancellationToken ct = default)
+        {
+            if (RoomAddress.Normalize(address) is null)
+            {
+                return Task.FromResult(OperationResult<EhotRoom>.Fail(ErrorCode.Validation, "Адрес не прошёл валидацию"));
+            }
+
+            _myRoom = new EhotRoom("TestPlayer", "uuid-me", VerifiedMojang: true, SkinUrl: null,
+                string.IsNullOrWhiteSpace(name) ? "Мир TestPlayer" : name.Trim(),
+                address, mcVersion, DateTimeOffset.UtcNow, Mine: true);
+            return Task.FromResult(OperationResult<EhotRoom>.Ok(_myRoom));
+        }
+
+        public Task<OperationResult> HeartbeatRoomAsync(CancellationToken ct = default)
+        {
+            HeartbeatCount++;
+            return Task.FromResult(_myRoom is null
+                ? OperationResult.Fail(ErrorCode.NotFound, "Нет активной комнаты")
+                : OperationResult.Ok());
+        }
+
+        public Task<OperationResult> CloseRoomAsync(CancellationToken ct = default)
+        {
+            _myRoom = null;
+            return Task.FromResult(OperationResult.Ok());
+        }
 
         // CA1822 подавлен: явная реализация интерфейса IEhotAccountService.
 #pragma warning disable CA1822

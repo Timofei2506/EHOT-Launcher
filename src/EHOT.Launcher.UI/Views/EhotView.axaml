@@ -43,8 +43,9 @@
     <!-- ══════════ Экосистема (вход выполнен) ══════════ -->
     <Grid Grid.Row="1" ColumnDefinitions="300,330,*" ColumnSpacing="14" IsVisible="{Binding IsSignedIn}">
 
-      <!-- Профиль и скин -->
-      <Border Grid.Column="0" Classes="glass-card" CornerRadius="16" Padding="18" VerticalAlignment="Top">
+      <ScrollViewer Grid.Column="0" VerticalScrollBarVisibility="Auto">
+        <StackPanel Spacing="14">
+      <Border Classes="glass-card" CornerRadius="16" Padding="18">
         <StackPanel Spacing="12">
           <TextBlock Text="Профиль" Classes="h3" />
           <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
@@ -74,6 +75,89 @@
                   Content="Выйти из EHOT" Command="{Binding SignOutCommand}" />
         </StackPanel>
       </Border>
+
+      <!-- Комнаты -->
+      <Border Classes="glass-card" CornerRadius="16" Padding="16">
+        <StackPanel Spacing="10">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Text="Комнаты" Classes="h3" VerticalAlignment="Center" />
+            <Button Grid.Column="1" Classes="icon" Command="{Binding RefreshRoomsCommand}" ToolTip.Tip="Обновить">
+              <Path Data="{StaticResource IconRefresh}" Classes="icon" Width="15" Height="15" />
+            </Button>
+          </Grid>
+
+          <!-- Комнаты друзей -->
+          <TextBlock Text="ДРУЗЬЯ В ИГРЕ" Classes="eyebrow" IsVisible="{Binding HasFriendRooms}" />
+          <ItemsControl ItemsSource="{Binding FriendRooms}" IsVisible="{Binding HasFriendRooms}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:EhotRoomRow">
+                <Border Classes="card" Padding="10" Margin="0,0,0,8">
+                  <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" VerticalAlignment="Center">
+                    <Border Width="40" Height="40" CornerRadius="10" Background="{StaticResource AccentGradient}" VerticalAlignment="Center">
+                      <TextBlock Text="{Binding Initial}" FontSize="16" FontWeight="Bold" Foreground="White"
+                                 HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                      <TextBlock Text="{Binding HostNick}" FontSize="12.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Text="{Binding Name}" Classes="caption" FontSize="10" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Text="{Binding DetailLine}" Classes="caption" FontSize="9" Opacity="0.8" />
+                      <TextBlock Text="{Binding Address}" Classes="caption" FontSize="9" Opacity="0.65" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" Spacing="4" VerticalAlignment="Center">
+                      <Button Classes="primary" Content="Войти" Padding="12,5" FontSize="11"
+                              Command="{Binding $parent[ItemsControl].((vm:EhotViewModel)DataContext).JoinRoomCommand}"
+                              CommandParameter="{Binding}" />
+                      <Button Classes="icon" ToolTip.Tip="Копировать адрес"
+                              Command="{Binding $parent[ItemsControl].((vm:EhotViewModel)DataContext).CopyRoomAddressCommand}"
+                              CommandParameter="{Binding}">
+                        <Path Data="{StaticResource IconCopy}" Classes="icon" Width="13" Height="13" />
+                      </Button>
+                    </StackPanel>
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+
+          <TextBlock Text="Друзья пока не в игре."
+                     Classes="caption" TextWrapping="Wrap" HorizontalAlignment="Center"
+                     IsVisible="{Binding NoFriendRooms}" />
+
+          <!-- Моя комната открыта -->
+          <StackPanel Spacing="6" IsVisible="{Binding HasMyRoom}">
+            <Border Classes="chip" HorizontalAlignment="Left" Padding="10,4" Background="#1A34D399">
+              <StackPanel Orientation="Horizontal" Spacing="7">
+                <Ellipse Width="7" Height="7" VerticalAlignment="Center" Fill="#34D399" />
+                <TextBlock Text="Вы в игре" FontSize="10.5" Foreground="{StaticResource TextBrush}" />
+              </StackPanel>
+            </Border>
+            <TextBlock Text="{Binding MyRoomName}" FontWeight="SemiBold" FontSize="13" TextWrapping="Wrap" />
+            <TextBlock Text="{Binding MyRoomAddress}" Classes="caption" FontSize="10" TextTrimming="CharacterEllipsis" />
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="8" Margin="0,2,0,0">
+              <Button Grid.Column="0" Classes="ghost" Command="{Binding CopyMyRoomAddressCommand}" HorizontalContentAlignment="Center" Content="Копировать" FontSize="11.5" />
+              <Button Grid.Column="1" Classes="danger" Command="{Binding CloseRoomCommand}" HorizontalContentAlignment="Center" Content="Закрыть" FontSize="11.5" />
+            </Grid>
+          </StackPanel>
+
+          <!-- Открыть свою комнату -->
+          <StackPanel Spacing="8" IsVisible="{Binding !HasMyRoom}">
+            <TextBox Text="{Binding RoomNameInput}" PlaceholderText="Название (необязательно)" FontSize="12" />
+            <TextBox Text="{Binding RoomAddressInput}" PlaceholderText="Адрес: имя.gl.joinmc.link:25565" FontSize="12" />
+            <Border IsVisible="{Binding RoomsError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                    Padding="10,8" CornerRadius="10" Background="#1AFBBF24">
+              <TextBlock Text="{Binding RoomsError}" FontSize="10.5" TextWrapping="Wrap" Foreground="{StaticResource WarningBrush}" />
+            </Border>
+            <Button Classes="primary" Command="{Binding OpenRoomCommand}" HorizontalContentAlignment="Center"
+                    IsEnabled="{Binding !IsRoomsBusy}" Content="Открыть комнату" />
+            <TextBlock Classes="caption" TextWrapping="Wrap" FontSize="10" Opacity="0.85"
+                       Text="Бесплатно: агент playit.gg на этом ПК → локальный порт мира (открыть мир «Для сети», обычно 25565) → выдаст адрес вида имя.gl.joinmc.link:порт. Вставьте его выше: друзья войдут кнопкой «Войти» (Minecraft 1.20+), карта не нужна." />
+          </StackPanel>
+
+        </StackPanel>
+      </Border>
+
+        </StackPanel>
+      </ScrollViewer>
 
       <!-- Друзья -->
       <Border Grid.Column="1" Classes="glass-card" CornerRadius="16" Padding="16">
@@ -142,10 +226,18 @@
                             CommandParameter="{Binding}"
                             Background="{Binding IsSelected, Converter={StaticResource SelectedBackground}}">
                       <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="10" VerticalAlignment="Center">
-                        <Border Width="34" Height="34" CornerRadius="17" Background="{StaticResource GlassSurfaceBrush}" BorderBrush="{StaticResource BorderSoftBrush}" BorderThickness="1">
-                          <TextBlock Text="{Binding Initial}" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                     FontWeight="SemiBold" FontSize="14" />
-                        </Border>
+                        <Panel Width="34" Height="34">
+                          <Border CornerRadius="17" ClipToBounds="True" IsVisible="{Binding SkinPath, Converter={x:Static ObjectConverters.IsNull}}"
+                                  Background="{StaticResource GlassSurfaceBrush}" BorderBrush="{StaticResource BorderSoftBrush}" BorderThickness="1">
+                            <TextBlock Text="{Binding Initial}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                       FontWeight="SemiBold" FontSize="14" />
+                          </Border>
+                          <Border CornerRadius="17" ClipToBounds="True" IsVisible="{Binding SkinPath, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                  Background="{StaticResource GlassSurfaceBrush}" BorderBrush="{StaticResource BorderSoftBrush}" BorderThickness="1">
+                            <Image Stretch="Uniform" RenderOptions.BitmapInterpolationMode="None"
+                                   Source="{Binding SkinPath, Converter={x:Static conv:SkinFaceConverter.Instance}}" />
+                          </Border>
+                        </Panel>
                         <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
                           <TextBlock Text="{Binding Nick}" FontWeight="SemiBold" FontSize="12.5" />
                           <TextBlock Text="Mojang" Classes="caption" FontSize="9.5" IsVisible="{Binding Verified}" />

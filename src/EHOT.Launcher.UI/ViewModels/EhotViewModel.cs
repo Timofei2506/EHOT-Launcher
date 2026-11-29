@@ -6,6 +6,8 @@ using CommunityToolkit.Mvvm.Input;
 using EHOT.Launcher.Auth;
 using EHOT.Launcher.Core.Diagnostics;
 using EHOT.Launcher.Core.Platform;
+using EHOT.Launcher.Core.Results;
+using EHOT.Launcher.Game.Launch;
 using EHOT.Launcher.UI.Services;
 
 namespace EHOT.Launcher.UI.ViewModels;
@@ -38,6 +40,9 @@ public sealed partial class EhotFriendRow : ObservableObject
     private bool _isSelected;
 
     [ObservableProperty]
+    private string? _skinPath;
+
+    [ObservableProperty]
     private bool _hasUnread;
 
     partial void OnUnreadCountChanged(int value) => HasUnread = value > 0;
@@ -68,6 +73,30 @@ public sealed partial class EhotRequestRow : ObservableObject
 /// <summary>Сообщение в переписке.</summary>
 public sealed record EhotMessageRow(string Body, string TimeLabel, bool Mine);
 
+/// <summary>Строка «Комнаты»: друг в игре, куда можно зайти в один клик.</summary>
+public sealed class EhotRoomRow
+{
+    public EhotRoomRow(EhotRoom room)
+    {
+        HostNick = room.HostNick;
+        Name = room.Name;
+        Address = room.Address;
+        McVersion = room.McVersion;
+    }
+
+    public string HostNick { get; }
+
+    public string Name { get; }
+
+    public string Address { get; }
+
+    public string? McVersion { get; }
+
+    public string Initial => HostNick.Length > 0 ? HostNick[..1].ToUpperInvariant() : "?";
+
+    public string DetailLine => McVersion is { Length: > 0 } v ? $"Minecraft {v}" : "Minecraft";
+}
+
 /// <summary>
 /// Экосистема EHOT: вход и регистрация, профиль и скин, друзья и личные сообщения.
 /// Общается с сервером через IEhotAccountService; токен хранится в защищённом хранилище ОС.
@@ -81,8 +110,13 @@ public sealed partial class EhotViewModel : ViewModelBase, IDisposable
     private readonly ISkinFilePicker _skinPicker;
     private readonly IAppPaths _paths;
     private readonly ILogService _log;
+    private readonly IAppState _state;
+    private readonly IAccountSessionProvider _sessions;
+    private readonly IGameLauncher _launcher;
+    private readonly IClipboardService _clipboard;
     private readonly DispatcherTimer _unreadTimer;
     private readonly DispatcherTimer _chatTimer;
+    private readonly DispatcherTimer _roomsTimer;
     private bool _loadingChat;
 
     public EhotViewModel(
@@ -90,13 +124,21 @@ public sealed partial class EhotViewModel : ViewModelBase, IDisposable
         IToastService toasts,
         ISkinFilePicker skinPicker,
         IAppPaths paths,
-        ILogService log)
+        ILogService log,
+        IAppState state,
+        IAccountSessionProvider sessions,
+        IGameLauncher launcher,
+        IClipboardService clipboard)
     {
         _ehot = ehot;
         _toasts = toasts;
         _skinPicker = skinPicker;
         _paths = paths;
         _log = log;
+        _state = state;
+        _sessions = sessions;
+        _launcher = launcher;
+        _clipboard = clipboard;
 
         _ehot.Changed += OnEhotChanged;
 
@@ -105,6 +147,9 @@ public sealed partial class EhotViewModel : ViewModelBase, IDisposable
 
         _chatTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2.5) };
         _chatTimer.Tick += async (_, _) => await ReloadChatSilentlyAsync().ConfigureAwait(true);
+
+        _roomsTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(15) };
+        _roomsTimer.Tick += async (_, _) => await TickRoomsAsync().ConfigureAwait(true);
     }
 
     // ---------- профиль ----------
@@ -180,6 +225,35 @@ public sealed partial class EhotViewModel : ViewModelBase, IDisposable
 
     public bool HasFriends => Friends.Count > 0;
 
+    // ---------- комнаты ----------
+
+    public ObservableCollection<EhotRoomRow> FriendRooms { get; } = [];
+
+    [ObservableProperty]
+    private bool _hasMyRoom;
+
+    [ObservableProperty]
+    private string _myRoomName = string.Empty;
+
+    [ObservableProperty]
+    private string _myRoomAddress = string.Empty;
+
+    [ObservableProperty]
+    private string _roomAddressInput = string.Empty;
+
+    [ObservableProperty]
+    private string _roomNameInput = string.Empty;
+
+    [ObservableProperty]
+    private string _roomsError = string.Empty;
+
+    [ObservableProperty]
+    private bool _isRoomsBusy;
+
+    public bool HasFriendRooms => FriendRooms.Count > 0;
+
+    public bool NoFriendRooms => !HasFriendRooms;
+
     // ---------- чат ----------
 
     public ObservableCollection<EhotMessageRow> Messages { get; } = [];
@@ -207,12 +281,18 @@ public sealed partial class EhotViewModel : ViewModelBase, IDisposable
 
         _unreadTimer.Start();
         _chatTimer.Start();
+        _roomsTimer.Start();
+        if (IsSignedIn)
+        {
+            await RefreshRoomsAsync(ct).ConfigureAwait(true);
+        }
     }
 
     public override Task OnNavigatedFromAsync()
     {
         _unreadTimer.Stop();
         _chatTimer.Stop();
+        _roomsTimer.Stop();
         return Task.CompletedTask;
     }
 
@@ -437,6 +517,213 @@ public sealed partial class EhotViewModel : ViewModelBase, IDisposable
         await _ehot.MarkMessagesReadAsync(row.Nick, ct).ConfigureAwait(true);
     }
 
+    // ---------- команды: комнаты ----------
+
+    [RelayCommand]
+    private async Task RefreshRoomsAsync(CancellationToken ct = default)
+    {
+        if (!IsSignedIn)
+        {
+            return;
+        }
+
+        var result = await _ehot.GetRoomsAsync(ct).ConfigureAwait(true);
+        if (!result.IsSuccess)
+        {
+            return; // тихо: фоновый опрос не должен засорять ошибки
+        }
+
+        var rooms = result.Value ?? [];
+        FriendRooms.Clear();
+        foreach (var room in rooms.Where(r => !r.Mine))
+        {
+            FriendRooms.Add(new EhotRoomRow(room));
+        }
+
+        var mine = rooms.FirstOrDefault(r => r.Mine);
+        if (mine is not null)
+        {
+            ApplyMyRoom(mine);
+        }
+        else
+        {
+            ClearMyRoom();
+        }
+
+        OnPropertyChanged(nameof(HasFriendRooms));
+        OnPropertyChanged(nameof(NoFriendRooms));
+    }
+
+    [RelayCommand]
+    private async Task OpenRoomAsync(CancellationToken ct)
+    {
+        var address = RoomAddress.Normalize(RoomAddressInput);
+        if (address is null)
+        {
+            RoomsError = $"Адрес вида host:port — например {RoomAddress.Example}.";
+            return;
+        }
+
+        IsRoomsBusy = true;
+        RoomsError = string.Empty;
+        try
+        {
+            var mcVersion = _state.CurrentProfile?.MinecraftVersion
+                ?? _state.Profiles
+                    .OrderByDescending(p => p.LastLaunchedAt ?? DateTimeOffset.MinValue)
+                    .Select(p => (string?)p.MinecraftVersion)
+                    .FirstOrDefault();
+            var name = string.IsNullOrWhiteSpace(RoomNameInput) ? null : RoomNameInput.Trim();
+            var result = await _ehot.OpenRoomAsync(address, name, mcVersion, ct).ConfigureAwait(true);
+            if (!result.IsSuccess)
+            {
+                RoomsError = result.Message ?? "Комната не открылась.";
+                return;
+            }
+
+            ApplyMyRoom(result.Value!);
+            RoomAddressInput = string.Empty;
+            RoomNameInput = string.Empty;
+            _toasts.Success("Комната открыта", "Друзья видят вас в «Комнатах» — вход в один клик.");
+        }
+        finally
+        {
+            IsRoomsBusy = false;
+        }
+    }
+
+    [RelayCommand]
+    private async Task CloseRoomAsync(CancellationToken ct)
+    {
+        IsRoomsBusy = true;
+        try
+        {
+            var result = await _ehot.CloseRoomAsync(ct).ConfigureAwait(true);
+            if (!result.IsSuccess)
+            {
+                _toasts.Error("Не закрылось", result.Message ?? "Попробуйте ещё раз.");
+                return;
+            }
+
+            ClearMyRoom();
+            _toasts.Success("Комната закрыта", "Друзья больше не видят вас в списке.");
+        }
+        finally
+        {
+            IsRoomsBusy = false;
+            await RefreshRoomsAsync(ct).ConfigureAwait(true);
+        }
+    }
+
+    [RelayCommand]
+    private async Task CopyMyRoomAddressAsync()
+    {
+        if (MyRoomAddress.Length > 0 && await _clipboard.SetTextAsync(MyRoomAddress).ConfigureAwait(true))
+        {
+            _toasts.Success("Скопировано", MyRoomAddress);
+        }
+    }
+
+    [RelayCommand]
+    private async Task CopyRoomAddressAsync(EhotRoomRow? row)
+    {
+        if (row is not null && await _clipboard.SetTextAsync(row.Address).ConfigureAwait(true))
+        {
+            _toasts.Success("Скопировано", row.Address);
+        }
+    }
+
+    [RelayCommand]
+    private async Task JoinRoomAsync(EhotRoomRow? row, CancellationToken ct)
+    {
+        if (row is null)
+        {
+            return;
+        }
+
+        var profile = _state.CurrentProfile
+            ?? _state.Profiles.OrderByDescending(p => p.LastLaunchedAt ?? DateTimeOffset.MinValue).FirstOrDefault();
+        if (profile is null)
+        {
+            _toasts.Warning("Нет установленной версии",
+                "Сначала установите и один раз запустите версию на «Играть» — и возвращайтесь сюда.");
+            return;
+        }
+
+        var account = _state.CurrentAccount;
+        if (account is null)
+        {
+            _toasts.Warning("Нужен аккаунт", "Выберите аккаунт на вкладке «Аккаунт».");
+            return;
+        }
+
+        if (!VersionListLogic.IsAtLeast(profile.MinecraftVersion, 1, 20, 1))
+        {
+            _toasts.Warning("Старая версия Minecraft",
+                $"Быстрый вход — на 1.20+; на {profile.MinecraftVersion} подключитесь вручную к {row.Address}.");
+            return;
+        }
+
+        var session = await _sessions.GetSessionAsync(account, ct).ConfigureAwait(true);
+        if (!session.IsSuccess)
+        {
+            _toasts.Error("Аккаунт недоступен", session.Message ?? "Войдите заново.");
+            return;
+        }
+
+        var target = profile with { ExtraGameArgs = [.. profile.ExtraGameArgs, "--quickPlayMultiplayer", row.Address] };
+        var result = await _launcher.LaunchAsync(target, account, session.Value!.AccessToken, ct: ct).ConfigureAwait(true);
+        if (!result.IsSuccess)
+        {
+            _toasts.Error("Запуск не удался", result.Message ?? "Смотрите лог.");
+            return;
+        }
+
+        _toasts.Success("Подключаюсь", $"Minecraft запускается и войдёт к {row.HostNick}.");
+    }
+
+    private async Task TickRoomsAsync()
+    {
+        if (!IsSignedIn)
+        {
+            return;
+        }
+
+        try
+        {
+            if (HasMyRoom)
+            {
+                var beat = await _ehot.HeartbeatRoomAsync().ConfigureAwait(true);
+                if (beat.Code == ErrorCode.NotFound)
+                {
+                    ClearMyRoom();
+                    _toasts.Warning("Комната закрылась",
+                        "Сервер комнаты забыл о ней (лаунчер выключался). Откройте комнату снова.");
+                }
+            }
+
+            await RefreshRoomsAsync().ConfigureAwait(true);
+        }
+        catch (Exception ex)
+        {
+            _log.Info("EhotRooms", $"Фоновое обновление комнат: {ex.Message}");
+        }
+    }
+
+    private void ApplyMyRoom(EhotRoom room)
+    {
+        HasMyRoom = true;
+        MyRoomName = room.Name;
+        MyRoomAddress = room.Address;
+    }
+
+    private void ClearMyRoom()
+    {
+        HasMyRoom = false;
+        MyRoomName = string.Empty;
+        MyRoomAddress = string.Empty;
+    }
+
     // ---------- команды: чат ----------
 
     [RelayCommand]
@@ -484,6 +771,7 @@ public sealed partial class EhotViewModel : ViewModelBase, IDisposable
     {
         await RefreshFriendsAsync(ct).ConfigureAwait(true);
         await DownloadProfileSkinAsync(ct).ConfigureAwait(true);
+        await RefreshRoomsAsync(ct).ConfigureAwait(true);
     }
 
     private async Task RefreshFriendsAsync(CancellationToken ct)
@@ -505,6 +793,8 @@ public sealed partial class EhotViewModel : ViewModelBase, IDisposable
             {
                 row.IsSelected = SelectedFriend is not null && ReferenceEquals(row, SelectedFriend);
             }
+
+            _ = DownloadFriendSkinsAsync(friends.Value!);
 
             OnPropertyChanged(nameof(HasSelectedFriend));
             OnPropertyChanged(nameof(ChatHeader));
@@ -632,6 +922,42 @@ public sealed partial class EhotViewModel : ViewModelBase, IDisposable
             m.CreatedAt.ToLocalTime().ToString("HH:mm", new System.Globalization.CultureInfo("ru-RU")),
             m.Mine);
 
+    /// <summary>Тянем скины друзей в кэш и показываем лица в списке (не больше 30).</summary>
+    private async Task DownloadFriendSkinsAsync(IReadOnlyList<EhotPlayer> players)
+    {
+        var count = 0;
+        foreach (var player in players)
+        {
+            if (count >= 30 || string.IsNullOrWhiteSpace(player.SkinUrl))
+            {
+                continue;
+            }
+
+            count++;
+            try
+            {
+                var dir = _paths.CacheDirectory;
+                Directory.CreateDirectory(dir);
+                var path = Path.Combine(dir, $"ehot-friend-{player.Uuid}.png");
+                if (!File.Exists(path))
+                {
+                    var bytes = await SkinHttp.GetByteArrayAsync(player.SkinUrl).ConfigureAwait(true);
+                    await File.WriteAllBytesAsync(path, bytes).ConfigureAwait(true);
+                }
+
+                var row = Friends.FirstOrDefault(r => r.Nick == player.Nick);
+                if (row is not null && row.SkinPath != path)
+                {
+                    row.SkinPath = path;
+                }
+            }
+            catch (Exception ex) when (ex is IOException or HttpRequestException or TaskCanceledException or UnauthorizedAccessException)
+            {
+                _log.Info("EhotFriends", $"Скин {player.Nick} не скачался: {ex.Message}");
+            }
+        }
+    }
+
     private async Task DownloadProfileSkinAsync(CancellationToken ct)
     {
         var url = _ehot.Current?.SkinUrl;
@@ -662,5 +988,6 @@ public sealed partial class EhotViewModel : ViewModelBase, IDisposable
         _ehot.Changed -= OnEhotChanged;
         _unreadTimer.Stop();
         _chatTimer.Stop();
+        _roomsTimer.Stop();
     }
 }

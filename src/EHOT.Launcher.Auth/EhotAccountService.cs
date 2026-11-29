@@ -39,6 +39,18 @@ public sealed record EhotMessage(
     [property: JsonPropertyName("createdAt")] DateTimeOffset CreatedAt,
     [property: JsonPropertyName("mine")] bool Mine);
 
+/// <summary>Комната (своя или друга): публичный адрес игры, опубликованный через ehot-social.</summary>
+public sealed record EhotRoom(
+    [property: JsonPropertyName("hostNick")] string HostNick,
+    [property: JsonPropertyName("hostUuid")] string HostUuid,
+    [property: JsonPropertyName("verifiedMojang")] bool VerifiedMojang,
+    [property: JsonPropertyName("skinUrl")] string? SkinUrl,
+    [property: JsonPropertyName("name")] string Name,
+    [property: JsonPropertyName("address")] string Address,
+    [property: JsonPropertyName("mcVersion")] string? McVersion,
+    [property: JsonPropertyName("startedAt")] DateTimeOffset? StartedAt,
+    [property: JsonPropertyName("mine")] bool Mine);
+
 /// <summary>
 /// Аккаунт экосистемы EHOT: вход/регистрация, профиль и скин, друзья и личные сообщения.
 ///
@@ -72,6 +84,13 @@ public interface IEhotAccountService
     Task<OperationResult<EhotMessage>> SendMessageAsync(string to, string body, CancellationToken ct = default);
     Task<OperationResult> MarkMessagesReadAsync(string withNick, CancellationToken ct = default);
     Task<OperationResult<IReadOnlyDictionary<string, int>>> GetUnreadAsync(CancellationToken ct = default);
+
+    /// <summary>Активные комнаты друзей и своя (если есть). Комнаты без heartbeat 3 минуты не возвращаются.</summary>
+    Task<OperationResult<IReadOnlyList<EhotRoom>>> GetRoomsAsync(CancellationToken ct = default);
+    Task<OperationResult<EhotRoom>> OpenRoomAsync(string address, string? name, string? mcVersion, CancellationToken ct = default);
+    /// <summary>Продлевает жизнь своей комнаты. NotFound — комнаты нет (лаунчер был выключен и т.п.).</summary>
+    Task<OperationResult> HeartbeatRoomAsync(CancellationToken ct = default);
+    Task<OperationResult> CloseRoomAsync(CancellationToken ct = default);
 }
 
 public sealed class EhotAccountService(ISecretStore secrets, ILogService log) : IEhotAccountService, IDisposable
@@ -302,6 +321,47 @@ public sealed class EhotAccountService(ISecretStore secrets, ILogService log) : 
                 .ToDictionary(i => i.Nick, i => i.Count, StringComparer.OrdinalIgnoreCase));
     }
 
+    public async Task<OperationResult<IReadOnlyList<EhotRoom>>> GetRoomsAsync(CancellationToken ct = default)
+    {
+        var result = await SendAuthedAsync<RoomsResponse>("GET", "/ehot-social/rooms", null, ct).ConfigureAwait(false);
+        return result.IsSuccess
+            ? OperationResult<IReadOnlyList<EhotRoom>>.Ok(result.Value?.Rooms ?? [])
+            : OperationResult<IReadOnlyList<EhotRoom>>.Fail(result.Code, result.Message ?? "Не удалось получить комнаты.");
+    }
+
+    public async Task<OperationResult<EhotRoom>> OpenRoomAsync(string address, string? name, string? mcVersion, CancellationToken ct = default)
+    {
+        var normalized = RoomAddress.Normalize(address);
+        if (normalized is null)
+        {
+            return OperationResult<EhotRoom>.Fail(ErrorCode.Validation,
+                $"Адрес в виде host:port, например {RoomAddress.Example}.");
+        }
+
+        var result = await SendAuthedAsync<RoomResponse>(
+            "POST", "/ehot-social/rooms",
+            JsonSerializer.Serialize(new { address = normalized, name, mcVersion }), ct).ConfigureAwait(false);
+        return result.IsSuccess && result.Value?.Room is { } room
+            ? OperationResult<EhotRoom>.Ok(room)
+            : OperationResult<EhotRoom>.Fail(result.Code, result.Message ?? "Комната не открылась.");
+    }
+
+    public async Task<OperationResult> HeartbeatRoomAsync(CancellationToken ct = default)
+    {
+        var result = await SendAuthedAsync<OkResponse>("POST", "/ehot-social/rooms/heartbeat", "{}", ct).ConfigureAwait(false);
+        return result.IsSuccess
+            ? OperationResult.Ok()
+            : OperationResult.Fail(result.Code, result.Message ?? "Не удалось продлить комнату.");
+    }
+
+    public async Task<OperationResult> CloseRoomAsync(CancellationToken ct = default)
+    {
+        var result = await SendAuthedAsync<OkResponse>("POST", "/ehot-social/rooms/close", "{}", ct).ConfigureAwait(false);
+        return result.IsSuccess
+            ? OperationResult.Ok()
+            : OperationResult.Fail(result.Code, result.Message ?? "Не удалось закрыть комнату.");
+    }
+
     public void Dispose() => _sessionGate.Dispose();
 
     // --- внутренняя кухня -------------------------------------------------
@@ -530,5 +590,15 @@ public sealed class EhotAccountService(ISecretStore secrets, ILogService log) : 
     private sealed class OkResponse
     {
         [JsonPropertyName("ok")] public bool Ok { get; set; }
+    }
+
+    private sealed class RoomsResponse
+    {
+        [JsonPropertyName("rooms")] public List<EhotRoom>? Rooms { get; set; }
+    }
+
+    private sealed class RoomResponse
+    {
+        [JsonPropertyName("room")] public EhotRoom? Room { get; set; }
     }
 }
