@@ -19,10 +19,9 @@ public sealed partial class BuildsViewModel : ViewModelBase, INavigationAware
     private readonly INavigationService _navigation;
     private readonly IMrpackFilePicker _picker;
     private readonly IModpackService _modpacks;
-    private readonly IAppPaths _paths;
 
     public BuildsViewModel(IAppState state, IProfileManager profiles, IToastService toasts,
-        INavigationService navigation, IMrpackFilePicker picker, IModpackService modpacks, IAppPaths paths)
+        INavigationService navigation, IMrpackFilePicker picker, IModpackService modpacks)
     {
         _state = state;
         _profiles = profiles;
@@ -30,7 +29,6 @@ public sealed partial class BuildsViewModel : ViewModelBase, INavigationAware
         _navigation = navigation;
         _picker = picker;
         _modpacks = modpacks;
-        _paths = paths;
     }
 
     /// <summary>Этап импорта .mrpack (показывается под заголовком).</summary>
@@ -106,7 +104,7 @@ public sealed partial class BuildsViewModel : ViewModelBase, INavigationAware
                 ImportFraction = p.Fraction;
             });
 
-            var result = await _modpacks.ImportMrpackAsync(archivePath, _paths.AppDataDirectory, progress, ct).ConfigureAwait(true);
+            var result = await _modpacks.ImportMrpackAsync(archivePath, progress, ct).ConfigureAwait(true);
             if (result.IsSuccess && result.Value is { } summary)
             {
                 _toasts.Success("Сборка импортирована", $"«{summary.Name}» · Minecraft {summary.MinecraftVersion} · {summary.Mods} модов");

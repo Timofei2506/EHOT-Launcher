@@ -17,16 +17,13 @@ public sealed class ForeignLauncherImportService : IForeignLauncherImportService
     private const string ModsDir = "mods";
 
     private readonly IProfileManager _profiles;
-    private readonly IAppPaths _paths;
     private readonly ILogService _log;
 
     public ForeignLauncherImportService(
         IProfileManager profiles,
-        IAppPaths paths,
         ILogService log)
     {
         _profiles = profiles;
-        _paths = paths;
         _log = log;
     }
 
@@ -132,7 +129,6 @@ public sealed class ForeignLauncherImportService : IForeignLauncherImportService
                 Name = instanceName.Trim(),
                 MinecraftVersion = minecraftVersion.Trim(),
                 Loader = LoaderKind.Vanilla,
-                BaseDirectory = _paths.AppDataDirectory,
             }, ct).ConfigureAwait(false);
 
             if (!create.IsSuccess)

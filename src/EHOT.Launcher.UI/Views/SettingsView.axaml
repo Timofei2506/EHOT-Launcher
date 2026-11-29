@@ -248,6 +248,7 @@
                 <TextBlock Text="{Binding DiagnosticsSummary}" Classes="caption" TextWrapping="Wrap" />
                 <StackPanel Orientation="Horizontal" Spacing="8">
                   <Button Classes="ghost" Content="Открыть логи" Command="{Binding OpenLogsCommand}" />
+                  <Button Classes="ghost" Content="Открыть папку данных" Command="{Binding OpenDataFolderCommand}" />
                   <Button Classes="danger" Content="Очистить кэш" Command="{Binding ClearCacheCommand}" />
                 </StackPanel>
               </StackPanel>

@@ -194,6 +194,8 @@ public sealed class LocalProfileSkinTests
 
         public string InstancesDirectory => Path.Combine(_root, "instances");
 
+        public string ProfilesDirectory => Path.Combine(_root, "profiles");
+
         public string DownloadsDirectory => Path.Combine(_root, "downloads");
 
         public string CacheDirectory => Path.Combine(_root, "cache");
@@ -208,7 +210,7 @@ public sealed class LocalProfileSkinTests
 
         public void EnsureCreated()
         {
-            foreach (var dir in new[] { _root, LogsDirectory, InstancesDirectory, DownloadsDirectory, CacheDirectory })
+            foreach (var dir in new[] { _root, LogsDirectory, InstancesDirectory, ProfilesDirectory, DownloadsDirectory, CacheDirectory })
             {
                 Directory.CreateDirectory(dir);
             }

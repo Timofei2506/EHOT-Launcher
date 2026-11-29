@@ -127,7 +127,7 @@
         <Border Classes="chip" Padding="14,8" HorizontalAlignment="Center">
           <StackPanel Orientation="Horizontal" Spacing="10">
             <Path Data="{StaticResource IconSparkle}" Classes="icon" Stroke="{StaticResource AccentHotBrush}" Width="14" Height="14" />
-            <TextBlock Text="Совет: OptiFine или Iris помогут поднять FPS в тяжёлых мирах." FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" />
+            <TextBlock Text="Совет: Fabric + Sodium поднимут FPS в тяжёлых мирах." FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" />
           </StackPanel>
         </Border>
       </StackPanel>

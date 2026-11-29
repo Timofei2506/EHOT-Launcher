@@ -32,6 +32,8 @@ public sealed record LaunchContext
     public required string LauncherVersion { get; init; }
     public required int MemoryMb { get; init; }
     public string? LoggingArgument { get; init; }
+    /// <summary>Язык игры/лаунчера («ru» по умолчанию) — подставляется в -Duser.language/-Duser.country.</summary>
+    public string Language { get; init; } = "ru";
 }
 
 public interface ILaunchArgumentBuilder
@@ -80,8 +82,10 @@ public sealed class LaunchArgumentBuilder(IPlatformInfo platform) : ILaunchArgum
             args.Add(Substitute(context.LoggingArgument, context));
         }
 
-        // Обязательные системные свойства для корректной локали и macOS-меню.
-        args.Add("-Duser.language=" + (System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName));
+        // Язык игры и системные свойства локали (всегда ru, если настройка не говорит иначе).
+        var (lang, country) = GameLanguage.ToJavaLocale(context.Language);
+        args.Add("-Duser.language=" + lang);
+        args.Add("-Duser.country=" + country);
         args.Add("-cp");
         args.Add(context.Classpath);
         args.Add(context.MainClass);
@@ -123,7 +127,7 @@ public sealed class LaunchArgumentBuilder(IPlatformInfo platform) : ILaunchArgum
                 continue;
             }
 
-            // Локальные библиотеки без downloads (их так описывают OptiFine и часть лоадеров)
+            // Локальные библиотеки без downloads (их так описывают часть лоадеров)
             // тоже должны попасть в classpath — иначе версия ставится, но не запускается.
             if (library.Name.Contains(':') && library.Natives is null)
             {
@@ -140,8 +144,8 @@ public sealed class LaunchArgumentBuilder(IPlatformInfo platform) : ILaunchArgum
             }
         }
 
-        // Клиентский JAR: у модифицированной версии (OptiFine, лоадер) он свой, пропатченный,
-        // и только если его нет — берём ванильный из базовой версии.
+        // Клиентский JAR: у модифицированной версии, если у неё есть свой пропатченный jar,
+        // он берётся первым; иначе — ванильный из базовой версии.
         var ownJar = Path.Combine(librariesDirectory, "..", "versions", version.Id, $"{version.Id}.jar");
         var ownFull = Path.GetFullPath(ownJar);
         var clientJar = Path.Combine(librariesDirectory, "..", "versions", version.BaseVersionId, $"{version.BaseVersionId}.jar");

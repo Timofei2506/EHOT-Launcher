@@ -73,7 +73,7 @@ Architecture: amd64
 Maintainer: EHOT Launcher Team <support@ehot.example>
 Depends: libx11-6, libice6, libsm6, libfontconfig1, libfreetype6, libgl1, libegl1, libxkbcommon0, libxrandr2, libxi6, libdbus-1-3, ca-certificates, libicu78 | libicu74 | libicu72 | libicu70
 Description: EHOT Launcher — Minecraft-лаунчер
- Версии Minecraft (vanilla/Fabric/Forge/OptiFine), каталог модов и ресурспаков,
+ Версии Minecraft (vanilla/Fabric/Forge/NeoForge/Quilt/Sodium), каталог модов и ресурспаков,
  сборки .mrpack, Game Network. Оффлайн и Microsoft-аккаунты.
 CONTROL
 

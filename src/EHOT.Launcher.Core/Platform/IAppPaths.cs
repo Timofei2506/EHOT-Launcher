@@ -12,8 +12,11 @@ public interface IAppPaths
     /// <summary>Каталог логов.</summary>
     string LogsDirectory { get; }
 
-    /// <summary>Каталог по умолчанию для .minecraft-подобных инстансов.</summary>
+    /// <summary>Общий каталог файлов игры (versions/libraries/assets) — то, что раньше называлось «instances».</summary>
     string DefaultMinecraftDirectory { get; }
+
+    /// <summary>Каталог профилей: <c>profiles\&lt;профиль&gt;\</c> — это и есть папка игры для Minecraft.</summary>
+    string ProfilesDirectory { get; }
 
     /// <summary>Каталог загрузок по умолчанию.</summary>
     string DefaultDownloadsDirectory { get; }

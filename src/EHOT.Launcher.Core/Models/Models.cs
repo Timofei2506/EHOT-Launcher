@@ -96,7 +96,7 @@ public sealed record GameProfile
 
     public string DisplayVersion => Loader == LoaderKind.Vanilla
         ? MinecraftVersion
-        : $"{Loader} {LoaderVersion} · {MinecraftVersion}";
+        : $"{Loader}{(string.IsNullOrWhiteSpace(LoaderVersion) ? string.Empty : " " + LoaderVersion)} · {MinecraftVersion}";
 }
 
 public enum LaunchStatus

@@ -68,7 +68,7 @@
 - `LoaderInstaller` — Fabric (`meta.fabricmc.net`), Quilt (`meta.quiltmc.org`), Forge/NeoForge (installer JSON через Maven).
 - `JavaLocator` + `JavaRuntimeManager` — обнаружение, проверка версии, скачивание Adoptium.
 - `GameLauncher` — сборка classpath, JVM/game аргументов (`arguments` с rules и placeholder-подстановкой), запуск процесса, стрим логов, exit-код → человекочитаемая ошибка.
-- `ProfileService` — независимые профили: своя папка `instances/<id>`, версия, лоадер, RAM, JVM-аргументы, Java.
+- `ProfileService` — независимые профили: своя папка `profiles/<имя>-<id>` (это и есть папка игры: saves/mods/options.txt), версия, лоадер, RAM, JVM-аргументы, Java. Общие файлы игры — в `game\`. Детали и переезд старого расположения: `docs/FOLDERS.md`.
 - `LaunchHistory` — история запусков и логи.
 
 ### EHOT.Launcher.Content

@@ -18,7 +18,6 @@ public static class GameModule
         services.AddSingleton<IGameInstaller, GameInstaller>();
         services.AddSingleton<EHOT.Launcher.Game.Install.IInstallResumeStore, EHOT.Launcher.Game.Install.InstallResumeStore>();
         services.AddSingleton<ILoaderInstaller, LoaderInstaller>();
-        services.AddSingleton<OptiFineInstaller>();
         services.AddSingleton<JavaRuntimeManager>();
         services.AddSingleton<ILaunchArgumentBuilder, LaunchArgumentBuilder>();
         services.AddSingleton<IGameLauncher, GameLauncher>();

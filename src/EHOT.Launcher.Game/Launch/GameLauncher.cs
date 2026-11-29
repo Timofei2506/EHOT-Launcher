@@ -50,6 +50,8 @@ public sealed class GameLauncher(
     ILaunchHistoryRepository history,
     IProfileRepository profiles,
     Runtimes.JavaRuntimeManager javaManager,
+    IAppPaths paths,
+    ISettingsRepository settings,
     ILogService log) : IGameLauncher
 {
     private readonly ConcurrentDictionary<string, RunningGame> _running = new(StringComparer.Ordinal);
@@ -77,7 +79,13 @@ public sealed class GameLauncher(
         }
 
         var instanceDir = profile.InstanceDirectory;
-        var versionsDir = Path.Combine(instanceDir, "versions");
+        // Общие файлы игры (versions/libraries/assets) живут в game\ (или в кастомном каталоге из настроек);
+        // у профиля — только его папка игры (saves, mods, options.txt).
+        var cfg = await settings.LoadAsync(ct).ConfigureAwait(false);
+        var sharedRoot = string.IsNullOrWhiteSpace(cfg.MinecraftDirectory)
+            ? paths.DefaultMinecraftDirectory
+            : cfg.MinecraftDirectory;
+        var versionsDir = Path.Combine(sharedRoot, "versions");
         var versionId = string.IsNullOrEmpty(profile.LoaderVersion) || profile.Loader == LoaderKind.Vanilla
             ? profile.MinecraftVersion
             : ResolveLoaderVersionId(profile);
@@ -92,7 +100,7 @@ public sealed class GameLauncher(
         var version = resolved.Value!;
 
         // Проверяем наличие клиентского jar и библиотек — иначе даём понятную ошибку, а не «класс не найден».
-        var (classpath, missing) = argumentBuilder.BuildClasspath(version, Path.Combine(instanceDir, "libraries"));
+        var (classpath, missing) = argumentBuilder.BuildClasspath(version, Path.Combine(sharedRoot, "libraries"));
         if (missing.Count > 0)
         {
             return OperationResult<LaunchSession>.Fail(ErrorCode.InstallIncomplete,
@@ -126,14 +134,16 @@ public sealed class GameLauncher(
             }
         }
 
-        var logDir = Path.Combine(instanceDir, "logs");
+        var logDir = paths.LogsDirectory;
         Directory.CreateDirectory(logDir);
         var logPath = Path.Combine(logDir, $"launch-{DateTimeOffset.Now:yyyyMMdd-HHmmss}.log");
 
-        var assetsDir = Path.Combine(instanceDir, "assets");
-        var nativesDir = Path.Combine(instanceDir, "versions", versionId, "natives");
-        var gameDir = Path.Combine(instanceDir, "game");
+        var assetsDir = Path.Combine(sharedRoot, "assets");
+        var nativesDir = Path.Combine(sharedRoot, "versions", versionId, "natives");
+        // Папка игры — сам профиль (saves/mods/options.txt лежат сразу в нём).
+        var gameDir = instanceDir;
         Directory.CreateDirectory(gameDir);
+        GameLanguage.EnsureGameLanguage(gameDir, cfg.Language, log);
 
         var userType = account.Kind == AccountKind.Microsoft ? "msa" : "legacy";
         var clientId = "ehot-launcher";
@@ -145,7 +155,7 @@ public sealed class GameLauncher(
             GameDirectory = gameDir,
             AssetsDirectory = assetsDir,
             AssetsIndex = version.AssetsId,
-            LibraryDirectory = Path.Combine(instanceDir, "libraries"),
+            LibraryDirectory = Path.Combine(sharedRoot, "libraries"),
             NativesDirectory = nativesDir,
             Classpath = classpath,
             MainClass = version.MainClass,
@@ -163,7 +173,8 @@ public sealed class GameLauncher(
             LauncherName = "EHOTLauncher",
             LauncherVersion = "0.1.0",
             MemoryMb = profile.AllocatedMemoryMb,
-            LoggingArgument = BuildLoggingArgument(version, assetsDir)
+            LoggingArgument = BuildLoggingArgument(version, assetsDir),
+            Language = cfg.Language
         };
 
         var jvmArgs = argumentBuilder.BuildJvmArguments(version, context).ToList();

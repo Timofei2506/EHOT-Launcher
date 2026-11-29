@@ -548,7 +548,7 @@ public sealed class ShadersViewModel : ContentBrowseViewModel
         IInstalledContentRepository installed, IToastService toasts,
         OptimizationAdvisor advisor)
         : base(providers, resolver, installer, modpacks, gameInstaller, state, profiles, installed, toasts, advisor,
-            ContentType.Shader, "Шейдеры", "Шейдеры: требуют Iris/OptiFine в профиле")
+            ContentType.Shader, "Шейдеры", "Шейдеры: требуют Iris (+ Fabric) в профиле")
     {
     }
 }

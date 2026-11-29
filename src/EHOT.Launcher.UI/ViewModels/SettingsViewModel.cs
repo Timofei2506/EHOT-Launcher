@@ -170,9 +170,12 @@ public sealed partial class SettingsViewModel : ViewModelBase
         $"Платформа: {_platform.OsName} {_platform.OsVersion}\n" +
         $"Архитектура: {_platform.Architecture} (RID {_platform.RuntimeIdentifier})\n" +
         $"Ядер: {_platform.LogicalProcessorCount}, RAM: {Converters.BytesToHumanConverter.Format(_platform.TotalMemoryBytes)}\n" +
-        $"Каталог данных: {_paths.AppDataDirectory}\n" +
+        $"Папка данных: {_paths.AppDataDirectory}\n" +
+        $"  game\\ — общие файлы игры (versions/libraries/assets)\n" +
+        $"  profiles\\<профиль>\\ — папки игры (saves, mods, options.txt)\n" +
+        $"  logs\\ — все логи лаунчера и запусков\n" +
         $"SQLite: {_paths.DatabasePath}\n" +
-        $"Логи: {_paths.LogsDirectory}";
+        $"Игровой лог запуска: logs\\launch-*.log; лог самой игры: profiles\\<профиль>\\logs\\latest.log";
 
     [RelayCommand]
     private async Task SaveAsync()
@@ -234,10 +237,21 @@ public sealed partial class SettingsViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    private Task OpenLogsAsync()
+    private void OpenLogs()
     {
-        _toasts.Show("Логи", _log.CurrentLogFile, ToastKind.Info);
-        return Task.CompletedTask;
+        if (!EHOT.Launcher.UI.Services.FileSystemActions.OpenFolder(_paths.LogsDirectory))
+        {
+            _toasts.Show("Логи", "Не удалось открыть папку: " + _paths.LogsDirectory, ToastKind.Warning);
+        }
+    }
+
+    [RelayCommand]
+    private void OpenDataFolder()
+    {
+        if (!EHOT.Launcher.UI.Services.FileSystemActions.OpenFolder(_paths.AppDataDirectory))
+        {
+            _toasts.Show("Папка данных", "Не удалось открыть: " + _paths.AppDataDirectory, ToastKind.Warning);
+        }
     }
 
     // ----- «О лаунчере» (перенесено из отдельного раздела в настройки) -----

@@ -12,7 +12,10 @@ public abstract class BaseAppPaths : IAppPaths
         AppDataDirectory = ResolveAppDataDirectory();
         CacheDirectory = Path.Combine(AppDataDirectory, "cache");
         LogsDirectory = Path.Combine(AppDataDirectory, "logs");
-        DefaultMinecraftDirectory = Path.Combine(AppDataDirectory, "instances");
+        // Общая установка игры живёт в game\, профили-игры — в profiles\<имя>\.
+        // (Раньше было instances\instances\<профиль> с дублями папок внутри.)
+        DefaultMinecraftDirectory = Path.Combine(AppDataDirectory, "game");
+        ProfilesDirectory = Path.Combine(AppDataDirectory, "profiles");
         DefaultDownloadsDirectory = Path.Combine(AppDataDirectory, "downloads");
         DatabasePath = Path.Combine(AppDataDirectory, "ehot.db");
     }
@@ -24,6 +27,8 @@ public abstract class BaseAppPaths : IAppPaths
     public string LogsDirectory { get; }
 
     public string DefaultMinecraftDirectory { get; }
+
+    public string ProfilesDirectory { get; }
 
     public string DefaultDownloadsDirectory { get; }
 
@@ -37,6 +42,7 @@ public abstract class BaseAppPaths : IAppPaths
         Directory.CreateDirectory(CacheDirectory);
         Directory.CreateDirectory(LogsDirectory);
         Directory.CreateDirectory(DefaultMinecraftDirectory);
+        Directory.CreateDirectory(ProfilesDirectory);
         Directory.CreateDirectory(DefaultDownloadsDirectory);
 
         if (!OperatingSystem.IsWindows())

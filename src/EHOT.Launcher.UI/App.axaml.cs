@@ -1,6 +1,8 @@
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using EHOT.Launcher.Core.Platform;
+using EHOT.Launcher.Storage;
 using EHOT.Launcher.UI.Services;
 using EHOT.Launcher.UI.ViewModels;
 using EHOT.Launcher.UI.Views;
@@ -22,6 +24,25 @@ public partial class App : Application
             // Composition root: все зависимости собираются здесь.
             _services = AppBootstrap.BuildServiceProvider();
             var logProvider = _services.GetRequiredService<ILoggerFactory>();
+
+            // Одноразовый переезд старой структуры папок (instances\instances\… → game\ + profiles\).
+            // Никогда не должен ронять запуск лаунчера.
+            try
+            {
+                var migration = EHOT.Launcher.Game.Profiles.DataLayoutMigrator.RunAsync(
+                    _services.GetRequiredService<IAppPaths>(),
+                    _services.GetRequiredService<ISettingsRepository>(),
+                    _services.GetRequiredService<IProfileRepository>(),
+                    _services.GetRequiredService<Core.Diagnostics.ILogService>()).GetAwaiter().GetResult();
+                if (migration.Ran)
+                {
+                    logProvider.CreateLogger("Migration").LogInformation("Переезд данных: {Note}", migration.Note);
+                }
+            }
+            catch (Exception ex)
+            {
+                logProvider.CreateLogger("Migration").LogError(ex, "Авто-переезд папки данных не удался");
+            }
 
             var window = new MainWindow
             {

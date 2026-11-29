@@ -30,7 +30,7 @@ public sealed partial class DownloadsViewModel : ViewModelBase
         {
             // У массовых установок (библиотеки, тысячи ассетов) тосты-пулемёт: один вызов
             // Show на каждый файл заваливает UI-диспетчер. Тихо помечаем, говорим только об
-            // одиночных событиях (Java, OptiFine, мелкие загрузки).
+            // одиночных событиях (Java, мелкие загрузки).
             if (snapshot.State == DownloadState.Completed
                 && !IsBulkGroup(snapshot.Group))
             {
@@ -306,11 +306,6 @@ public sealed partial class DownloadsViewModel : ViewModelBase
             return "loader:" + raw["loader-".Length..];
         }
 
-        if (raw.Equals("optifine", StringComparison.OrdinalIgnoreCase))
-        {
-            return "optifine";
-        }
-
         if (raw.Equals("java", StringComparison.OrdinalIgnoreCase))
         {
             return "java";
@@ -440,12 +435,7 @@ public sealed partial class DownloadGroupRow : ObservableObject
         if (key.StartsWith("loader:", StringComparison.OrdinalIgnoreCase))
         {
             var id = key["loader:".Length..];
-            return new DownloadGroupRow(key, $"Загрузчик {id}", "IconPuzzle", "Fabric / Forge / OptiFine");
-        }
-
-        if (key.Equals("optifine", StringComparison.OrdinalIgnoreCase))
-        {
-            return new DownloadGroupRow(key, "OptiFine", "IconPuzzle", "Оптимизация графики");
+            return new DownloadGroupRow(key, $"Загрузчик {id}", "IconPuzzle", "Fabric / Forge / NeoForge / Quilt");
         }
 
         if (key.Equals("java", StringComparison.OrdinalIgnoreCase))

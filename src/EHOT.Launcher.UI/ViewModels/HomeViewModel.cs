@@ -7,7 +7,8 @@ using EHOT.Launcher.Content;
 using EHOT.Launcher.Core.Diagnostics;
 using EHOT.Launcher.Core.Models;
 using EHOT.Launcher.Core.Results;
-using EHOT.Launcher.Game.Import;
+using EHOT.Launcher.Content.Install;
+using EHOT.Launcher.Content.Models;
 using EHOT.Launcher.Game.Install;
 using EHOT.Launcher.Game.Launch;
 using EHOT.Launcher.Game.Minecraft;
@@ -33,9 +34,10 @@ public sealed partial class HomeViewModel : ViewModelBase, INavigationAware
     private readonly IGameInstaller _installer;
     private readonly ILoaderInstaller _loaders;
     private readonly IProfileManager _profiles;
-    private readonly OptiFineInstaller _optifine;
     private readonly JavaRuntimeManager _javaManager;
-    private readonly IForeignGameFilesService _foreign;
+    private readonly IContentInstallService _content;
+    private readonly IContentProviderRegistry _providers;
+    private readonly SemaphoreSlim _loadersGate = new(1, 1);
     private IReadOnlyList<VersionSummary> _allVersions = [];
     private string? _latestRelease;
 
@@ -52,9 +54,9 @@ public sealed partial class HomeViewModel : ViewModelBase, INavigationAware
         IGameInstaller installer,
         ILoaderInstaller loaders,
         IProfileManager profiles,
-        OptiFineInstaller optifine,
         JavaRuntimeManager javaManager,
-        IForeignGameFilesService foreign)
+        IContentInstallService content,
+        IContentProviderRegistry providers)
     {
         _state = state;
         _launcher = launcher;
@@ -68,9 +70,9 @@ public sealed partial class HomeViewModel : ViewModelBase, INavigationAware
         _installer = installer;
         _loaders = loaders;
         _profiles = profiles;
-        _optifine = optifine;
         _javaManager = javaManager;
-        _foreign = foreign;
+        _content = content;
+        _providers = providers;
 
         _launcher.SessionEnded += OnSessionEnded;
         _state.Changed += () => Dispatcher.UIThread.Post(Refresh);
@@ -96,7 +98,7 @@ public sealed partial class HomeViewModel : ViewModelBase, INavigationAware
     private LoaderKind _selectedLoader = LoaderKind.Vanilla;
 
     [ObservableProperty]
-    private bool _selectedOptiFine;
+    private bool _selectedSodium;
 
     [ObservableProperty]
     private string _hint = "Выберите версию и отправляйтесь в игру.";
@@ -144,7 +146,7 @@ public sealed partial class HomeViewModel : ViewModelBase, INavigationAware
     private string _whatsNewSummary = "Новости появятся после загрузки с официального источника Mojang.";
 
     [ObservableProperty]
-    private bool _canPickOptiFine;
+    private bool _canPickSodium;
 
     private void Refresh()
     {
@@ -260,6 +262,22 @@ public sealed partial class HomeViewModel : ViewModelBase, INavigationAware
 
     private async Task RefreshLoaderAvailabilityAsync(CancellationToken ct)
     {
+        // Параллельные вызовы (смена версии + смена канала + стартовое обновление)
+        // переплетались: Clear() одного запроса затирал Add() другого → чипы дублировались.
+        // Сериализуем: полная пересборка под семафором — без гонок и без дублей.
+        await _loadersGate.WaitAsync(ct).ConfigureAwait(true);
+        try
+        {
+            await RefreshLoaderAvailabilityCoreAsync(ct).ConfigureAwait(true);
+        }
+        finally
+        {
+            _loadersGate.Release();
+        }
+    }
+
+    private async Task RefreshLoaderAvailabilityCoreAsync(CancellationToken ct)
+    {
         LoaderOptions.Clear();
         var id = SelectedVersion?.Id;
         if (string.IsNullOrWhiteSpace(id))
@@ -284,22 +302,14 @@ public sealed partial class HomeViewModel : ViewModelBase, INavigationAware
             }
         }
 
-        try
+        // Sodium = Fabric + мод Sodium с Modrinth. Доступен там же, где доступен Fabric.
+        var fabricOk = LoaderOptions.Any(o => o.Loader == LoaderKind.Fabric && o.IsAvailable);
+        CanPickSodium = fabricOk;
+        LoaderOptions.Add(new LoaderOption("Sodium", LoaderKind.Fabric, fabricOk,
+            fabricOk ? "Fabric + мод Sodium — максимальный FPS" : "Для этой версии Fabric недоступен")
         {
-            var opti = await _optifine.GetVersionsAsync(ct).ConfigureAwait(true);
-            var available = opti.IsSuccess && opti.Value?.Any(v => v.MinecraftVersion == id) == true;
-            CanPickOptiFine = available;
-            LoaderOptions.Add(new LoaderOption("OptiFine", LoaderKind.Vanilla, available,
-                available ? "Патч поверх установленного Minecraft" : opti.Message ?? "Для этой версии OptiFine недоступен")
-            {
-                IsOptiFine = true
-            });
-        }
-        catch (Exception ex)
-        {
-            CanPickOptiFine = false;
-            LoaderOptions.Add(new LoaderOption("OptiFine", LoaderKind.Vanilla, false, ex.Message) { IsOptiFine = true });
-        }
+            IsSodium = true
+        });
     }
 
     private async Task RefreshInstallStatusAsync()
@@ -353,7 +363,7 @@ public sealed partial class HomeViewModel : ViewModelBase, INavigationAware
             return;
         }
 
-        SelectedOptiFine = option.IsOptiFine;
+        SelectedSodium = option.IsSodium;
         SelectedLoader = option.Loader;
     }
 
@@ -408,7 +418,7 @@ public sealed partial class HomeViewModel : ViewModelBase, INavigationAware
             var launchLoader = SelectedLoader;
             string? loaderVersion = null;
 
-            if (SelectedOptiFine)
+            if (SelectedSodium)
             {
                 InstallStatus = "Проверяю Minecraft…";
                 if (!await _installer.IsInstalledAsync(root, version.Id).ConfigureAwait(true))
@@ -421,25 +431,17 @@ public sealed partial class HomeViewModel : ViewModelBase, INavigationAware
                     }
                 }
 
-                InstallStatus = "Устанавливаю OptiFine…";
-                var list = await _optifine.GetVersionsAsync().ConfigureAwait(true);
-                var opti = list.Value?.FirstOrDefault(v => v.MinecraftVersion == version.Id);
-                if (opti is null)
+                InstallStatus = "Устанавливаю Fabric…";
+                var fabricInstall = await _loaders.InstallLoaderAsync(root, version.Id, LoaderKind.Fabric, null, progress).ConfigureAwait(true);
+                if (!fabricInstall.IsSuccess)
                 {
-                    _toasts.Error("OptiFine недоступен", list.Message ?? $"Для {version.Id} нет сборки OptiFine.");
+                    _toasts.Error("Fabric не установился", fabricInstall.Message ?? "Смотрите лог.");
                     return;
                 }
 
-                var installedOpti = await _optifine.InstallAsync(root, opti, progress).ConfigureAwait(true);
-                if (!installedOpti.IsSuccess)
-                {
-                    _toasts.Error("OptiFine не установился", installedOpti.Message ?? "Смотрите лог.");
-                    return;
-                }
-
-                launchVersionId = installedOpti.Value!;
-                launchLoader = LoaderKind.Vanilla;
-                loaderVersion = opti.Label;
+                launchVersionId = fabricInstall.Value!;
+                launchLoader = LoaderKind.Fabric;
+                loaderVersion = null;
             }
             else if (SelectedLoader == LoaderKind.Vanilla)
             {
@@ -514,23 +516,37 @@ public sealed partial class HomeViewModel : ViewModelBase, INavigationAware
                 _toasts.Warning("Локальный профиль", "Официальные серверы недоступны: игра запустится оффлайн.");
             }
 
-            // Инстанс профиля запускается из своей папки: подтягиваем туда общую установку
-            // (versions/<id>, libraries, assets) — жёсткими ссылками, без дублирования места.
-            try
+            // Sodium — мод ставится прямо в профиль (mods\). Саму игру и Fabric мы уже обеспечили выше.
+            if (SelectedSodium)
             {
-                var syncVersions = new List<string> { launchVersionId };
-                var resolvedBase = resolvedForJava.IsSuccess ? resolvedForJava.Value : null;
-                if (resolvedBase is not null
-                    && !string.Equals(resolvedBase.BaseVersionId, launchVersionId, StringComparison.OrdinalIgnoreCase))
+                InstallStatus = "Ставлю Sodium…";
+                try
                 {
-                    syncVersions.Add(resolvedBase.BaseVersionId);
+                    var sodiumVersions = await _providers.Primary
+                        .GetVersionsAsync("sodium", version.Id, LoaderKind.Fabric)
+                        .ConfigureAwait(true);
+                    var sodium = sodiumVersions.FirstOrDefault(v => v.PrimaryFile is not null);
+                    if (sodium is null)
+                    {
+                        _toasts.Warning("Sodium недоступен", $"Для Minecraft {version.Id} не нашлось сборки Sodium — запускаю просто Fabric.");
+                    }
+                    else
+                    {
+                        var installedContent = await _content.InstallAsync(
+                            sodium, ContentType.Mod, profile.InstanceDirectory, profile.Id).ConfigureAwait(true);
+                        if (!installedContent.IsSuccess)
+                        {
+                            _log.Warn("Launch", "Sodium не установился: " + installedContent.Message);
+                            _toasts.Warning("Sodium не установился", (installedContent.Message ?? "Ошибка загрузки") + " — Fabric всё равно запустится.");
+                        }
+                    }
                 }
-
-                await _foreign.LinkMissingFromAsync(_state.MinecraftRoot, profile.InstanceDirectory, syncVersions).ConfigureAwait(true);
-            }
-            catch (Exception ex)
-            {
-                _log.Warn("Launch", $"Не удалось синхронизировать файлы инстанса: {ex.Message}");
+                catch (Exception ex)
+                {
+                    // Мод не критичен для запуска — Fabric-профиль запустится и без него.
+                    _log.Warn("Launch", "Sodium не поставился: " + ex.Message);
+                    _toasts.Warning("Sodium не поставился", "Fabric запустится без него: " + ex.Message);
+                }
             }
 
             var result = await _launcher.LaunchAsync(profile, account, session.Value.AccessToken).ConfigureAwait(true);
@@ -571,8 +587,8 @@ public sealed partial class HomeViewModel : ViewModelBase, INavigationAware
         }
 
         var name = loader == LoaderKind.Vanilla
-            ? SelectedOptiFine ? $"OptiFine {baseVersion}" : baseVersion
-            : $"{baseVersion} · {loader}";
+            ? baseVersion
+            : SelectedSodium ? $"Sodium {baseVersion}" : $"{baseVersion} · {loader}";
 
         var created = await _profiles.CreateAsync(new CreateProfileRequest
         {
@@ -638,5 +654,5 @@ public sealed class LoaderOption
     public LoaderKind Loader { get; }
     public bool IsAvailable { get; }
     public string Hint { get; }
-    public bool IsOptiFine { get; init; }
+    public bool IsSodium { get; init; }
 }

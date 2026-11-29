@@ -32,7 +32,6 @@ public interface IModpackService
 {
     Task<OperationResult<ModpackSummary>> ImportMrpackAsync(
         string archivePath,
-        string targetRoot,
         IProgress<ContentInstallProgress>? progress = null,
         CancellationToken ct = default);
 
@@ -56,11 +55,12 @@ public sealed class ModpackService(
     IGameInstallerBridge installer,
     IProfileRepository profiles,
     IInstalledContentRepository content,
-    ILogService log) : IModpackService
+    ILogService log,
+    EHOT.Launcher.Core.Platform.IAppPaths paths,
+    EHOT.Launcher.Storage.ISettingsRepository settings) : IModpackService
 {
     public async Task<OperationResult<ModpackSummary>> ImportMrpackAsync(
         string archivePath,
-        string targetRoot,
         IProgress<ContentInstallProgress>? progress = null,
         CancellationToken ct = default)
     {
@@ -86,14 +86,19 @@ public sealed class ModpackService(
 
             progress?.Report(new ContentInstallProgress("Создание профиля", 0.15, $"{name} · {mcVersion} · {loader}"));
 
+            // Сборка — это обычный профиль в новой схеме: папка игры в profiles\<имя>\,
+            // общие файлы игры (versions/libraries/assets) ставятся в общий game\, без дублирования.
             var profileId = Guid.NewGuid().ToString("N")[..12];
             var dirName = PathGuard.ToSafeFileName($"{name}-{profileId}", $"pack-{profileId}");
-            var instanceDir = Path.Combine(targetRoot, "instances", dirName);
+            var cfg = await settings.LoadAsync(ct).ConfigureAwait(false);
+            var instanceDir = string.IsNullOrWhiteSpace(cfg.MinecraftDirectory)
+                ? Path.Combine(paths.ProfilesDirectory, dirName)
+                : Path.Combine(cfg.MinecraftDirectory, "instances", dirName);
             Directory.CreateDirectory(instanceDir);
-            foreach (var sub in new[] { "mods", "resourcepacks", "shaderpacks", "saves", "game", "logs", "versions", "libraries", "assets" })
-            {
-                Directory.CreateDirectory(Path.Combine(instanceDir, sub));
-            }
+            // Общая установка игры — туда же, куда ставит обычный запуск (game\ или кастомный корень).
+            var sharedRoot = string.IsNullOrWhiteSpace(cfg.MinecraftDirectory)
+                ? paths.DefaultMinecraftDirectory
+                : cfg.MinecraftDirectory;
 
             // 1. Скачиваем файлы из индекса.
             var requests = new List<DownloadRequest>();
@@ -164,7 +169,7 @@ public sealed class ModpackService(
             await profiles.SaveAsync(profile, ct).ConfigureAwait(false);
 
             progress?.Report(new ContentInstallProgress("Установка версии игры", 0.85));
-            var install = await installer.InstallVersionAsync(instanceDir, mcVersion, loader, loaderVersion, null, ct).ConfigureAwait(false);
+            var install = await installer.InstallVersionAsync(sharedRoot, mcVersion, loader, loaderVersion, null, ct).ConfigureAwait(false);
             if (!install.IsSuccess)
             {
                 log.Warn("Modpack", "Сборка импортирована, но версия игры не установлена: " + install.Message);

@@ -15,7 +15,6 @@ public sealed record CreateProfileRequest
     public string? AccountId { get; init; }
     public int MemoryMb { get; init; } = 4096;
     public string? ModpackId { get; init; }
-    public string? BaseDirectory { get; init; }
     public string? JavaPath { get; init; }
 }
 
@@ -66,16 +65,16 @@ public sealed class ProfileManager(
         }
 
         var cfg = await settings.LoadAsync(ct).ConfigureAwait(false);
-        var root = request.BaseDirectory ?? cfg.MinecraftDirectory ?? paths.DefaultMinecraftDirectory;
+        // Новая схема: общий каталог игры (game\) и отдельный корень профилей (profiles\).
+        // Кастомный MinecraftDirectory остаётся ровно тем, что указал пользователь:
+        // профили лежат рядом с общей установкой в <custom>\instances\<профиль>.
         var id = Guid.NewGuid().ToString("N")[..12];
         var folder = PathGuard.ToSafeFileName($"{request.Name}-{id}", $"instance-{id}");
-        var instanceDir = Path.Combine(root, "instances", folder);
+        var instanceDir = string.IsNullOrWhiteSpace(cfg.MinecraftDirectory)
+            ? Path.Combine(paths.ProfilesDirectory, folder)
+            : Path.Combine(cfg.MinecraftDirectory, "instances", folder);
 
         Directory.CreateDirectory(instanceDir);
-        foreach (var sub in new[] { "versions", "libraries", "assets", "mods", "resourcepacks", "shaderpacks", "saves", "logs", "game" })
-        {
-            Directory.CreateDirectory(Path.Combine(instanceDir, sub));
-        }
 
         var profile = new GameProfile
         {
