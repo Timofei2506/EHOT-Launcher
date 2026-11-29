@@ -24,6 +24,7 @@ public sealed partial class HomeViewModel : ViewModelBase, INavigationAware
 {
     private readonly IAppState _state;
     private readonly IGameLauncher _launcher;
+    private readonly GameSessionBus _presenceBus;
     private readonly IAccountSessionProvider _sessions;
     private readonly IMinecraftNewsService _news;
     private readonly ILaunchHistoryRepository _history;
@@ -59,7 +60,8 @@ public sealed partial class HomeViewModel : ViewModelBase, INavigationAware
         JavaRuntimeManager javaManager,
         IContentInstallService content,
         IContentProviderRegistry providers,
-        EHOT.Launcher.Content.Install.IModAutoUpdateService modUpdater)
+        EHOT.Launcher.Content.Install.IModAutoUpdateService modUpdater,
+        GameSessionBus? presenceBus = null)
     {
         _state = state;
         _launcher = launcher;
@@ -77,6 +79,7 @@ public sealed partial class HomeViewModel : ViewModelBase, INavigationAware
         _content = content;
         _providers = providers;
         _modUpdater = modUpdater;
+        _presenceBus = presenceBus ?? new GameSessionBus();
 
         _launcher.SessionEnded += OnSessionEnded;
         _state.Changed += () => Dispatcher.UIThread.Post(Refresh);
@@ -542,6 +545,7 @@ public sealed partial class HomeViewModel : ViewModelBase, INavigationAware
                 await _launcher.StopAsync(runningProfile.Id).ConfigureAwait(true);
                 IsGameRunning = false;
                 PlayButtonText = "Играть";
+                _presenceBus.PublishGameStopped();
                 _toasts.Success("Игра остановлена", "Minecraft закрыт.");
             }
 
@@ -738,6 +742,7 @@ public sealed partial class HomeViewModel : ViewModelBase, INavigationAware
             PlayButtonText = "Остановить игру";
             ProfileName = profile.Name;
             ProfileVersion = profile.DisplayVersion;
+            _presenceBus.PublishGameStarted($"{launchLoader} {version.Id}");
             _toasts.Success("Minecraft запущен", $"{profile.DisplayVersion} · {account.Username}");
         }
         finally
@@ -843,6 +848,7 @@ public sealed partial class HomeViewModel : ViewModelBase, INavigationAware
         {
             IsGameRunning = false;
             PlayButtonText = "Играть";
+            _presenceBus.PublishGameStopped();
 
             if (outcome.Status == LaunchStatus.Failed)
             {

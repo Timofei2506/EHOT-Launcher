@@ -132,6 +132,7 @@ public static class AppBootstrap
         });
         services.AddSingleton<IUpdateService, GitHubUpdateService>();
         services.AddSingleton<UpdateViewModel>();
+        services.AddSingleton<GameSessionBus>();
         services.AddSingleton<IClipboardService, ClipboardService>();
         services.AddSingleton<IGalleryService, GalleryService>();
         services.AddSingleton<IServerCatalogService, ServerCatalogService>();
@@ -163,11 +164,17 @@ public static class AppBootstrap
         services.AddSingleton<DownloadsViewModel>();
         services.AddSingleton<SettingsViewModel>();
 
-        return services.BuildServiceProvider(new ServiceProviderOptions
+        var provider = services.BuildServiceProvider(new ServiceProviderOptions
         {
             ValidateScopes = true,
             ValidateOnBuild = false
         });
+
+        // EhotViewModel нужен живому с первой секунды: он подписан на GameSessionBus
+        // и отправляет presence «в игре / в лаунчере», даже если вкладку «EHOT» не открывали.
+        _ = provider.GetRequiredService<ViewModels.EhotViewModel>();
+
+        return provider;
     }
 
     /// <summary>

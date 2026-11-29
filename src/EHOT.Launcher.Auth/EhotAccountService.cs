@@ -9,7 +9,15 @@ using EHOT.Launcher.Core.Security;
 
 namespace EHOT.Launcher.Auth;
 
-/// <summary>Профиль игрока EHOT (DTO от edge-функций).</summary>
+/// <summary>Репутация по оценкам друзей (средняя + число голосов).</summary>
+public sealed record EhotReputation(
+    [property: JsonPropertyName("avg")] double? Average,
+    [property: JsonPropertyName("count")] int Count);
+
+/// <summary>
+/// Профиль игрока EHOT (DTO от edge-функций). Поля presence/reputation приходят только
+/// в ответе /friends (своего Current они не наполняют).
+/// </summary>
 public sealed record EhotPlayer(
     [property: JsonPropertyName("nick")] string Nick,
     [property: JsonPropertyName("uuid")] string Uuid,
@@ -18,7 +26,15 @@ public sealed record EhotPlayer(
     [property: JsonPropertyName("skinUrl")] string? SkinUrl,
     [property: JsonPropertyName("skinSource")] string? SkinSource,
     [property: JsonPropertyName("createdAt")] DateTimeOffset? CreatedAt,
-    [property: JsonPropertyName("since")] DateTimeOffset? Since = null);
+    [property: JsonPropertyName("since")] DateTimeOffset? Since = null,
+    [property: JsonPropertyName("presence")] string? Presence = null,
+    [property: JsonPropertyName("presenceGame")] string? PresenceGame = null,
+    [property: JsonPropertyName("presenceServer")] string? PresenceServer = null,
+    [property: JsonPropertyName("heartbeatAt")] DateTimeOffset? HeartbeatAt = null,
+    [property: JsonPropertyName("reputation")] EhotReputation? Reputation = null,
+    [property: JsonPropertyName("activeDays")] int ActiveDays = 0,
+    [property: JsonPropertyName("myRating")] int? MyRating = null,
+    [property: JsonPropertyName("streakDays")] int StreakDays = 0);
 
 /// <summary>Заявка в друзья.</summary>
 public sealed record EhotFriendRequest(
@@ -91,6 +107,11 @@ public interface IEhotAccountService
     /// <summary>Продлевает жизнь своей комнаты. NotFound — комнаты нет (лаунчер был выключен и т.п.).</summary>
     Task<OperationResult> HeartbeatRoomAsync(CancellationToken ct = default);
     Task<OperationResult> CloseRoomAsync(CancellationToken ct = default);
+
+    /// <summary>Отметка присутствия: state = 'launcher' | 'in_game' | null (офлайн). Игру зовут, например, «Fabric 1.21.4».</summary>
+    Task<OperationResult> SendPresenceAsync(string? state, string? game, string? server = null, CancellationToken ct = default);
+    /// <summary>Оценить друга от 1 до 5 звёзд. Единственная оценка на пару — повторная заменяет прежнюю.</summary>
+    Task<OperationResult<EhotReputation>> RateFriendAsync(string nick, int stars, CancellationToken ct = default);
 }
 
 public sealed class EhotAccountService(ISecretStore secrets, ILogService log) : IEhotAccountService, IDisposable
@@ -362,6 +383,24 @@ public sealed class EhotAccountService(ISecretStore secrets, ILogService log) : 
             : OperationResult.Fail(result.Code, result.Message ?? "Не удалось закрыть комнату.");
     }
 
+    public async Task<OperationResult> SendPresenceAsync(string? state, string? game, string? server = null, CancellationToken ct = default)
+    {
+        var payload = JsonSerializer.Serialize(new { state, game, server });
+        var result = await SendAuthedAsync<OkResponse>("POST", "/ehot-social/presence", payload, ct).ConfigureAwait(false);
+        return result.IsSuccess
+            ? OperationResult.Ok()
+            : OperationResult.Fail(result.Code, result.Message ?? "Не удалось отметить присутствие.");
+    }
+
+    public async Task<OperationResult<EhotReputation>> RateFriendAsync(string nick, int stars, CancellationToken ct = default)
+    {
+        var payload = JsonSerializer.Serialize(new { nick, stars });
+        var result = await SendAuthedAsync<RateResponse>("POST", "/ehot-social/friends/rate", payload, ct).ConfigureAwait(false);
+        return result.IsSuccess && result.Value?.Reputation is { } reputation
+            ? OperationResult<EhotReputation>.Ok(reputation)
+            : OperationResult<EhotReputation>.Fail(result.Code, result.Message ?? "Не удалось оценить друга.");
+    }
+
     public void Dispose() => _sessionGate.Dispose();
 
     // --- внутренняя кухня -------------------------------------------------
@@ -600,5 +639,10 @@ public sealed class EhotAccountService(ISecretStore secrets, ILogService log) : 
     private sealed class RoomResponse
     {
         [JsonPropertyName("room")] public EhotRoom? Room { get; set; }
+    }
+
+    private sealed class RateResponse
+    {
+        [JsonPropertyName("reputation")] public EhotReputation? Reputation { get; set; }
     }
 }

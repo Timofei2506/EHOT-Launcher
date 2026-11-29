@@ -225,7 +225,7 @@
                             Command="{Binding $parent[ItemsControl].((vm:EhotViewModel)DataContext).SelectFriendCommand}"
                             CommandParameter="{Binding}"
                             Background="{Binding IsSelected, Converter={StaticResource SelectedBackground}}">
-                      <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="10" VerticalAlignment="Center">
+                      <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" ColumnSpacing="8" VerticalAlignment="Center">
                         <Panel Width="34" Height="34">
                           <Border CornerRadius="17" ClipToBounds="True" IsVisible="{Binding SkinPath, Converter={x:Static ObjectConverters.IsNull}}"
                                   Background="{StaticResource GlassSurfaceBrush}" BorderBrush="{StaticResource BorderSoftBrush}" BorderThickness="1">
@@ -237,16 +237,28 @@
                             <Image Stretch="Uniform" RenderOptions.BitmapInterpolationMode="None"
                                    Source="{Binding SkinPath, Converter={x:Static conv:SkinFaceConverter.Instance}}" />
                           </Border>
+                          <Ellipse Width="10" Height="10" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                                   Fill="{Binding PresenceBrush}" Stroke="{StaticResource GlassSurfaceBrush}" StrokeThickness="2" />
                         </Panel>
-                        <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
-                          <TextBlock Text="{Binding Nick}" FontWeight="SemiBold" FontSize="12.5" />
-                          <TextBlock Text="Mojang" Classes="caption" FontSize="9.5" IsVisible="{Binding Verified}" />
+                        <StackPanel Grid.Column="1" Spacing="0" VerticalAlignment="Center">
+                          <StackPanel Orientation="Horizontal" Spacing="5">
+                            <TextBlock Text="{Binding Nick}" FontWeight="SemiBold" FontSize="12.5" TextTrimming="CharacterEllipsis" MaxWidth="120" />
+                            <TextBlock Text="{Binding StreakChip}" FontSize="10" VerticalAlignment="Center"
+                                       IsVisible="{Binding HasStreak}" ToolTip.Tip="{Binding StreakLine}" />
+                          </StackPanel>
+                          <TextBlock Text="{Binding PresenceLabel}" FontSize="9" Foreground="{Binding PresenceBrush}" TextTrimming="CharacterEllipsis" />
+                          <TextBlock Text="{Binding ReputationLine}" Classes="caption" FontSize="8.5" Opacity="0.8" TextTrimming="CharacterEllipsis" />
                         </StackPanel>
-                        <Border Grid.Column="2" MinWidth="22" Height="22" CornerRadius="11" Background="{StaticResource AccentBrush}"
+                        <Button Grid.Column="2" Classes="primary" Content="Войти" Padding="9,3" FontSize="10"
+                                IsVisible="{Binding HasFriendRoom}"
+                                ToolTip.Tip="{Binding FriendRoom.Address}"
+                                Command="{Binding $parent[ItemsControl].((vm:EhotViewModel)DataContext).JoinRoomCommand}"
+                                CommandParameter="{Binding FriendRoom}" />
+                        <Border Grid.Column="3" MinWidth="22" Height="22" CornerRadius="11" Background="{StaticResource AccentBrush}"
                                 Padding="6,0" IsVisible="{Binding HasUnread}" VerticalAlignment="Center">
                           <TextBlock Text="{Binding UnreadCount}" FontSize="10.5" FontWeight="Bold" Foreground="#1B1B1B" HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
-                        <Button Grid.Column="3" Classes="icon" ToolTip.Tip="Удалить из друзей"
+                        <Button Grid.Column="4" Classes="icon" ToolTip.Tip="Удалить из друзей"
                                 Command="{Binding $parent[ItemsControl].((vm:EhotViewModel)DataContext).RemoveFriendCommand}"
                                 CommandParameter="{Binding}">
                           <Path Data="{StaticResource IconClose}" Classes="icon" Width="13" Height="13" />
@@ -280,7 +292,28 @@
       <!-- Переписка -->
       <Border Grid.Column="2" Classes="glass-card" CornerRadius="16" Padding="16">
         <Grid RowDefinitions="Auto,*,Auto" RowSpacing="10">
-          <TextBlock Grid.Row="0" Text="{Binding ChatHeader, FallbackValue='Переписка'}" Classes="h3" />
+          <StackPanel Grid.Row="0" Spacing="4">
+            <TextBlock Text="{Binding ChatHeader, FallbackValue='Переписка'}" Classes="h3" />
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" IsVisible="{Binding HasSelectedFriend}" VerticalAlignment="Center">
+              <StackPanel Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
+                <TextBlock Text="Оценить:" Classes="caption" FontSize="10" VerticalAlignment="Center" Margin="0,0,4,0" />
+                <Button Classes="icon" Content="★" FontSize="13" Width="24" Height="24" ToolTip.Tip="1★" Padding="0"
+                        Command="{Binding RateSelectedFriendCommand}" CommandParameter="1" />
+                <Button Classes="icon" Content="★" FontSize="13" Width="24" Height="24" ToolTip.Tip="2★" Padding="0"
+                        Command="{Binding RateSelectedFriendCommand}" CommandParameter="2" />
+                <Button Classes="icon" Content="★" FontSize="13" Width="24" Height="24" ToolTip.Tip="3★" Padding="0"
+                        Command="{Binding RateSelectedFriendCommand}" CommandParameter="3" />
+                <Button Classes="icon" Content="★" FontSize="13" Width="24" Height="24" ToolTip.Tip="4★" Padding="0"
+                        Command="{Binding RateSelectedFriendCommand}" CommandParameter="4" />
+                <Button Classes="icon" Content="★" FontSize="13" Width="24" Height="24" ToolTip.Tip="5★" Padding="0"
+                        Command="{Binding RateSelectedFriendCommand}" CommandParameter="5" />
+              </StackPanel>
+              <TextBlock Grid.Column="1" Text="{Binding SelectedFriend.MyRatingLine}" Classes="caption" FontSize="9"
+                         VerticalAlignment="Center" HorizontalAlignment="Right" Opacity="0.75" />
+            </Grid>
+            <TextBlock Text="{Binding SelectedFriend.StreakLine}" FontSize="9.5" Foreground="#FB923C"
+                       IsVisible="{Binding SelectedFriend.HasStreak}" />
+          </StackPanel>
 
           <Grid Grid.Row="1">
             <ScrollViewer VerticalScrollBarVisibility="Auto" IsVisible="{Binding HasSelectedFriend}">

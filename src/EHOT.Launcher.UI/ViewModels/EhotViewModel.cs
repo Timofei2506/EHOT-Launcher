@@ -21,6 +21,15 @@ public sealed partial class EhotFriendRow : ObservableObject
         Verified = player.VerifiedMojang;
         SkinUrl = player.SkinUrl;
         Since = player.Since;
+        _presence = player.Presence;
+        _presenceGame = player.PresenceGame;
+        _presenceServer = player.PresenceServer;
+        _heartbeatAt = player.HeartbeatAt;
+        _reputationAverage = player.Reputation?.Average;
+        _reputationCount = player.Reputation?.Count ?? 0;
+        _activeDays = player.ActiveDays;
+        _myRating = player.MyRating;
+        _streakDays = player.StreakDays;
     }
 
     public string Nick { get; }
@@ -45,7 +54,116 @@ public sealed partial class EhotFriendRow : ObservableObject
     [ObservableProperty]
     private bool _hasUnread;
 
+    [ObservableProperty]
+    private string? _presence;
+
+    [ObservableProperty]
+    private string? _presenceGame;
+
+    [ObservableProperty]
+    private string? _presenceServer;
+
+    private readonly DateTimeOffset? _heartbeatAt;
+
+    [ObservableProperty]
+    private double? _reputationAverage;
+
+    [ObservableProperty]
+    private int _reputationCount;
+
+    [ObservableProperty]
+    private int _activeDays;
+
+    [ObservableProperty]
+    private int? _myRating;
+
+    [ObservableProperty]
+    private int _streakDays;
+
+    [ObservableProperty]
+    private EhotRoomRow? _friendRoom;
+
+    public bool IsOnline => Presence is not null;
+
+    public bool IsInGame => Presence == "in_game";
+
+    public bool HasFriendRoom => FriendRoom is not null;
+
+    public bool HasStreak => StreakDays >= 2;
+
+    /// <summary>«🔥 3» — видимая подсказка об огненной серии (два+ дня подряд вдвоём в игре).</summary>
+    public string StreakChip => HasStreak ? $"🔥 {StreakDays}" : string.Empty;
+
+    public string StreakLine => HasStreak
+        ? $"🔥 {StreakDays} д{(StreakDays % 10 == 1 && StreakDays % 100 != 11 ? "ень" : StreakDays % 10 is 2 or 3 or 4 && StreakDays % 100 is not (12 or 13 or 14) ? "ня" : "ней")} подряд в игре вдвоём"
+        : string.Empty;
+
+    public string PresenceLabel => Presence switch
+    {
+        "in_game" when PresenceServer is { Length: > 0 } server => $"В игре на {server}",
+        "in_game" => PresenceGame is { Length: > 0 } game ? $"В игре · {game}" : "В игре",
+        "launcher" => "В лаунчере",
+        _ => LastSeenLabel
+    };
+
+    /// <summary>«Был в сети 5 мин назад» — когда офлайн.</summary>
+    public string LastSeenLabel
+        => _heartbeatAt is { } at ? $"Был в сети {RelativeTime(at)}" : "Ещё ни разу не был в сети";
+
+    private static string RelativeTime(DateTimeOffset at)
+    {
+        var local = at.ToLocalTime();
+        var span = DateTimeOffset.Now - local;
+        if (span.TotalMinutes < 1) return "только что";
+        if (span.TotalMinutes < 60) return $"{(int)span.TotalMinutes} мин назад";
+        if (span.TotalHours < 24) return $"{(int)span.TotalHours} ч назад";
+        if (span.TotalDays < 2) return $"вчера в {local:HH:mm}";
+        return local.ToString("d MMMM в HH:mm", new System.Globalization.CultureInfo("ru-RU"));
+    }
+
+    public Avalonia.Media.IBrush PresenceBrush => Presence == "in_game"
+        ? Avalonia.Media.Brush.Parse("#34D399")
+        : Presence == "launcher" ? Avalonia.Media.Brush.Parse("#7DD3FC") : Avalonia.Media.Brush.Parse("#565656");
+
+    public string ReputationLine => ReputationAverage is { } avg
+        ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"★ {avg:0.0} ({ReputationCount}) · {ActiveDays}д в игре")
+        : $"★ нет оценок · {ActiveDays}д в игре";
+
+    public string MyRatingLine => MyRating is { } mine ? $"Ваша оценка: {mine}★" : "Оцените первым";
+
     partial void OnUnreadCountChanged(int value) => HasUnread = value > 0;
+
+    partial void OnPresenceChanged(string? value)
+    {
+        OnPropertyChanged(nameof(IsOnline));
+        OnPropertyChanged(nameof(IsInGame));
+        OnPropertyChanged(nameof(PresenceLabel));
+        OnPropertyChanged(nameof(PresenceBrush));
+    }
+
+    partial void OnPresenceGameChanged(string? value) => OnPropertyChanged(nameof(PresenceLabel));
+
+    partial void OnPresenceServerChanged(string? value) => OnPropertyChanged(nameof(PresenceLabel));
+
+    partial void OnStreakDaysChanged(int value)
+    {
+        OnPropertyChanged(nameof(HasStreak));
+        OnPropertyChanged(nameof(StreakChip));
+        OnPropertyChanged(nameof(StreakLine));
+    }
+
+    partial void OnReputationAverageChanged(double? value) => OnPropertyChanged(nameof(ReputationLine));
+
+    partial void OnReputationCountChanged(int value) => OnPropertyChanged(nameof(ReputationLine));
+
+    partial void OnActiveDaysChanged(int value) => OnPropertyChanged(nameof(ReputationLine));
+
+    partial void OnMyRatingChanged(int? value) => OnPropertyChanged(nameof(MyRatingLine));
+
+    partial void OnFriendRoomChanged(EhotRoomRow? value) => OnPropertyChanged(nameof(HasFriendRoom));
+
+    /// <summary>Пересчитать относительные подписи («Был в сети …») без похода на сервер.</summary>
+    public void RefreshRelativeLabels() => OnPropertyChanged(nameof(PresenceLabel));
 }
 
 /// <summary>Заявка в друзья (входящая или исходящая).</summary>
@@ -114,9 +232,16 @@ public sealed partial class EhotViewModel : ViewModelBase, IDisposable
     private readonly IAccountSessionProvider _sessions;
     private readonly IGameLauncher _launcher;
     private readonly IClipboardService _clipboard;
+    private readonly GameSessionBus _presenceBus;
     private readonly DispatcherTimer _unreadTimer;
     private readonly DispatcherTimer _chatTimer;
     private readonly DispatcherTimer _roomsTimer;
+    private readonly DispatcherTimer _presenceTimer;
+    private readonly DispatcherTimer _friendAgeTimer;
+    private readonly HashSet<string> _knownFriendRoomKeys = new(StringComparer.OrdinalIgnoreCase);
+    private bool _friendRoomsAnnounced;
+    private GameSessionSnapshot? _gameSnapshot;
+    private string? _gameServer;
     private bool _loadingChat;
 
     public EhotViewModel(
@@ -128,7 +253,8 @@ public sealed partial class EhotViewModel : ViewModelBase, IDisposable
         IAppState state,
         IAccountSessionProvider sessions,
         IGameLauncher launcher,
-        IClipboardService clipboard)
+        IClipboardService clipboard,
+        GameSessionBus? presenceBus = null)
     {
         _ehot = ehot;
         _toasts = toasts;
@@ -140,6 +266,11 @@ public sealed partial class EhotViewModel : ViewModelBase, IDisposable
         _launcher = launcher;
         _clipboard = clipboard;
 
+        _presenceBus = presenceBus ?? new GameSessionBus();
+        _gameSnapshot = _presenceBus.Current;
+        _gameServer = _presenceBus.Current?.Server;
+        _presenceBus.Changed += OnGameSessionChanged;
+
         _ehot.Changed += OnEhotChanged;
 
         _unreadTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(12) };
@@ -150,6 +281,19 @@ public sealed partial class EhotViewModel : ViewModelBase, IDisposable
 
         _roomsTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(15) };
         _roomsTimer.Tick += async (_, _) => await TickRoomsAsync().ConfigureAwait(true);
+
+        _presenceTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(60) };
+        _presenceTimer.Tick += async (_, _) => await SendCurrentPresenceAsync().ConfigureAwait(true);
+
+        // Раз в 30 секунд освежаем «Был в сети …» — иначе подпись застывает на минутах.
+        _friendAgeTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
+        _friendAgeTimer.Tick += (_, _) =>
+        {
+            foreach (var row in Friends)
+            {
+                row.RefreshRelativeLabels();
+            }
+        };
     }
 
     // ---------- профиль ----------
@@ -282,9 +426,12 @@ public sealed partial class EhotViewModel : ViewModelBase, IDisposable
         _unreadTimer.Start();
         _chatTimer.Start();
         _roomsTimer.Start();
+        _presenceTimer.Start();
+        _friendAgeTimer.Start();
         if (IsSignedIn)
         {
             await RefreshRoomsAsync(ct).ConfigureAwait(true);
+            await SendCurrentPresenceAsync().ConfigureAwait(true);
         }
     }
 
@@ -293,6 +440,8 @@ public sealed partial class EhotViewModel : ViewModelBase, IDisposable
         _unreadTimer.Stop();
         _chatTimer.Stop();
         _roomsTimer.Stop();
+        _presenceTimer.Stop();
+        _friendAgeTimer.Stop();
         return Task.CompletedTask;
     }
 
@@ -356,6 +505,15 @@ public sealed partial class EhotViewModel : ViewModelBase, IDisposable
     [RelayCommand]
     private async Task SignOutAsync(CancellationToken ct)
     {
+        try
+        {
+            await _ehot.SendPresenceAsync(null, null, server: null, ct: ct).ConfigureAwait(true);
+        }
+        catch
+        {
+            // выйти всё равно надо
+        }
+
         await _ehot.SignOutAsync(ct).ConfigureAwait(true);
         Friends.Clear();
         IncomingRequests.Clear();
@@ -534,10 +692,40 @@ public sealed partial class EhotViewModel : ViewModelBase, IDisposable
         }
 
         var rooms = result.Value ?? [];
-        FriendRooms.Clear();
-        foreach (var room in rooms.Where(r => !r.Mine))
+        var friendRoomRows = rooms.Where(r => !r.Mine).Select(r => new EhotRoomRow(r)).ToList();
+
+        // Друзьям, у кого открылась новая комната, — тост (один раз на комнату).
+        var currentKeys = new HashSet<string>(friendRoomRows.Select(r => $"{r.HostNick}|{r.Address}"), StringComparer.OrdinalIgnoreCase);
+        if (_friendRoomsAnnounced)
         {
-            FriendRooms.Add(new EhotRoomRow(room));
+            foreach (var row in friendRoomRows)
+            {
+                if (!_knownFriendRoomKeys.Contains($"{row.HostNick}|{row.Address}"))
+                {
+                    _toasts.Success("Друг открыл комнату",
+                        $"{row.HostNick}: «{row.Name}» — жмите «Войти», чтобы зайти к нему.");
+                }
+            }
+        }
+
+        _knownFriendRoomKeys.Clear();
+        foreach (var key in currentKeys)
+        {
+            _knownFriendRoomKeys.Add(key);
+        }
+
+        _friendRoomsAnnounced = true;
+
+        FriendRooms.Clear();
+        foreach (var row in friendRoomRows)
+        {
+            FriendRooms.Add(row);
+        }
+
+        // Подсвечиваем кнопку «Войти» прямо в списке друзей.
+        foreach (var friendRow in Friends)
+        {
+            friendRow.FriendRoom = friendRoomRows.FirstOrDefault(r => string.Equals(r.HostNick, friendRow.Nick, StringComparison.OrdinalIgnoreCase));
         }
 
         var mine = rooms.FirstOrDefault(r => r.Mine);
@@ -624,6 +812,34 @@ public sealed partial class EhotViewModel : ViewModelBase, IDisposable
         }
     }
 
+    /// <summary>Оценить выбранного друга: 1–5 звёзд. Повторная оценка заменяет прежнюю.</summary>
+    [RelayCommand]
+    private async Task RateSelectedFriendAsync(string? starsText)
+    {
+        var friend = SelectedFriend;
+        if (friend is null)
+        {
+            return;
+        }
+
+        if (!int.TryParse(starsText, out var stars) || stars < 1 || stars > 5)
+        {
+            return;
+        }
+
+        var result = await _ehot.RateFriendAsync(friend.Nick, stars).ConfigureAwait(true);
+        if (!result.IsSuccess)
+        {
+            _toasts.Error("Не оценилось", result.Message ?? "Попробуйте ещё раз.");
+            return;
+        }
+
+        friend.MyRating = stars;
+        friend.ReputationAverage = result.Value!.Average;
+        friend.ReputationCount = result.Value.Count;
+        _toasts.Success("Оценка сохранена", $"{friend.Nick}: {stars}★. Репутация обновится у всех друзей.");
+    }
+
     [RelayCommand]
     private async Task CopyRoomAddressAsync(EhotRoomRow? row)
     {
@@ -679,7 +895,49 @@ public sealed partial class EhotViewModel : ViewModelBase, IDisposable
             return;
         }
 
+        var label = $"{profile.Loader} {profile.MinecraftVersion}";
+        _presenceBus.PublishGameStarted(label, row.Address);
         _toasts.Success("Подключаюсь", $"Minecraft запускается и войдёт к {row.HostNick}.");
+    }
+
+    /// <summary>Реагирует на запуск/завершение игры: обновляет presence у сервера.</summary>
+    private void OnGameSessionChanged(GameSessionSnapshot? snapshot)
+    {
+        void apply()
+        {
+            _gameSnapshot = snapshot;
+            _gameServer = snapshot?.Server;
+            _ = SendCurrentPresenceAsync();
+        }
+
+        if (Dispatcher.UIThread.CheckAccess())
+        {
+            apply();
+        }
+        else
+        {
+            Dispatcher.UIThread.Post(apply);
+        }
+    }
+
+    private async Task SendCurrentPresenceAsync()
+    {
+        if (!IsSignedIn)
+        {
+            return;
+        }
+
+        try
+        {
+            var inGame = _gameSnapshot is not null;
+            await _ehot.SendPresenceAsync(inGame ? "in_game" : "launcher",
+                inGame ? _gameSnapshot!.GameLabel : null,
+                inGame ? _gameServer : null).ConfigureAwait(true);
+        }
+        catch (Exception ex)
+        {
+            _log.Info("EhotPresence", $"Presence не отправился: {ex.Message}");
+        }
     }
 
     private async Task TickRoomsAsync()
@@ -986,8 +1244,11 @@ public sealed partial class EhotViewModel : ViewModelBase, IDisposable
     public void Dispose()
     {
         _ehot.Changed -= OnEhotChanged;
+        _presenceBus.Changed -= OnGameSessionChanged;
         _unreadTimer.Stop();
         _chatTimer.Stop();
         _roomsTimer.Stop();
+        _presenceTimer.Stop();
+        _friendAgeTimer.Stop();
     }
 }

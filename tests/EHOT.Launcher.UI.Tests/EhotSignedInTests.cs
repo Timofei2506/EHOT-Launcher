@@ -42,6 +42,9 @@ public sealed class EhotSignedInTests
         Assert.Contains(FindText(window, "FreshFriend"), FindAllText(window));
         // Друг из списка виден
         Assert.Contains(FindText(window, "LunaVerified"), FindAllText(window));
+        Assert.NotNull(FindText(window, "В игре на luna-test.gl.joinmc.link:25565"));
+        Assert.NotNull(FindText(window, "4.8"));
+        Assert.NotNull(FindText(window, "🔥 5")); // огненная серия в строке друга
 
         // Выбираем друга — открывается переписка
         var friend = viewModel.Friends.First(f => f.Nick == "LunaVerified");
@@ -49,6 +52,7 @@ public sealed class EhotSignedInTests
         Pump(window, TimeSpan.FromSeconds(1));
 
         Assert.Contains("LunaVerified", viewModel.ChatHeader);
+        Assert.NotNull(FindText(window, "5 дней подряд в игре вдвоём"));
         Assert.NotEmpty(viewModel.Messages);
         Assert.Contains(FindText(window, "привет!"), FindAllText(window));
 
@@ -290,7 +294,15 @@ public sealed class EhotSignedInTests
             "LunaVerified", "uuid-luna", VerifiedMojang: true, MojangName: "LunaVerified",
             SkinUrl: null, SkinSource: "mojang",
             CreatedAt: DateTimeOffset.Parse("2026-06-01T00:00:00Z"),
-            Since: DateTimeOffset.Parse("2026-09-01T00:00:00Z"));
+            Since: DateTimeOffset.Parse("2026-09-01T00:00:00Z"),
+            Presence: "in_game",
+            PresenceGame: "Fabric 1.21.4",
+            PresenceServer: "luna-test.gl.joinmc.link:25565",
+            HeartbeatAt: DateTimeOffset.Parse("2026-11-29T10:00:00Z"),
+            Reputation: new EhotReputation(4.8, 12),
+            ActiveDays: 34,
+            MyRating: 4,
+            StreakDays: 5);
 
         private static readonly EhotPlayer Pirate = new(
             "StevePirate", "uuid-steve", VerifiedMojang: false, MojangName: null,
@@ -359,6 +371,17 @@ public sealed class EhotSignedInTests
 
         public Task<OperationResult> RemoveFriendAsync(string nick, CancellationToken ct = default)
             => Task.FromResult(OperationResult.Ok());
+
+        public List<string> PresenceCalls { get; } = [];
+
+        public Task<OperationResult> SendPresenceAsync(string? state, string? game, string? server = null, CancellationToken ct = default)
+        {
+            PresenceCalls.Add($"{state}|{game}|{server}");
+            return Task.FromResult(OperationResult.Ok());
+        }
+
+        public Task<OperationResult<EhotReputation>> RateFriendAsync(string nick, int stars, CancellationToken ct = default)
+            => Task.FromResult(OperationResult<EhotReputation>.Ok(new EhotReputation(4.9, 13)));
 
         public Task<OperationResult<IReadOnlyList<EhotMessage>>> GetMessagesAsync(string withNick, int limit = 50, long? before = null, CancellationToken ct = default)
             => Task.FromResult(OperationResult<IReadOnlyList<EhotMessage>>.Ok(_messages));
