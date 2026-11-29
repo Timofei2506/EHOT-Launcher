@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using Avalonia.Threading;
+using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using EHOT.Launcher.Game.Servers;
@@ -25,10 +26,17 @@ public sealed partial class ServersViewModel : ViewModelBase
     }
 
     public ObservableCollection<ServerViewItem> Items { get; } = [];
-    public ObservableCollection<string> Tabs { get; } = ["Мои серверы", "Избранные"];
+
+    /// <summary>Курируемые стартовые серверы (русские): пинг и иконка — в реальном времени.</summary>
+    public ObservableCollection<StarterServerItem> RecommendedItems { get; } =
+        new(StarterServers.All.Select(s => new StarterServerItem(s)));
+    public ObservableCollection<string> Tabs { get; } = ["Мои серверы", "Избранные", "Рекомендуемые"];
 
     [ObservableProperty]
     private string _selectedTab = "Мои серверы";
+
+    [ObservableProperty]
+    private bool _isRecommendedTab;
 
     [ObservableProperty]
     private string _searchText = string.Empty;
@@ -68,7 +76,7 @@ public sealed partial class ServersViewModel : ViewModelBase
 
     partial void OnSelectedTabChanged(string value)
     {
-        _ = value;
+        IsRecommendedTab = string.Equals(value, "Рекомендуемые", StringComparison.OrdinalIgnoreCase);
         ApplyFilter();
     }
 
@@ -109,6 +117,16 @@ public sealed partial class ServersViewModel : ViewModelBase
         }
 
         HasItems = Items.Count > 0;
+
+        // Поиск действует и во вкладке «Рекомендуемые»: скрываем несовпавших.
+        var query2 = query;
+        foreach (var starter in RecommendedItems)
+        {
+            starter.SearchMatch = query2.Length == 0
+                || starter.Name.Contains(query2, StringComparison.OrdinalIgnoreCase)
+                || starter.Host.Contains(query2, StringComparison.OrdinalIgnoreCase)
+                || starter.Kind.Contains(query2, StringComparison.OrdinalIgnoreCase);
+        }
     }
 
     [RelayCommand]
@@ -193,11 +211,38 @@ public sealed partial class ServersViewModel : ViewModelBase
         await PingAllAsync(CancellationToken.None).ConfigureAwait(true);
     }
 
+    public async Task PingRecommendedAsync(CancellationToken ct = default)
+    {
+        if (RecommendedItems.Count == 0)
+        {
+            return;
+        }
+
+        using var gate = new SemaphoreSlim(RecommendedItems.Count, RecommendedItems.Count);
+        var tasks = RecommendedItems.Select(async item =>
+        {
+            await gate.WaitAsync(ct).ConfigureAwait(false);
+            try
+            {
+                item.IsChecking = true;
+                var status = await _pinger.PingAsync(item.Host, item.Port, ct).ConfigureAwait(false);
+                await Dispatcher.UIThread.InvokeAsync(() => item.ApplyStatus(status));
+            }
+            finally
+            {
+                gate.Release();
+            }
+        });
+
+        await Task.WhenAll(tasks).ConfigureAwait(true);
+    }
+
     [RelayCommand]
     private async Task PingAllAsync(CancellationToken ct = default)
     {
         if (Items.Count == 0)
         {
+            await PingRecommendedAsync(ct).ConfigureAwait(true);
             return;
         }
 
@@ -224,6 +269,63 @@ public sealed partial class ServersViewModel : ViewModelBase
         finally
         {
             IsChecking = false;
+        }
+
+        await PingRecommendedAsync(ct).ConfigureAwait(true);
+    }
+
+    [RelayCommand]
+    private async Task CopyRecommendedAsync(StarterServerItem? item)
+    {
+        if (item is null)
+        {
+            return;
+        }
+
+        var copied = await _clipboard.SetTextAsync(item.Address).ConfigureAwait(true);
+        _toasts.Show(copied ? "Адрес скопирован" : "Не удалось скопировать", item.Address, copied ? ToastKind.Success : ToastKind.Info);
+    }
+
+    [RelayCommand]
+    private async Task AddRecommendedAsync(StarterServerItem? item)
+    {
+        if (item is null)
+        {
+            return;
+        }
+
+        var duplicate = _all.FirstOrDefault(s =>
+            s.Port == item.Port && string.Equals(s.Host, item.Host, StringComparison.OrdinalIgnoreCase));
+        if (duplicate is not null)
+        {
+            _toasts.Show("Уже в списке", $"{item.Name} ({item.Address}) уже есть в «Мои серверы».");
+            return;
+        }
+
+        await _servers.AddAsync(item.Name, item.Host, item.Port, $"{item.Kind} · рекомендуемый сервер").ConfigureAwait(true);
+        _toasts.Success("Сервер добавлен", $"{item.Name} · {item.Address}");
+        SelectedTab = "Мои серверы";
+        Load();
+        await PingAllAsync(CancellationToken.None).ConfigureAwait(true);
+    }
+
+    [RelayCommand]
+    private async Task PingRecommendedOneAsync(StarterServerItem? item)
+    {
+        if (item is null)
+        {
+            return;
+        }
+
+        item.IsChecking = true;
+        try
+        {
+            var status = await _pinger.PingAsync(item.Host, item.Port).ConfigureAwait(true);
+            item.ApplyStatus(status);
+        }
+        finally
+        {
+            item.IsChecking = false;
         }
     }
 
@@ -379,18 +481,116 @@ public sealed partial class ServerViewItem : ObservableObject
             StatusDetail = string.IsNullOrWhiteSpace(status.Version)
                 ? $"Отклик {status.LatencyMs} мс"
                 : $"{status.Version} · {status.LatencyMs} мс";
-            if (!string.IsNullOrWhiteSpace(status.Description))
-            {
-                ServerMotd = status.Description;
-            }
+            ServerMotd = string.IsNullOrWhiteSpace(status.Description) ? null : status.Description;
         }
         else
         {
             StatusLabel = "Недоступен";
             StatusDetail = status.Error ?? "нет ответа";
+            ServerMotd = null;
         }
     }
 
     [ObservableProperty]
     private string? _serverMotd;
+}
+
+/// <summary>Стартовый сервер из курируемого списка. Пинг живой, иконка приходит от сервера (favicon).</summary>
+public sealed partial class StarterServerItem : ObservableObject
+{
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Bitmap?> IconCache = new(StringComparer.Ordinal);
+
+    public StarterServerItem(StarterServer server)
+    {
+        Name = server.Name;
+        Host = server.Host;
+        Port = server.Port;
+        Kind = server.Kind;
+        StatusLabel = "Проверяю…";
+    }
+
+    public string Name { get; }
+    public string Host { get; }
+    public int Port { get; }
+    public string Kind { get; }
+
+    public string Address => $"{Host}:{Port}";
+
+    public string Initial => string.IsNullOrEmpty(Name) ? "?" : Name[..1].ToUpperInvariant();
+
+    [ObservableProperty]
+    private bool _isOnline;
+
+    [ObservableProperty]
+    private bool _isChecking = true;
+
+    [ObservableProperty]
+    private bool _searchMatch = true;
+
+    [ObservableProperty]
+    private string _statusLabel;
+
+    [ObservableProperty]
+    private string _statusDetail = string.Empty;
+
+    [ObservableProperty]
+    private string? _serverMotd;
+
+    [ObservableProperty]
+    private Bitmap? _icon;
+
+    public void ApplyStatus(ServerStatus status)
+    {
+        IsOnline = status.Online;
+        IsChecking = false;
+        if (status.Online)
+        {
+            StatusLabel = status.PlayersOnline is { } online && status.PlayersMax is { } max
+                ? $"{online} / {max} игроков"
+                : "Онлайн";
+            StatusDetail = string.IsNullOrWhiteSpace(status.Version)
+                ? $"Отклик {status.LatencyMs} мс"
+                : $"{status.Version} · {status.LatencyMs} мс";
+            ServerMotd = string.IsNullOrWhiteSpace(status.Description) ? null : status.Description;
+        }
+        else
+        {
+            StatusLabel = "Недоступен";
+            StatusDetail = status.Error ?? "нет ответа";
+            ServerMotd = null;
+        }
+
+        var icon = DecodeFavicon(status.FaviconBase64);
+        if (icon is not null)
+        {
+            Icon = icon;
+        }
+    }
+
+    private static Bitmap? DecodeFavicon(string? base64)
+    {
+        if (string.IsNullOrWhiteSpace(base64))
+        {
+            return null;
+        }
+
+        if (IconCache.TryGetValue(base64, out var cached))
+        {
+            return cached;
+        }
+
+        try
+        {
+            var bytes = Convert.FromBase64String(base64);
+            using var ms = new MemoryStream(bytes);
+            var bitmap = new Bitmap(ms);
+            IconCache[base64] = bitmap;
+            return bitmap;
+        }
+        catch (Exception)
+        {
+            IconCache[base64] = null;
+            return null;
+        }
+    }
 }

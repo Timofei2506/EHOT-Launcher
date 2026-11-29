@@ -27,7 +27,7 @@ public sealed class JavaRuntimeManager(
     IPlatformInfo platform,
     ILogService log)
 {
-    private const string AdoptiumLatest = "https://api.adoptium.net/v3/assets/latest/{0}/hotspot?architecture={1}&image_type=jre&vendor=eclipse&os={2}";
+    private const string AdoptiumLatest = "https://api.adoptium.net/v3/assets/latest/{0}/hotspot?architecture={1}&image_type={2}&vendor=eclipse&os={3}";
 
     // CompositeFormat кэшируется один раз: форматирование не должно парсить строку на каждый запрос.
     private static readonly System.Text.CompositeFormat AdoptiumFormat = System.Text.CompositeFormat.Parse(AdoptiumLatest);
@@ -39,7 +39,10 @@ public sealed class JavaRuntimeManager(
         => javaService.SelectBest(runtimes, requiredMajor);
 
     /// <summary>
-    /// Возвращает путь к java для нужной мажорной версии, при необходимости скачивает Adoptium JRE.
+    /// Возвращает путь к java для нужной мажорной версии. Сначала — точное совпадение на системе
+    /// (Java 8 для старых версий, Java 21 для новых); если точного нет и разрешено — скачивает
+    /// официальную Temurin JRE нужного мажора. Чужая (более новая) Java как «и так сойдёт» —
+    /// только крайний случай: старые версии Minecraft на ней не стартуют.
     /// </summary>
     public async Task<OperationResult<JavaInstallResult>> EnsureJavaAsync(
         int requiredMajor,
@@ -48,21 +51,41 @@ public sealed class JavaRuntimeManager(
         CancellationToken ct = default)
     {
         var discovered = await DiscoverAsync(ct).ConfigureAwait(false);
-        var best = Select(discovered, requiredMajor);
-        if (best is not null)
+        var exact = discovered
+            .Where(r => r.MajorVersion == requiredMajor)
+            .OrderByDescending(r => r.IsJdk)
+            .FirstOrDefault();
+        if (exact is not null)
         {
-            var exe = ResolveExecutable(best.Path);
-            return OperationResult<JavaInstallResult>.Ok(new JavaInstallResult(exe, best.MajorVersion, best.Vendor));
+            var exe = ResolveExecutable(exact.Path);
+            log.Info("Java", $"Java {requiredMajor} найдена на системе: {exe}");
+            return OperationResult<JavaInstallResult>.Ok(new JavaInstallResult(exe, exact.MajorVersion, exact.Vendor));
         }
 
-        if (!allowDownload)
+        if (allowDownload)
         {
-            return OperationResult<JavaInstallResult>.Fail(
-                ErrorCode.JavaNotFound,
-                $"Java {requiredMajor} не найдена на этом компьютере. Установите JRE {requiredMajor} или разрешите лаунчеру скачать её.");
+            var downloaded = await DownloadJavaAsync(requiredMajor, progress, ct).ConfigureAwait(false);
+            if (downloaded.IsSuccess)
+            {
+                return downloaded;
+            }
+
+            // Автоскачивание не удалось (нет сети/Adoptium недоступен) — пробуем ближайшую подходящую,
+            // но честно пишем в лог, что игра может не стартовать.
+            log.Warn("Java", $"Не удалось скачать Java {requiredMajor}: {downloaded.Message}. Пробую ближайшую доступную.");
         }
 
-        return await DownloadJavaAsync(requiredMajor, progress, ct).ConfigureAwait(false);
+        var fallback = Select(discovered, requiredMajor);
+        if (fallback is not null)
+        {
+            var exe = ResolveExecutable(fallback.Path);
+            log.Warn("Java", $"Точной Java {requiredMajor} нет — используем Java {fallback.MajorVersion} ({exe}). Возможны ошибки запуска у старых версий.");
+            return OperationResult<JavaInstallResult>.Ok(new JavaInstallResult(exe, fallback.MajorVersion, fallback.Vendor));
+        }
+
+        return OperationResult<JavaInstallResult>.Fail(
+            ErrorCode.JavaNotFound,
+            $"Java {requiredMajor} не найдена и не удалось скачать её автоматически. Проверьте соединение или установите JRE {requiredMajor}.");
     }
 
     private async Task<OperationResult<JavaInstallResult>> DownloadJavaAsync(
@@ -71,23 +94,56 @@ public sealed class JavaRuntimeManager(
         CancellationToken ct)
     {
         var os = platform.IsWindows ? "windows" : platform.IsMacOS ? "mac" : "linux";
-        var arch = platform.Architecture switch
+        var hostArch = platform.Architecture;
+        var arch = hostArch switch
         {
             "arm64" => "aarch64",
             "x64" => "x64",
             var other => other
         };
 
-        var url = new Uri(string.Format(CultureInfo.InvariantCulture, AdoptiumFormat, major, arch, os));
         progress?.Report(new JavaProgress("Поиск JRE", 0.05, $"Java {major} для {os}/{arch}"));
 
-        var assets = await http.GetJsonAsync<List<AdoptiumAsset>>(url, ct: ct).ConfigureAwait(false);
-        var package = assets?.FirstOrDefault()?.Binary?.Package;
+        // Рантайм подбираем по цепочке: нужный мажор, JRE предпочтительнее JDK.
+        // У Temurin нет сборок для macOS/arm64 до Java 9 — тогда берём x64 (Rosetta 2).
+        var attempts = new List<(string Os, string Arch, string ImageType)>
+        {
+            (os, arch, "jre"),
+            (os, arch, "jdk")
+        };
+        if (os == "mac" && arch == "aarch64")
+        {
+            attempts.Add(("mac", "x64", "jre"));
+            attempts.Add(("mac", "x64", "jdk"));
+        }
+
+        AdoptiumAsset? asset = null;
+        string? archUsed = null;
+        string? imageTypeUsed = null;
+        foreach (var (tryOs, tryArch, tryImageType) in attempts)
+        {
+            var url = new Uri(string.Format(CultureInfo.InvariantCulture, AdoptiumFormat, major, tryArch, tryImageType, tryOs));
+            var list = await http.GetJsonAsync<List<AdoptiumAsset>>(url, ct: ct).ConfigureAwait(false);
+            if (list is { Count: > 0 } && list[0]?.Binary?.Package?.Link is not null)
+            {
+                asset = list[0];
+                archUsed = tryArch;
+                imageTypeUsed = tryImageType;
+                break;
+            }
+        }
+
+        var package = asset?.Binary?.Package;
         if (package?.Link is null)
         {
             return OperationResult<JavaInstallResult>.Fail(
                 ErrorCode.NotFound,
-                $"Не удалось найти JRE {major} для {os}/{arch} в Adoptium. Проверьте соединение.");
+                $"Не удалось найти Java {major} для {os}/{arch} в Adoptium. Проверьте соединение.");
+        }
+
+        if (!string.Equals(archUsed, arch, StringComparison.OrdinalIgnoreCase))
+        {
+            log.Warn("Java", $"Нативной сборки Java {major} для {os}/{arch} нет — ставлю x64 (запуск через Rosetta 2).");
         }
 
         var runtimesDir = Path.Combine(paths.AppDataDirectory, "runtimes");
@@ -99,7 +155,7 @@ public sealed class JavaRuntimeManager(
 
         var ok = await downloads.EnqueueAsync(new DownloadRequest
         {
-            Id = $"jre-{major}-{os}-{arch}",
+            Id = $"jre-{major}-{os}-{archUsed}",
             Url = new Uri(package.Link),
             DestinationPath = archivePath,
             DisplayName = $"Java {major} ({package.Name})",
@@ -115,7 +171,7 @@ public sealed class JavaRuntimeManager(
             return OperationResult<JavaInstallResult>.Fail(ErrorCode.Network, "Не удалось скачать пакет Java.");
         }
 
-        var targetDir = Path.Combine(runtimesDir, $"temurin-{major}-{os}-{arch}");
+        var targetDir = Path.Combine(runtimesDir, $"temurin-{major}-{os}-{archUsed}");
         if (Directory.Exists(targetDir))
         {
             Directory.Delete(targetDir, recursive: true);
@@ -152,6 +208,7 @@ public sealed class JavaRuntimeManager(
             return OperationResult<JavaInstallResult>.Fail(ErrorCode.JavaNotFound, "В скачанном архиве не найден bin/java.");
         }
 
+        log.Info("Java", $"Скачан пакет {package.Name} ({imageTypeUsed ?? "jre"}, {archUsed})");
         var exe = ResolveExecutable(home);
         log.Info("Java", $"Установлена Java {major}: {exe}");
         progress?.Report(new JavaProgress("Готово", 1));

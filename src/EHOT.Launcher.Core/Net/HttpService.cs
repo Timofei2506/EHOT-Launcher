@@ -180,11 +180,15 @@ public sealed class HttpService : IHttpService, IDisposable
                 throw new HttpRequestException($"Загрузка {uri} вернула {(int)response.StatusCode}.", null, response.StatusCode);
             }
 
-            return await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
+            var stream = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
+            // Семафор честен по времени жизни потока: лимит параллельных загрузок держится,
+            // пока файл реально читается, а не отпускается сразу после открытия соединения.
+            return new GateReleaseStream(stream, response, _gate);
         }
-        finally
+        catch
         {
             _gate.Release();
+            throw;
         }
     }
 
@@ -302,6 +306,69 @@ public sealed class HttpService : IHttpService, IDisposable
     {
         _client.Dispose();
         _gate.Dispose();
+    }
+}
+
+/// <summary>Поток поверх HTTP-ответа: возвращает слот лимита параллельных загрузок только при Dispose.</summary>
+internal sealed class GateReleaseStream : Stream
+{
+    private readonly Stream _inner;
+    private readonly HttpResponseMessage _response;
+    private readonly SemaphoreSlim _gate;
+    private bool _released;
+
+    public GateReleaseStream(Stream inner, HttpResponseMessage response, SemaphoreSlim gate)
+    {
+        _inner = inner;
+        _response = response;
+        _gate = gate;
+    }
+
+    public override bool CanRead => _inner.CanRead;
+    public override bool CanSeek => false;
+    public override bool CanWrite => false;
+    public override long Length => throw new NotSupportedException();
+    public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+
+    public override void Flush() => _inner.Flush();
+    public override int Read(byte[] buffer, int offset, int count) => _inner.Read(buffer, offset, count);
+    public override int Read(Span<byte> buffer) => _inner.Read(buffer);
+    public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken ct = default) => _inner.ReadAsync(buffer, ct);
+    public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken ct) => _inner.ReadAsync(buffer, offset, count, ct);
+    public override int ReadByte() => _inner.ReadByte();
+    public override IAsyncResult BeginRead(byte[] buffer, int offset, int count, AsyncCallback? callback, object? state) => _inner.BeginRead(buffer, offset, count, callback, state);
+    public override int EndRead(IAsyncResult asyncResult) => _inner.EndRead(asyncResult);
+    public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+    public override void SetLength(long value) => throw new NotSupportedException();
+    public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            Release();
+        }
+
+        base.Dispose(disposing);
+    }
+
+    public override async ValueTask DisposeAsync()
+    {
+        Release();
+        await base.DisposeAsync().ConfigureAwait(false);
+    }
+
+    private void Release()
+    {
+        if (_released)
+        {
+            return;
+        }
+
+        _released = true;
+        try { _inner.Dispose(); } catch (Exception) { /* закрытие не должно ронять вызывающий код */ }
+        try { _response.Dispose(); } catch (Exception) { }
+        _gate.Release();
     }
 }
 
