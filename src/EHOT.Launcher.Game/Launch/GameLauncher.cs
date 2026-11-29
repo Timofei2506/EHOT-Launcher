@@ -203,6 +203,17 @@ public sealed class GameLauncher(
 
             handle.Exited += exitCode => _ = OnExitedAsync(running, exitCode);
 
+            // Гонка: если игра падает сразу (например, неподходящая Java), процесс может
+            // завершиться до подписки на Exited — тогда событие теряется, а SessionStarted
+            // оставил бы UI в «запущено» навсегда. Считаем это ошибкой запуска, а не сессией.
+            if (handle.HasExited)
+            {
+                var code = handle.ExitCode;
+                await OnExitedAsync(running, code).ConfigureAwait(false);
+                return OperationResult<LaunchSession>.Fail(ErrorCode.GameCrash,
+                    DescribeExitCode(code, running.TailLines));
+            }
+
             await profiles.MarkLaunchedAsync(profile.Id, ct).ConfigureAwait(false);
             SessionStarted?.Invoke(session);
 
@@ -230,13 +241,17 @@ public sealed class GameLauncher(
 
     private async Task OnExitedAsync(RunningGame running, int exitCode)
     {
+        // Идемпотентность: событие Exited и ручная проверка HasExited могут сработать оба.
+        if (!_running.TryRemove(running.Session.ProfileId, out _))
+        {
+            return;
+        }
+
         var outcome = new LaunchOutcome(
             exitCode == 0 ? LaunchStatus.Exited : LaunchStatus.Failed,
             exitCode,
             exitCode == 0 ? null : DescribeExitCode(exitCode, running.TailLines),
             DateTimeOffset.UtcNow - running.Session.StartedAt);
-
-        _running.TryRemove(running.Session.ProfileId, out _);
         await running.DisposeAsync().ConfigureAwait(false);
 
         var record = running.Record with

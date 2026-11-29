@@ -14,6 +14,9 @@ public sealed partial class DownloadsViewModel : ViewModelBase
     private readonly IDownloadHistoryStore _history;
     private readonly IToastService _toasts;
     private readonly DispatcherTimer _timer;
+    private bool _refreshQueued;
+    private long _lastRefreshMs;
+    private const int MinRefreshMs = 250;
 
     public DownloadsViewModel(IDownloadManager downloads, IDownloadHistoryStore history, IToastService toasts)
     {
@@ -21,10 +24,15 @@ public sealed partial class DownloadsViewModel : ViewModelBase
         _history = history;
         _toasts = toasts;
 
-        _downloads.Updated += _ => Refresh();
+        // Публикации идут из фоновых потоков очень часто — схлопываем в одно обновление UI.
+        _downloads.Updated += _ => RequestRefresh();
         _downloads.Finished += snapshot =>
         {
-            if (snapshot.State == DownloadState.Completed)
+            // У массовых установок (библиотеки, тысячи ассетов) тосты-пулемёт: один вызов
+            // Show на каждый файл заваливает UI-диспетчер. Тихо помечаем, говорим только об
+            // одиночных событиях (Java, OptiFine, мелкие загрузки).
+            if (snapshot.State == DownloadState.Completed
+                && !IsBulkGroup(snapshot.Group))
             {
                 _toasts.Success("Загрузка завершена", snapshot.DisplayName);
             }
@@ -61,7 +69,7 @@ public sealed partial class DownloadsViewModel : ViewModelBase
     public override async Task OnNavigatedToAsync(CancellationToken ct = default)
     {
         _timer.Start();
-        Refresh();
+        RequestRefresh();
         if (History.Count == 0)
         {
             await LoadHistoryAsync().ConfigureAwait(true);
@@ -74,20 +82,58 @@ public sealed partial class DownloadsViewModel : ViewModelBase
         return Task.CompletedTask;
     }
 
+    private static bool IsBulkGroup(string? group)
+        => !string.IsNullOrWhiteSpace(group)
+            && (group.StartsWith("install-", StringComparison.OrdinalIgnoreCase)
+                || group.StartsWith("assets-", StringComparison.OrdinalIgnoreCase)
+                || group.StartsWith("content-", StringComparison.OrdinalIgnoreCase)
+                || group.StartsWith("loader-", StringComparison.OrdinalIgnoreCase)
+                || group.StartsWith("mrpack", StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Один пункт-обновление в UI-очереди за раз: частые публикации не заваливают диспетчер.</summary>
+    private void RequestRefresh()
+    {
+        if (_refreshQueued)
+        {
+            return;
+        }
+
+        var now = Environment.TickCount64;
+        var elapsed = now - _lastRefreshMs;
+        _refreshQueued = true;
+
+        if (elapsed >= MinRefreshMs)
+        {
+            Dispatcher.UIThread.Post(RunQueuedRefresh);
+            return;
+        }
+
+        // Слишком рано — откладываем один отложенный тик, чтобы не жечь UI-поток
+        // тысячами обновлений в моменты массового завершения файлов.
+        _ = Task.Run(async () =>
+        {
+            await Task.Delay(MinRefreshMs - (int)elapsed).ConfigureAwait(false);
+            Dispatcher.UIThread.Post(RunQueuedRefresh);
+        });
+    }
+
+    private void RunQueuedRefresh()
+    {
+        _refreshQueued = false;
+        _lastRefreshMs = Environment.TickCount64;
+        Refresh();
+    }
+
     private void Refresh()
     {
         if (!Dispatcher.UIThread.CheckAccess())
         {
-            Dispatcher.UIThread.Post(Refresh);
+            RequestRefresh();
             return;
         }
 
         var snapshot = _downloads.Snapshot();
-        Active.Clear();
-        foreach (var item in snapshot)
-        {
-            Active.Add(item);
-        }
+        SyncActive(snapshot);
 
         var running = snapshot.Count(s => s.State == DownloadState.Running);
         var queued = snapshot.Count(s => s.State == DownloadState.Queued);
@@ -110,9 +156,30 @@ public sealed partial class DownloadsViewModel : ViewModelBase
                 : $"Загружается файлов: {running + queued} · {Converters.BytesToHumanConverter.Format((long)TotalSpeed)}/с";
     }
 
+    /// <summary>Активная очередь на экране: только незавершённые элементы (и ошибки), максимум 60.
+    /// Завершённые — в истории. Коллекция перестраивается целиком, но она маленькая.</summary>
+    private void SyncActive(IReadOnlyList<DownloadSnapshot> snapshot)
+    {
+        var wanted = snapshot
+            .Where(s => s.State is DownloadState.Queued
+                        or DownloadState.Running
+                        or DownloadState.Verifying
+                        or DownloadState.Paused
+                        or DownloadState.Failed)
+            .Take(60)
+            .ToList();
+
+        Active.Clear();
+        foreach (var item in wanted)
+        {
+            Active.Add(item);
+        }
+    }
+
     /// <summary>Группирует плоскую очередь по логическим установкам: версия (клиент+библиотеки+нативы+ассеты), лоадер, Java, контент, .mrpack.</summary>
     private void RebuildGroups(IReadOnlyList<DownloadSnapshot> snapshot)
     {
+        var existing = InstallGroups.ToDictionary(g => g.Key, StringComparer.OrdinalIgnoreCase);
         var groups = new List<DownloadGroupRow>();
         foreach (var item in snapshot)
         {
@@ -126,7 +193,27 @@ public sealed partial class DownloadsViewModel : ViewModelBase
             var row = groups.FirstOrDefault(g => g.Key == key);
             if (row is null)
             {
-                row = DownloadGroupRow.For(key);
+                // Переиспользуем существующую строку, если она была — обновление на месте
+                // не пересоздаёт визуальные элементы каждый тик.
+                if (existing.TryGetValue(key, out var keep))
+                {
+                    row = keep;
+                    row.FilesTotal = 0;
+                    row.FilesDone = 0;
+                    row.IsActive = false;
+                    row.HasError = false;
+                    row.ErrorText = null;
+                    row.HasPaused = false;
+                    row.TotalBytes = 0;
+                    row.ReceivedBytes = 0;
+                    row.Speed = 0;
+                    row.RawGroups.Clear();
+                }
+                else
+                {
+                    row = DownloadGroupRow.For(key);
+                }
+
                 groups.Add(row);
             }
 
@@ -175,10 +262,28 @@ public sealed partial class DownloadsViewModel : ViewModelBase
             row.FinalizeRow();
         }
 
-        InstallGroups.Clear();
-        foreach (var row in visible)
+        var visibleKeys = new HashSet<string>(visible.Select(r => r.Key), StringComparer.OrdinalIgnoreCase);
+        for (var i = InstallGroups.Count - 1; i >= 0; i--)
         {
-            InstallGroups.Add(row);
+            if (!visibleKeys.Contains(InstallGroups[i].Key))
+            {
+                InstallGroups.RemoveAt(i);
+            }
+        }
+
+        for (var i = 0; i < visible.Count; i++)
+        {
+            var row = visible[i];
+            var idx = InstallGroups.IndexOf(row);
+            if (idx < 0)
+            {
+                InstallGroups.Insert(i, row);
+            }
+            else if (idx != i)
+            {
+                InstallGroups.RemoveAt(idx);
+                InstallGroups.Insert(i, row);
+            }
         }
 
         OnPropertyChanged(nameof(HasInstallGroups));

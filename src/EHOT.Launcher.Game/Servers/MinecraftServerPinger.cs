@@ -14,7 +14,8 @@ public sealed record ServerStatus(
     string Version,
     string Description,
     long LatencyMs,
-    string? Error);
+    string? Error,
+    string? FaviconBase64 = null);
 
 public interface IServerPinger
 {
@@ -75,7 +76,25 @@ public sealed class MinecraftServerPinger(ILogService log) : IServerPinger
                 ? ExtractDescription(descriptionEl)
                 : string.Empty;
 
-            return new ServerStatus(true, online, max, version, description, sw.ElapsedMilliseconds, null);
+            // Иконка сервера: современные серверы отдают data-URI в ключе "icon",
+            // BungeeCord-прокси (и некоторые CheatBungee) — в legacy-ключе "favicon".
+            string? favicon = null;
+            foreach (var key in new[] { "icon", "favicon" })
+            {
+                if (root.TryGetProperty(key, out var iconEl) && iconEl.ValueKind == JsonValueKind.String)
+                {
+                    var raw = iconEl.GetString();
+                    const string prefix = "base64,";
+                    var comma = raw?.IndexOf(prefix, StringComparison.OrdinalIgnoreCase) ?? -1;
+                    favicon = comma >= 0 ? raw![(comma + prefix.Length)..] : raw;
+                    if (!string.IsNullOrEmpty(favicon))
+                    {
+                        break;
+                    }
+                }
+            }
+
+            return new ServerStatus(true, online, max, version, description, sw.ElapsedMilliseconds, null, favicon);
         }
         catch (Exception ex) when (ex is SocketException or TimeoutException or EndOfStreamException or IOException or JsonException or OperationCanceledException)
         {

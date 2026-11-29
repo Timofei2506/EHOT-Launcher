@@ -73,6 +73,16 @@ public sealed class GameInstaller(
             }
         }
 
+        // С 1.19+ (и в 26.x) Mojang поставляет нативы обычными библиотеками на classpath и
+        // никакой versions/<id>/natives не создаётся. Требовать его для всех версий нельзя —
+        // иначе «установлено» никогда не наступает и игра не запускается.
+        // require natives только если в версии есть классический механизм library.natives (1.18 и старше).
+        var needsNativesDir = resolved.Value!.Libraries.Any(l => l.Natives is { Count: > 0 });
+        if (!needsNativesDir)
+        {
+            return true;
+        }
+
         var nativesDir = Path.Combine(versionDir, "natives");
         return Directory.Exists(nativesDir) && Directory.EnumerateFiles(nativesDir).Any();
     }
