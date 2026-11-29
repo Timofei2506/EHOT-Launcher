@@ -464,7 +464,7 @@ public sealed partial class HomeViewModel : ViewModelBase, INavigationAware
 
         // EHOT Оптимизация = Fabric + кураторский набор (Sodium, Lithium, FerriteCore, …) с Modrinth.
         var optiOk = fabricOk && VersionListLogic.IsAtLeast(id!, 1, 20, 1);
-        LoaderOptions.Add(new LoaderOption("OptiPack", LoaderKind.Fabric, optiOk,
+        LoaderOptions.Add(new LoaderOption("Оптимизация", LoaderKind.Fabric, optiOk,
             optiOk ? "Fabric + подбор EHOT: Sodium, Lithium, FerriteCore и др. (1.20.1+)"
                    : "Для этой версии Fabric недоступен или версия ниже 1.20.1")
         {
