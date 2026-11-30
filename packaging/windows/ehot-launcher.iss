@@ -9,7 +9,7 @@
 #define AppPublisher   "EHOT"
 #define AppExeName     "EHOT.Launcher.exe"
 #ifndef AppVersion
-  #define AppVersion   "0.8.0"
+  #define AppVersion   "0.8.1"
 #endif
 #ifndef SourceDir
   #define SourceDir    AddBackslash(SourcePath) + "..\..\artifacts\win-x64"
