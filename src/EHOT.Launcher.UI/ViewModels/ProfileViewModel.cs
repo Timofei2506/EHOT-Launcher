@@ -1,19 +1,22 @@
 using System.Collections.ObjectModel;
+using System.Net.Http;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using EHOT.Launcher.Auth;
 using EHOT.Launcher.Core.Models;
 using EHOT.Launcher.Core.Results;
+using EHOT.Launcher.Core.Diagnostics;
+using EHOT.Launcher.Core.Platform;
 using EHOT.Launcher.Storage;
 using EHOT.Launcher.UI.Services;
 
 namespace EHOT.Launcher.UI.ViewModels;
 
 /// <summary>
-/// Аккаунты: локальные профили, вход Microsoft (device code), проверка ника, скины.
-/// Честно разделяет лицензионные и локальные профили.
+/// Единый профиль лаунчера: игровые аккаунты (локальные профили, вход Microsoft),
+/// аккаунт EHOT (друзья — во вкладке «Чаты»), скины.
 /// </summary>
-public sealed partial class AccountsViewModel : ViewModelBase
+public sealed partial class ProfileViewModel : ViewModelBase
 {
     private readonly IAppState _state;
     private readonly ILocalProfileService _local;
@@ -23,8 +26,12 @@ public sealed partial class AccountsViewModel : ViewModelBase
     private readonly IToastService _toasts;
     private readonly ISkinFilePicker _picker;
     private readonly IClipboardService _clipboard;
+    private readonly IEhotAccountService _ehot;
+    private readonly ILogService _log;
+    private readonly IAppPaths _paths;
+    private readonly PresenceReporter _presence;
 
-    public AccountsViewModel(
+    public ProfileViewModel(
         IAppState state,
         ILocalProfileService local,
         IMicrosoftAuthService microsoft,
@@ -32,7 +39,12 @@ public sealed partial class AccountsViewModel : ViewModelBase
         IAccountRepository accounts,
         IToastService toasts,
         ISkinFilePicker picker,
-        IClipboardService clipboard)
+        IClipboardService clipboard,
+        IEhotAccountService ehot,
+        ILogService log,
+        IAppPaths paths,
+        PresenceReporter presence,
+        EhotAuthViewModel auth)
     {
         _state = state;
         _local = local;
@@ -42,9 +54,16 @@ public sealed partial class AccountsViewModel : ViewModelBase
         _toasts = toasts;
         _picker = picker;
         _clipboard = clipboard;
+        _ehot = ehot;
+        _log = log;
+        _paths = paths;
+        _presence = presence;
+        Auth = auth;
 
         MicrosoftConfigured = microsoft.IsConfigured;
         MicrosoftHint = microsoft.ConfigurationHint ?? string.Empty;
+
+        _ehot.Changed += OnEhotChanged;
     }
 
     public ObservableCollection<AccountInfo> Accounts { get; } = [];
@@ -118,7 +137,15 @@ public sealed partial class AccountsViewModel : ViewModelBase
     public override async Task OnNavigatedToAsync(CancellationToken ct = default)
     {
         await ReloadAsync(ct).ConfigureAwait(true);
+        await _ehot.LoadSessionAsync(ct).ConfigureAwait(true);
+        RefreshProfileState();
+        if (IsSignedIn)
+        {
+            await DownloadProfileSkinAsync(ct).ConfigureAwait(true);
+        }
     }
+
+    private static readonly HttpClient SkinHttp = new() { Timeout = TimeSpan.FromSeconds(20) };
 
     private async Task ReloadAsync(CancellationToken ct = default)
     {
@@ -387,5 +414,158 @@ public sealed partial class AccountsViewModel : ViewModelBase
         {
             _toasts.Error("Скин не применён", result.Message ?? "Проверьте формат PNG.");
         }
+    }
+
+    // ======================= EHOT-аккаунт =======================
+
+    /// <summary>Общая карточка входа в EHOT (та же, что во вкладках «Чаты»/«Комнаты»).</summary>
+    public EhotAuthViewModel Auth { get; }
+
+    [ObservableProperty]
+    private string _profileNick = string.Empty;
+
+    [ObservableProperty]
+    private bool _profileVerified;
+
+    [ObservableProperty]
+    private string _profileStatusLine = string.Empty;
+
+    [ObservableProperty]
+    private string _profileSince = string.Empty;
+
+    [ObservableProperty]
+    private string _skinSourceLine = string.Empty;
+
+    [ObservableProperty]
+    private string _mojangAccessToken = string.Empty;
+
+    [ObservableProperty]
+    private string? _profileSkinPath;
+
+    public bool IsSignedIn => _ehot.Current is not null;
+
+    private void OnEhotChanged() => RefreshProfileState();
+
+    private void RefreshProfileState()
+    {
+        var me = _ehot.Current;
+        OnPropertyChanged(nameof(IsSignedIn));
+        ProfileNick = me?.Nick ?? string.Empty;
+        ProfileVerified = me?.VerifiedMojang ?? false;
+        ProfileStatusLine = me switch
+        {
+            null => string.Empty,
+            { VerifiedMojang: true, MojangName: { } m } when m != me.Nick => $"Mojang-аккаунт привязан ({m})",
+            { VerifiedMojang: true } => "Mojang-аккаунт привязан",
+            _ => "EHOT-аккаунт · не привязан к лицензии"
+        };
+        ProfileSince = me?.CreatedAt is { } created
+            ? "В экосистеме с " + created.ToLocalTime().ToString("MMMM yyyy", new System.Globalization.CultureInfo("ru-RU"))
+            : string.Empty;
+        SkinSourceLine = me?.SkinSource switch
+        {
+            "mojang" => "Скин синхронизирован с Mojang",
+            "custom" => "Собственный скин",
+            _ => "Скина нет — будет стандартный персонаж"
+        };
+    }
+
+    [RelayCommand]
+    private async Task SignOutAsync(CancellationToken ct)
+    {
+        await _presence.ClearAsync(ct).ConfigureAwait(true);
+        await _ehot.SignOutAsync(ct).ConfigureAwait(true);
+        ProfileSkinPath = null;
+        RefreshProfileState();
+    }
+
+    /// <summary>Кнопка «Сменить скин»: открывает системный диалог и заливает в EHOT.</summary>
+    [RelayCommand]
+    private async Task UploadSkinAsync(CancellationToken ct)
+    {
+        var path = await _picker.PickSkinAsync().ConfigureAwait(true);
+        if (path is null)
+        {
+            return;
+        }
+
+        var result = await _ehot.UploadSkinAsync(path, ct).ConfigureAwait(true);
+        if (!result.IsSuccess)
+        {
+            _toasts.Error("Скин не загружен", result.Message ?? "Проверьте файл (PNG 64×64 или 64×32).");
+            return;
+        }
+
+        _toasts.Success("Скин обновлён", "Новый скин виден в профиле EHOT.");
+        RefreshProfileState();
+        await DownloadProfileSkinAsync(ct).ConfigureAwait(true);
+    }
+
+    [RelayCommand]
+    private async Task RefreshMojangSkinAsync(CancellationToken ct)
+    {
+        var result = await _ehot.RefreshMojangSkinAsync(ct).ConfigureAwait(true);
+        if (!result.IsSuccess)
+        {
+            _toasts.Warning("Скин не обновлён", result.Message ?? "У ника нет лицензионного профиля на Mojang.");
+            return;
+        }
+
+        _toasts.Success("Скин синхронизирован", "Скин взят с вашего профиля Mojang.");
+        RefreshProfileState();
+        await DownloadProfileSkinAsync(ct).ConfigureAwait(true);
+    }
+
+    [RelayCommand]
+    private async Task LinkMojangAsync(CancellationToken ct)
+    {
+        var token = MojangAccessToken.Trim();
+        if (token.Length < 20)
+        {
+            _toasts.Warning("Нужен токен", "Вставьте accessToken лицензионного аккаунта Minecraft.");
+            return;
+        }
+
+        var result = await _ehot.LinkMojangAsync(token, ct).ConfigureAwait(true);
+        if (!result.IsSuccess)
+        {
+            _toasts.Error("Mojang не принят", result.Message ?? "Проверьте токен.");
+            return;
+        }
+
+        MojangAccessToken = string.Empty;
+        _toasts.Success("Mojang привязан", "Теперь профиль показывает лицензию и тянет скин с Mojang.");
+        RefreshProfileState();
+        await DownloadProfileSkinAsync(ct).ConfigureAwait(true);
+    }
+
+    private async Task DownloadProfileSkinAsync(CancellationToken ct)
+    {
+        var url = _ehot.Current?.SkinUrl;
+        if (string.IsNullOrWhiteSpace(url))
+        {
+            ProfileSkinPath = null;
+            return;
+        }
+
+        try
+        {
+            var bytes = await SkinHttp.GetByteArrayAsync(url, ct).ConfigureAwait(true);
+            var dir = _paths.CacheDirectory;
+            Directory.CreateDirectory(dir);
+            var path = Path.Combine(dir, $"ehot-skin-{_ehot.Current?.Uuid ?? "skin"}.png");
+            await File.WriteAllBytesAsync(path, bytes, ct).ConfigureAwait(true);
+            ProfileSkinPath = path;
+        }
+        catch (Exception ex) when (ex is IOException or HttpRequestException or TaskCanceledException or UnauthorizedAccessException)
+        {
+            _log.Info("EhotSkin", $"Скин не скачался: {ex.Message}");
+            ProfileSkinPath = null;
+        }
+    }
+
+    public void Dispose()
+    {
+        _ehot.Changed -= OnEhotChanged;
     }
 }

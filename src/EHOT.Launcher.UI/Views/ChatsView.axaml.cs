@@ -4,9 +4,9 @@ using EHOT.Launcher.UI.ViewModels;
 
 namespace EHOT.Launcher.UI.Views;
 
-public partial class EhotView : UserControl
+public partial class ChatsView : UserControl
 {
-    public EhotView()
+    public ChatsView()
     {
         InitializeComponent();
     }
@@ -18,7 +18,7 @@ public partial class EhotView : UserControl
             return;
         }
 
-        if (DataContext is EhotViewModel viewModel && viewModel.SendMessageCommand.CanExecute(null))
+        if (DataContext is ChatsViewModel viewModel && viewModel.SendMessageCommand.CanExecute(null))
         {
             e.Handled = true;
             _ = viewModel.SendMessageCommand.ExecuteAsync(null);

@@ -41,10 +41,11 @@ public sealed class NavigationSmokeTests
         { "gallery", "GalleryView" },
         { "news", "NewsView" },
         { "servers", "ServersView" },
-        { "ehot", "EhotView" },
+        { "chats", "ChatsView" },
+        { "rooms", "RoomsView" },
         { "builds", "BuildsView" },
         { "settings", "SettingsView" },
-        { "accounts", "AccountsView" },
+        { "profile", "ProfileView" },
         { "downloads", "DownloadsView" },
         { "import", "ImportView" },
         { "network", "GameNetworkView" }

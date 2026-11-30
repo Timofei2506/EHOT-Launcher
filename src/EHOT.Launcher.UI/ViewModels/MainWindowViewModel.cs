@@ -16,6 +16,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     private readonly IToastService _toasts;
     private readonly ILogService _log;
     private readonly Core.Downloads.IDownloadManager _downloads;
+    private readonly PresenceReporter _presence;
 
     public MainWindowViewModel(
         INavigationService navigation,
@@ -23,13 +24,15 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         IToastService toasts,
         ILogService log,
         UpdateViewModel updates,
-        Core.Downloads.IDownloadManager downloads)
+        Core.Downloads.IDownloadManager downloads,
+        PresenceReporter presence)
     {
         _navigation = navigation;
         _state = state;
         _toasts = toasts;
         _log = log;
         _downloads = downloads;
+        _presence = presence;
         Updates = updates;
 
         NavigationItems = new ObservableCollection<NavigationItemViewModel>(
@@ -81,6 +84,8 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         {
             await _state.InitializeAsync().ConfigureAwait(true);
             ApplyState();
+            // Presence поднимаем сразу: «в лаунчере» видно друзьям без открытия вкладок.
+            _ = _presence.StartAsync();
             await _navigation.NavigateAsync("home").ConfigureAwait(true);
 
             // Проверка обновлений — после первого показа окна, чтобы старт был мгновенным.
@@ -140,7 +145,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         await _navigation.NavigateAsync(key).ConfigureAwait(true);
 
         // Аккаунт не пункт рельса: подсветку не переносим, текущий раздел остаётся как есть.
-        if (string.Equals(key, "accounts", StringComparison.OrdinalIgnoreCase)
+        if (string.Equals(key, "profile", StringComparison.OrdinalIgnoreCase)
             || string.Equals(key, "import", StringComparison.OrdinalIgnoreCase)
             || string.Equals(key, "network", StringComparison.OrdinalIgnoreCase))
         {
@@ -174,7 +179,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     private void DismissToast(Toast toast) => Toasts.Remove(toast);
 
     [RelayCommand]
-    private void OpenProfile() => _ = NavigateAsync("accounts");
+    private void OpenProfile() => _ = NavigateAsync("profile");
 
     [RelayCommand]
     private void OpenNotifications()

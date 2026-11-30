@@ -57,6 +57,7 @@ public sealed class OptimizationAdvisor(
     /// </summary>
     private static readonly (string Slug, string Title, string Reason, bool LowEndOnly, bool FabricOnly, bool ForgeOnly)[] Known =
     [
+        ("fabric-api", "Fabric API", "Обязательная база: без неё EntityCulling и другие моды не стартуют", false, true, false),
         ("sodium", "Sodium", "Переписанный рендер: в разы больше FPS", true, true, false),
         ("indium", "Indium", "Совместимость Sodium с модами на Fabric Rendering API", true, true, false),
         ("embeddium", "Embeddium", "Рендер-оптимизация для Forge (аналог Sodium)", true, false, true),

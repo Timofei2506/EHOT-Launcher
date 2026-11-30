@@ -133,6 +133,9 @@ public static class AppBootstrap
         services.AddSingleton<IUpdateService, GitHubUpdateService>();
         services.AddSingleton<UpdateViewModel>();
         services.AddSingleton<GameSessionBus>();
+        services.AddSingleton<PresenceReporter>();
+        services.AddSingleton<FriendRoomsState>();
+        services.AddSingleton<RoomJoinService>();
         services.AddSingleton<IClipboardService, ClipboardService>();
         services.AddSingleton<IGalleryService, GalleryService>();
         services.AddSingleton<IServerCatalogService, ServerCatalogService>();
@@ -159,8 +162,10 @@ public static class AppBootstrap
         services.AddSingleton<ShadersViewModel>();
         services.AddSingleton<WorldsViewModel>();
         services.AddSingleton<GameNetworkViewModel>();
-        services.AddSingleton<AccountsViewModel>();
-        services.AddSingleton<EhotViewModel>();
+        services.AddSingleton<EhotAuthViewModel>();
+        services.AddSingleton<ProfileViewModel>();
+        services.AddSingleton<ChatsViewModel>();
+        services.AddSingleton<RoomsViewModel>();
         services.AddSingleton<DownloadsViewModel>();
         services.AddSingleton<SettingsViewModel>();
 
@@ -170,9 +175,9 @@ public static class AppBootstrap
             ValidateOnBuild = false
         });
 
-        // EhotViewModel нужен живому с первой секунды: он подписан на GameSessionBus
-        // и отправляет presence «в игре / в лаунчере», даже если вкладку «EHOT» не открывали.
-        _ = provider.GetRequiredService<ViewModels.EhotViewModel>();
+        // PresenceReporter нужен живым с первой секунды: он подписан на GameSessionBus
+        // и отправляет presence «в игре / в лаунчере», даже если вкладки не открывали.
+        _ = provider.GetRequiredService<PresenceReporter>();
 
         return provider;
     }

@@ -98,7 +98,7 @@ public sealed partial class SettingsViewModel : ViewModelBase
         : "Аккаунт не выбран";
 
     [RelayCommand]
-    private Task OpenAccountsAsync() => _navigation.NavigateAsync("accounts");
+    private Task OpenAccountsAsync() => _navigation.NavigateAsync("profile");
 
     public ObservableCollection<Capability> Capabilities { get; } = [];
 

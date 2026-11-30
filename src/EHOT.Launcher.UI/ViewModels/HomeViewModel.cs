@@ -556,7 +556,7 @@ public sealed partial class HomeViewModel : ViewModelBase, INavigationAware
         if (account is null)
         {
             _toasts.Warning("Нужен аккаунт", "Добавьте аккаунт: карточка профиля внизу слева.");
-            await _navigation.NavigateAsync("accounts").ConfigureAwait(true);
+            await _navigation.NavigateAsync("profile").ConfigureAwait(true);
             return;
         }
 
@@ -752,8 +752,9 @@ public sealed partial class HomeViewModel : ViewModelBase, INavigationAware
         }
     }
 
+    // Fabric API обязателен: entityculling и другие моды пакета без него не стартуют вовсе.
     private static readonly string[] OptimizationPackSlugs =
-        ["sodium", "lithium", "ferritecore", "entityculling", "immediatelyfast", "modernfix", "dynamic_fps", "indium"];
+        ["fabric-api", "sodium", "lithium", "ferritecore", "entityculling", "immediatelyfast", "modernfix", "dynamic_fps", "indium"];
 
     /// <summary>Установить набор Fabric-модов в профиль; недостающие сборки пропускаются.</summary>
     private async Task<(int Installed, IReadOnlyList<string> Missing)> InstallFabricModsAsync(

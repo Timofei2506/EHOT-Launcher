@@ -19,42 +19,58 @@ using Xunit;
 namespace EHOT.Launcher.UI.Tests;
 
 /// <summary>
-/// Отрисовка раздела EHOT в состоянии «вошёл»: профиль, заявки, друзья, переписка.
-/// Сервис аккаунта подменён фейком, поэтому тест не ходит в продакшн-бэкенд.
+/// Разделение вкладок «Чаты» и «Комнаты»: вход, друзья, переписка, оверлей профиля игрока,
+/// комнаты (открыть / закрыть / войти). Сервис аккаунта подменён фейком — сеть не трогаем.
 /// </summary>
-public sealed class EhotSignedInTests
+public sealed class FriendsAndRoomsTests
 {
     [AvaloniaFact]
-    public async Task SignedInState_RendersProfileFriendsAndChat()
+    public async Task Chats_OpenFriend_Overlay_WriteAndRate()
     {
         var service = new FakeEhotAccountService();
-        var viewModel = CreateViewModel(service).ViewModel;
+        var fixture = CreateChatsFixture(service);
+        var viewModel = fixture.ViewModel;
 
-        var window = new Window { Width = 1360, Height = 820, Content = new EhotView { DataContext = viewModel } };
+        var window = new Window { Width = 1360, Height = 820, Content = new ChatsView { DataContext = viewModel } };
         window.Show();
 
         await viewModel.OnNavigatedToAsync();
         Pump(window, TimeSpan.FromSeconds(2));
 
-        // Профиль: ник игрока виден
-        Assert.Contains(FindText(window, "TestPlayer"), FindAllText(window));
-        // Входящая заявка видна
-        Assert.Contains(FindText(window, "FreshFriend"), FindAllText(window));
-        // Друг из списка виден
-        Assert.Contains(FindText(window, "LunaVerified"), FindAllText(window));
+        // Шапка вкладки и друзья на месте
+        Assert.NotNull(FindText(window, "Чаты"));
+        Assert.Contains(viewModel.Friends, f => f.Nick == "LunaVerified");
+
+        // Строка друга: presence, ★ и огненная серия
         Assert.NotNull(FindText(window, "В игре на luna-test.gl.joinmc.link:25565"));
         Assert.NotNull(FindText(window, "4.8"));
-        Assert.NotNull(FindText(window, "🔥 5")); // огненная серия в строке друга
+        Assert.NotNull(FindText(window, "🔥 5"));
 
-        // Выбираем друга — открывается переписка
+        // Открываем оверлей профиля игрока
         var friend = viewModel.Friends.First(f => f.Nick == "LunaVerified");
-        await viewModel.SelectFriendCommand.ExecuteAsync(friend);
+        viewModel.OpenFriendCommand.Execute(friend);
         Pump(window, TimeSpan.FromSeconds(1));
 
+        Assert.True(viewModel.HasOpenedProfile);
+        Assert.NotNull(FindText(window, "Профиль игрока"));
+        Assert.NotNull(FindText(window, "34д в игре")); // строка репутации включает активность
+        SaveScreen(window, "friend-profile-overlay.png");
+
+        // Оцениваем из оверлея — оценка сохраняется в строке друга
+        await viewModel.RateFriendCommand.ExecuteAsync("5");
+        Assert.Equal(5, friend.MyRating);
+
+        // «Написать» — карточка закрывается, чат открывается
+        await viewModel.WriteToFriendCommand.ExecuteAsync(friend);
+        Pump(window, TimeSpan.FromSeconds(1));
+
+        Assert.False(viewModel.HasOpenedProfile);
+        Assert.True(viewModel.HasSelectedFriend);
         Assert.Contains("LunaVerified", viewModel.ChatHeader);
-        Assert.NotNull(FindText(window, "5 дней подряд в игре вдвоём"));
-        Assert.NotEmpty(viewModel.Messages);
-        Assert.Contains(FindText(window, "привет!"), FindAllText(window));
+        Assert.NotNull(FindText(window, "привет!"));
+
+        // Входящие до «Написать» числились непрочитанными — теперь нет
+        Assert.Equal(0, friend.UnreadCount);
 
         // Отправка сообщения дописывает его в ленту
         var before = viewModel.Messages.Count;
@@ -63,7 +79,33 @@ public sealed class EhotSignedInTests
         Pump(window, TimeSpan.FromSeconds(1));
         Assert.Equal(before + 1, viewModel.Messages.Count);
 
-        SaveScreen(window, "ehot-signed-in.png");
+        SaveScreen(window, "chats-signed-in.png");
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task Chats_FriendRoom_JoinButton_LaunchesWithQuickPlay()
+    {
+        var service = new FakeEhotAccountService();
+        var fixture = CreateChatsFixture(service);
+        var viewModel = fixture.ViewModel;
+
+        var window = new Window { Width = 1360, Height = 820, Content = new ChatsView { DataContext = viewModel } };
+        window.Show();
+
+        await viewModel.OnNavigatedToAsync();
+        Pump(window, TimeSpan.FromSeconds(1.5));
+
+        // Комната друга подсвечивается в списке друзей
+        var friend = viewModel.Friends.First(f => f.Nick == "LunaVerified");
+        Assert.True(friend.HasFriendRoom);
+        Assert.Equal("luna-test.gl.joinmc.link:25565", friend.FriendRoom?.Address);
+
+        await viewModel.JoinRoomCommand.ExecuteAsync(friend.FriendRoom);
+        Assert.Equal(1, fixture.Launcher.LaunchCount);
+        Assert.Contains("--quickPlayMultiplayer", fixture.Launcher.LaunchedProfile!.ExtraGameArgs);
+        Assert.Contains("luna-test.gl.joinmc.link:25565", fixture.Launcher.LaunchedProfile!.ExtraGameArgs);
+
         window.Close();
     }
 
@@ -71,14 +113,14 @@ public sealed class EhotSignedInTests
     public async Task Rooms_OpenJoinAndClose()
     {
         var service = new FakeEhotAccountService();
-        var fixture = CreateViewModel(service);
+        var fixture = CreateRoomsFixture(service);
         var viewModel = fixture.ViewModel;
 
-        var window = new Window { Width = 1360, Height = 820, Content = new EhotView { DataContext = viewModel } };
+        var window = new Window { Width = 1360, Height = 820, Content = new RoomsView { DataContext = viewModel } };
         window.Show();
 
         await viewModel.OnNavigatedToAsync();
-        Pump(window, TimeSpan.FromSeconds(1));
+        Pump(window, TimeSpan.FromSeconds(1.5));
 
         // Комната друга видна, своей пока нет
         Assert.Single(viewModel.FriendRooms);
@@ -118,27 +160,40 @@ public sealed class EhotSignedInTests
         await viewModel.CloseRoomCommand.ExecuteAsync(null);
         Assert.False(viewModel.HasMyRoom);
 
-        SaveScreen(window, "ehot-rooms.png");
+        SaveScreen(window, "rooms-signed-in.png");
         window.Close();
     }
 
-    private sealed record ViewModelFixture(EhotViewModel ViewModel, FakeGameLauncher Launcher, FakeClipboard Clipboard);
+    private sealed record ChatsFixture(ChatsViewModel ViewModel, FakeGameLauncher Launcher, FakeClipboard Clipboard);
 
-    private static ViewModelFixture CreateViewModel(FakeEhotAccountService service)
+    private sealed record RoomsFixture(RoomsViewModel ViewModel, FakeGameLauncher Launcher, FakeClipboard Clipboard);
+
+    private static ChatsFixture CreateChatsFixture(FakeEhotAccountService service)
     {
         var launcher = new FakeGameLauncher();
         var clipboard = new FakeClipboard();
-        var viewModel = new EhotViewModel(
-            service,
-            new ToastService(),
-            new FakeSkinFilePicker(),
-            new FakeAppPaths(),
-            new NullLogService(),
-            new FakeAppState(),
-            new FakeAccountSessionProvider(),
-            launcher,
-            clipboard);
-        return new ViewModelFixture(viewModel, launcher, clipboard);
+        var toasts = new ToastService();
+        var log = new NullLogService();
+        var bus = new GameSessionBus();
+        var rooms = new FriendRoomsState(service, toasts, log);
+        var auth = new EhotAuthViewModel(service, toasts, new PresenceReporter(service, log, bus));
+        var join = new RoomJoinService(new FakeAppState(), new FakeAccountSessionProvider(), launcher, toasts, bus);
+        var viewModel = new ChatsViewModel(service, toasts, new FakeAppPaths(), log, clipboard, join, rooms, auth);
+        return new ChatsFixture(viewModel, launcher, clipboard);
+    }
+
+    private static RoomsFixture CreateRoomsFixture(FakeEhotAccountService service)
+    {
+        var launcher = new FakeGameLauncher();
+        var clipboard = new FakeClipboard();
+        var toasts = new ToastService();
+        var log = new NullLogService();
+        var bus = new GameSessionBus();
+        var rooms = new FriendRoomsState(service, toasts, log);
+        var auth = new EhotAuthViewModel(service, toasts, new PresenceReporter(service, log, bus));
+        var join = new RoomJoinService(new FakeAppState(), new FakeAccountSessionProvider(), launcher, toasts, bus);
+        var viewModel = new RoomsViewModel(service, toasts, log, clipboard, new FakeAppState(), rooms, join, bus, auth);
+        return new RoomsFixture(viewModel, launcher, clipboard);
     }
 
     private static List<TextBlock> FindAllText(Window window) =>
@@ -161,8 +216,6 @@ public sealed class EhotSignedInTests
 
     private static void SaveScreen(Window window, string fileName)
     {
-        // Без явного прогона раскладки bitmap может захватить "дорефрешную" геометрию
-        // (колонка комнат после Clear()/пересборки коллекции рендерилась пустой).
         Dispatcher.UIThread.RunJobs();
         window.UpdateLayout();
         Directory.CreateDirectory(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "build", "ui-screens"));

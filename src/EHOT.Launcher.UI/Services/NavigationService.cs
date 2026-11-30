@@ -46,13 +46,14 @@ public sealed class NavigationService(IServiceProvider services, ILogger<Navigat
         new("gallery", "Галерея", "IconGallery", typeof(GalleryViewModel)),
         new("news", "Новости", "IconNews", typeof(NewsViewModel)),
         new("servers", "Серверы", "IconServer", typeof(ServersViewModel)),
-        new("ehot", "EHOT", "IconSparkle", typeof(EhotViewModel)),
+        new("chats", "Чаты", "IconChat", typeof(ChatsViewModel)),
+        new("rooms", "Комнаты", "IconRoom", typeof(RoomsViewModel)),
         new("builds", "Сборки", "IconBox", typeof(BuildsViewModel)),
         new("downloads", "Загрузки", "IconDownload", typeof(DownloadsViewModel)),
         new("settings", "Настройки", "IconSettings", typeof(SettingsViewModel)),
 
         // Скрытые, но рабочие разделы: открываются из настроек/аккаунта/обновления.
-        new("accounts", "Аккаунт", "IconUser", typeof(AccountsViewModel), IsPrimary: false),
+        new("profile", "Профиль", "IconUser", typeof(ProfileViewModel), IsPrimary: false),
         new("network", "Game Network", "IconNetwork", typeof(GameNetworkViewModel), IsPrimary: false),
         new("import", "Импорт", "IconImport", typeof(ImportViewModel), IsPrimary: false)
     ];
@@ -86,6 +87,9 @@ public sealed class NavigationService(IServiceProvider services, ILogger<Navigat
         return NavigateCoreAsync(entry.ViewModelType, entry, parameter, ct);
     }
 
+    // Одновременно грузить одну и ту же страницу дважды нельзя — пропускаем повторные входы.
+    private readonly HashSet<Type> _loading = [];
+
     private async Task NavigateCoreAsync(Type viewModelType, NavigationEntry? entry, object? parameter, CancellationToken ct)
     {
         if (Current is not null && Current.GetType() == viewModelType && parameter is null)
@@ -95,7 +99,14 @@ public sealed class NavigationService(IServiceProvider services, ILogger<Navigat
 
         if (Current is not null)
         {
-            await Current.OnNavigatedFromAsync().ConfigureAwait(true);
+            try
+            {
+                await Current.OnNavigatedFromAsync().ConfigureAwait(true);
+            }
+            catch (Exception ex)
+            {
+                logger.LogWarning(ex, "OnNavigatedFromAsync допустил исключение");
+            }
         }
 
         if (!_cache.TryGetValue(viewModelType.FullName!, out var vm))
@@ -108,16 +119,39 @@ public sealed class NavigationService(IServiceProvider services, ILogger<Navigat
         Current = vm;
         CurrentEntry = entry ?? DefaultEntries.FirstOrDefault(e => e.ViewModelType == viewModelType);
 
-        if (vm is INavigationAware aware)
+        // Страницу показываем сразу, тяжёлые загрузки (сеть и т.п.) уходят в фон —
+        // иначе раздел «открывается со второго нажатия», пока тянется манифест/новости.
+        Navigated?.Invoke(vm);
+
+        if (!_loading.Add(viewModelType))
         {
-            await aware.OnNavigatedToAsync(parameter, ct).ConfigureAwait(true);
-        }
-        else if (!vm.IsLoaded)
-        {
-            await vm.OnNavigatedToAsync(ct).ConfigureAwait(true);
-            vm.IsLoaded = true;
+            return; // загрузка этой страницы уже идёт
         }
 
-        Navigated?.Invoke(vm);
+        _ = LoadPageInBackgroundAsync(vm, parameter, ct);
+    }
+
+    private async Task LoadPageInBackgroundAsync(ViewModelBase vm, object? parameter, CancellationToken ct)
+    {
+        try
+        {
+            if (vm is INavigationAware aware)
+            {
+                await aware.OnNavigatedToAsync(parameter, ct).ConfigureAwait(true);
+            }
+            else if (!vm.IsLoaded)
+            {
+                await vm.OnNavigatedToAsync(ct).ConfigureAwait(true);
+                vm.IsLoaded = true;
+            }
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Фоновая загрузка раздела {Type} упала", vm.GetType().Name);
+        }
+        finally
+        {
+            _loading.Remove(vm.GetType());
+        }
     }
 }

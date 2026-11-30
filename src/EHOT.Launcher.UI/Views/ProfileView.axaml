@@ -3,18 +3,19 @@
              xmlns:vm="using:EHOT.Launcher.UI.ViewModels"
              xmlns:models="using:EHOT.Launcher.Core.Models"
              xmlns:imgs="using:EHOT.Launcher.UI.Converters"
-             x:Class="EHOT.Launcher.UI.Views.AccountsView"
-             x:DataType="vm:AccountsViewModel">
+             xmlns:controls="using:EHOT.Launcher.UI.Controls"
+             x:Class="EHOT.Launcher.UI.Views.ProfileView"
+             x:DataType="vm:ProfileViewModel">
 
   <Grid RowDefinitions="Auto,*" RowSpacing="16">
 
     <StackPanel Grid.Row="0" Spacing="4">
-      <TextBlock Text="Аккаунты" Classes="h1" />
-      <TextBlock Text="Играйте как в TLauncher: введите любой ник — скин и UUID подтянутся автоматически, лицензия не нужна"
+      <TextBlock Text="Профиль" Classes="h1" />
+      <TextBlock Text="Играйте как в TLauncher: введите любой ник — скин и UUID подтянутся автоматически, лицензия не нужна. Ниже — аккаунт EHOT: с ним работают «Чаты» и «Комнаты»."
                  Classes="body" TextWrapping="Wrap" />
     </StackPanel>
 
-    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
       <StackPanel Spacing="16">
 
         <!-- ══════ Способ входа ══════ -->
@@ -156,7 +157,7 @@
                                      VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxLines="1" MaxWidth="220" />
                           <Button Grid.Column="1" Classes="icon" Padding="4" Margin="4,0,0,0"
                                   ToolTip.Tip="Копировать UUID"
-                                  Command="{Binding $parent[ItemsControl].((vm:AccountsViewModel)DataContext).CopyUuidCommand}"
+                                  Command="{Binding $parent[ItemsControl].((vm:ProfileViewModel)DataContext).CopyUuidCommand}"
                                   CommandParameter="{Binding}">
                             <Path Data="{StaticResource IconCopy}" Classes="icon" Width="11" Height="11" />
                           </Button>
@@ -168,14 +169,14 @@
                       </Border>
                       <Button Grid.Column="3" Classes="pill" Content="Скин с Mojang" VerticalAlignment="Center"
                               ToolTip.Tip="Скопировать скин официального игрока с этим ником"
-                              Command="{Binding $parent[ItemsControl].((vm:AccountsViewModel)DataContext).CopyOfficialSkinCommand}"
+                              Command="{Binding $parent[ItemsControl].((vm:ProfileViewModel)DataContext).CopyOfficialSkinCommand}"
                               CommandParameter="{Binding}" />
                       <Button Grid.Column="4" Classes="pill" Content="Использовать" VerticalAlignment="Center"
-                              Command="{Binding $parent[ItemsControl].((vm:AccountsViewModel)DataContext).UseAccountCommand}"
+                              Command="{Binding $parent[ItemsControl].((vm:ProfileViewModel)DataContext).UseAccountCommand}"
                               CommandParameter="{Binding}" />
                       <Button Grid.Column="5" Classes="danger" Padding="11,5" FontSize="11.5" Content="Удалить"
                               VerticalAlignment="Center"
-                              Command="{Binding $parent[ItemsControl].((vm:AccountsViewModel)DataContext).DeleteAccountCommand}"
+                              Command="{Binding $parent[ItemsControl].((vm:ProfileViewModel)DataContext).DeleteAccountCommand}"
                               CommandParameter="{Binding}" />
                     </Grid>
                   </Border>
@@ -228,6 +229,74 @@
                       Command="{Binding ApplySkinCommand}" />
             </StackPanel>
           </Grid>
+        </Border>
+
+
+        <!-- ══════ Аккаунт EHOT ══════ -->
+        <Border CornerRadius="16" Padding="18" Background="{StaticResource GlassCardBrush}" Classes="glass-card"
+                BorderBrush="{StaticResource BorderSoftBrush}" BorderThickness="1">
+          <StackPanel Spacing="14">
+            <StackPanel Orientation="Horizontal" Spacing="10">
+              <Border Width="32" Height="32" CornerRadius="10" Background="#26FF8A3D">
+                <Path Data="{StaticResource IconSparkle}" Classes="icon" Width="16" Height="16"
+                      HorizontalAlignment="Center" VerticalAlignment="Center" />
+              </Border>
+              <StackPanel VerticalAlignment="Center" Spacing="2">
+                <TextBlock Text="EHOT" Classes="h3" />
+                <TextBlock Text="друзья, личные сообщения и комнаты — во вкладках «Чаты» и «Комнаты»"
+                           Classes="caption" FontSize="10.5" TextWrapping="Wrap" />
+              </StackPanel>
+            </StackPanel>
+
+            <!-- Вход / регистрация -->
+            <Grid IsVisible="{Binding !IsSignedIn}" ColumnDefinitions="*,*" ColumnSpacing="16">
+              <StackPanel Grid.Column="0" Spacing="10">
+                <TextBlock Text="Войти или создать аккаунт" Classes="caption" FontSize="10.5" />
+                <TextBox Text="{Binding Auth.Nick, Mode=TwoWay}" PlaceholderText="Ник: 3–16 символов" />
+                <TextBox Text="{Binding Auth.Password, Mode=TwoWay}" PlaceholderText="Пароль — минимум 6 символов"
+                         PasswordChar="●" />
+                <Border IsVisible="{Binding Auth.AuthError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                        Padding="10,8" CornerRadius="10" Background="#1AFBBF24">
+                  <TextBlock Text="{Binding Auth.AuthError}" FontSize="11" TextWrapping="Wrap"
+                             Foreground="{StaticResource WarningBrush}" />
+                </Border>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <Button Classes="primary" Content="Войти" Command="{Binding Auth.SignInCommand}"
+                          IsEnabled="{Binding !Auth.IsAuthBusy}" />
+                  <Button Classes="ghost" Content="Создать аккаунт" Command="{Binding Auth.RegisterCommand}"
+                          IsEnabled="{Binding !Auth.IsAuthBusy}" />
+                </StackPanel>
+                <TextBlock Text="Аккаунт отдельный от Microsoft: он живёт на серверах EHOT и работает в любом режиме игры."
+                           Classes="caption" FontSize="10" TextWrapping="Wrap" Opacity="0.8" />
+              </StackPanel>
+            </Grid>
+
+            <!-- Профиль EHOT (вход выполнен) -->
+            <Grid IsVisible="{Binding IsSignedIn}" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16">
+              <Border Width="96" Height="110" CornerRadius="14" ClipToBounds="True"
+                      Background="{StaticResource GlassSurfaceBrush}"
+                      BorderBrush="{StaticResource GlassBorderSoftBrush}" BorderThickness="1">
+                <controls:Skin3DView SkinPath="{Binding ProfileSkinPath}" />
+              </Border>
+              <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+                <TextBlock Text="{Binding ProfileNick}" Classes="h3" />
+                <TextBlock Text="{Binding ProfileStatusLine}" Classes="caption" TextWrapping="Wrap" />
+                <TextBlock Text="{Binding ProfileSince}" Classes="caption" TextWrapping="Wrap" />
+                <TextBlock Text="{Binding SkinSourceLine}" Classes="caption" TextWrapping="Wrap" Opacity="0.85" />
+                <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,6,0,0">
+                  <Button Classes="ghost" Content="Загрузить скин (PNG)" Command="{Binding UploadSkinCommand}" FontSize="11.5" />
+                  <Button Classes="ghost" Content="Обновить с Mojang" Command="{Binding RefreshMojangSkinCommand}" FontSize="11.5" />
+                </StackPanel>
+              </StackPanel>
+              <StackPanel Grid.Column="2" Spacing="8" VerticalAlignment="Center" Width="230">
+                <TextBox Text="{Binding MojangAccessToken, Mode=TwoWay}" PlaceholderText="Mojang accessToken (необязательно)" FontSize="10.5" />
+                <Button Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                        Content="Привязать Mojang" Command="{Binding LinkMojangCommand}" FontSize="11.5" />
+                <Button Classes="danger" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                        Content="Выйти из EHOT" Command="{Binding SignOutCommand}" />
+              </StackPanel>
+            </Grid>
+          </StackPanel>
         </Border>
 
       </StackPanel>
