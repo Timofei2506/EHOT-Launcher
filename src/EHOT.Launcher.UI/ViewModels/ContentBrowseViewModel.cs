@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
+using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using EHOT.Launcher.Content.Install;
@@ -32,6 +33,8 @@ public partial class ContentBrowseViewModel : ViewModelBase, INavigationAware
     private readonly IToastService _toasts;
     private readonly OptimizationAdvisor _advisor;
     private int _offset;
+    private bool _suppressLiveSearch;
+    private readonly DispatcherTimer _liveSearchTimer;
 
     public ContentBrowseViewModel(
         IContentProviderRegistry providers,
@@ -62,7 +65,28 @@ public partial class ContentBrowseViewModel : ViewModelBase, INavigationAware
         Type = type;
         Title = title;
         Subtitle = subtitle;
+
+        // Живой поиск: пауза между нажатиями, запрос уходит сам.
+        _liveSearchTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(350) };
+        _liveSearchTimer.Tick += (_, _) =>
+        {
+            _liveSearchTimer.Stop();
+            _ = PerformSearchAsync(reset: true);
+        };
+
+        Items.CollectionChanged += (_, _) => OnPropertyChanged(nameof(ShowEmptyState));
+        // IsBusy объявлен в базовом классе — цепляемся к PropertyChanged, а не к паршал-хуку.
+        PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(IsBusy))
+            {
+                OnPropertyChanged(nameof(ShowEmptyState));
+            }
+        };
+        _state.Changed += OnStateChanged;
     }
+
+    private void OnStateChanged() => OnPropertyChanged(nameof(ProfileContextLabel));
 
     public ContentType Type { get; }
 
@@ -143,7 +167,9 @@ public partial class ContentBrowseViewModel : ViewModelBase, INavigationAware
     {
         if (parameter is string search && !string.IsNullOrWhiteSpace(search))
         {
+            _suppressLiveSearch = true;
             Query = search;
+            _suppressLiveSearch = false;
         }
 
         var cf = _providers.Get("curseforge");
@@ -153,7 +179,7 @@ public partial class ContentBrowseViewModel : ViewModelBase, INavigationAware
             ProviderNotice = cf.UnavailableReason ?? "CurseForge недоступен.";
         }
 
-        await SearchAsync(reset: true, ct).ConfigureAwait(true);
+        await PerformSearchAsync(reset: true, ct).ConfigureAwait(true);
 
         if (ShowOptimization)
         {
@@ -162,7 +188,63 @@ public partial class ContentBrowseViewModel : ViewModelBase, INavigationAware
     }
 
     [RelayCommand]
-    private async Task SearchAsync(bool reset = true, CancellationToken ct = default)
+    private async Task SearchAsync(CancellationToken ct = default)
+        => await PerformSearchAsync(reset: true, ct).ConfigureAwait(true);
+
+    [RelayCommand]
+    private async Task ClearQueryAsync()
+    {
+        _suppressLiveSearch = true;
+        Query = string.Empty;
+        _suppressLiveSearch = false;
+        _liveSearchTimer.Stop();
+        await PerformSearchAsync(reset: true).ConfigureAwait(true);
+    }
+
+    // Поиск «на лету»: сбрасываем таймер на каждый ввод, запрос уходит через паузу.
+    partial void OnQueryChanged(string value)
+    {
+        OnPropertyChanged(nameof(HasQuery));
+        if (_suppressLiveSearch)
+        {
+            return;
+        }
+
+        _liveSearchTimer.Stop();
+        _liveSearchTimer.Start();
+    }
+
+    partial void OnSortIndexChanged(int value)
+    {
+        if (_suppressLiveSearch)
+        {
+            return;
+        }
+
+        _liveSearchTimer.Stop();
+        _liveSearchTimer.Start();
+    }
+
+    public bool HasQuery => !string.IsNullOrWhiteSpace(Query);
+
+    /// <summary>Пустое состояние показываем только когда ничего не грузим.</summary>
+    public bool ShowEmptyState => Items.Count == 0 && !IsBusy;
+
+    /// <summary>Что именно ищем: версия и загрузчик текущего профиля.</summary>
+    public string ProfileContextLabel => _state.CurrentProfile is { } profile
+        ? $"{profile.MinecraftVersion} · {LoaderLabel(profile.Loader)}"
+        : "Профиль не выбран — покажем всё";
+
+    private static string LoaderLabel(LoaderKind loader) => loader switch
+    {
+        LoaderKind.Fabric => "Fabric",
+        LoaderKind.Quilt => "Quilt",
+        LoaderKind.Forge => "Forge",
+        LoaderKind.NeoForge => "NeoForge",
+        _ => "Vanilla"
+    };
+
+    private async Task PerformSearchAsync(bool reset, CancellationToken ct = default)
     {
         if (reset)
         {
@@ -218,13 +300,49 @@ public partial class ContentBrowseViewModel : ViewModelBase, INavigationAware
             return;
         }
 
-        await SearchAsync(reset: false).ConfigureAwait(true);
+        await PerformSearchAsync(reset: false).ConfigureAwait(true);
     }
 
     [RelayCommand]
     private async Task OpenProjectAsync(ContentProject project)
     {
         SelectedProject = project;
+        await LoadVersionsForSelectionAsync(project).ConfigureAwait(true);
+    }
+
+    /// <summary>Закрыть панель деталей проекта.</summary>
+    [RelayCommand]
+    private void CloseProject() => SelectedProject = null;
+
+    /// <summary>
+    /// Установка прямо из карточки: берём свежайшую совместимую с профилем версию
+    /// и прогоняем через тот же конвейер, что и установку из панели деталей.
+    /// </summary>
+    [RelayCommand]
+    private async Task InstallFromCardAsync(ContentProject project, CancellationToken ct = default)
+    {
+        if (_state.CurrentProfile is null)
+        {
+            _toasts.Warning("Нужен профиль", "Создайте игровой профиль в разделе «Играть».");
+            return;
+        }
+
+        SelectedProject = project;
+        await LoadVersionsForSelectionAsync(project).ConfigureAwait(true);
+
+        if (SelectedVersion is null)
+        {
+            _toasts.Warning("Нет подходящей версии",
+                $"Для профиля {_state.CurrentProfile.MinecraftVersion} · {_state.CurrentProfile.Loader} совместимых версий не нашлось.");
+            return;
+        }
+
+        await InstallAsync().ConfigureAwait(true);
+    }
+
+    /// <summary>Грузит список версий проекта (под текущий профиль) и выбирает свежайшую.</summary>
+    private async Task LoadVersionsForSelectionAsync(ContentProject project)
+    {
         Versions.Clear();
         IsBusy = true;
         try

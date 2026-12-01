@@ -1,18 +1,48 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:EHOT.Launcher.UI.ViewModels"
+             xmlns:conv="using:EHOT.Launcher.UI.Converters"
              x:Class="EHOT.Launcher.UI.Views.CatalogView"
              x:DataType="vm:CatalogViewModel">
 
-  <Grid RowDefinitions="Auto,*" RowSpacing="12">
-    <!-- Единый пункт рельса: типы контента переключаются на месте -->
-    <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="8">
-      <Button Classes="pill" Command="{Binding ShowModsCommand}" Content="Моды" />
-      <Button Classes="pill" Command="{Binding ShowModpacksCommand}" Content="Модпаки" />
-      <Button Classes="pill" Command="{Binding ShowResourcePacksCommand}" Content="Ресурспаки" />
-      <Button Classes="pill" Command="{Binding ShowShadersCommand}" Content="Шейдеры" />
-      <Button Classes="pill" Command="{Binding ShowDataPacksCommand}" Content="Датапаки" />
-    </StackPanel>
+  <UserControl.Resources>
+    <conv:StringEqualsConverter x:Key="StringEquals" />
+  </UserControl.Resources>
+
+  <Grid RowDefinitions="Auto,*" RowSpacing="14">
+    <!-- Единый раздел: типы контента переключаются сегментированным переключателем.
+         Активная вкладка подсвечена акцентным градиентом. -->
+    <Grid Grid.Row="0" ColumnDefinitions="Auto,*" ColumnSpacing="14">
+      <Border Background="{StaticResource SecondaryBrush}" BorderBrush="{StaticResource BorderSoftBrush}"
+              BorderThickness="1" CornerRadius="14" Padding="5"
+              HorizontalAlignment="Left" VerticalAlignment="Center">
+        <StackPanel Orientation="Horizontal" Spacing="4">
+          <Button Classes="cat-tab" Content="Моды"
+                  Classes.active="{Binding SelectedSection, Converter={StaticResource StringEquals}, ConverterParameter=mods}"
+                  Command="{Binding ShowModsCommand}" />
+          <Button Classes="cat-tab" Content="Модпаки"
+                  Classes.active="{Binding SelectedSection, Converter={StaticResource StringEquals}, ConverterParameter=modpacks}"
+                  Command="{Binding ShowModpacksCommand}" />
+          <Button Classes="cat-tab" Content="Ресурспаки"
+                  Classes.active="{Binding SelectedSection, Converter={StaticResource StringEquals}, ConverterParameter=resourcepacks}"
+                  Command="{Binding ShowResourcePacksCommand}" />
+          <Button Classes="cat-tab" Content="Шейдеры"
+                  Classes.active="{Binding SelectedSection, Converter={StaticResource StringEquals}, ConverterParameter=shaders}"
+                  Command="{Binding ShowShadersCommand}" />
+          <Button Classes="cat-tab" Content="Датапаки"
+                  Classes.active="{Binding SelectedSection, Converter={StaticResource StringEquals}, ConverterParameter=datapacks}"
+                  Command="{Binding ShowDataPacksCommand}" />
+        </StackPanel>
+      </Border>
+
+      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8"
+                  HorizontalAlignment="Right" VerticalAlignment="Center" Opacity="0.9">
+        <Path Data="{StaticResource IconRefresh}" Classes="icon" Width="13" Height="13"
+              VerticalAlignment="Center" Opacity="0.7" />
+        <TextBlock Text="Каталог Modrinth · в реальном времени" Classes="caption"
+                   VerticalAlignment="Center" />
+      </StackPanel>
+    </Grid>
 
     <ContentControl Grid.Row="1" Content="{Binding CurrentSection}" />
   </Grid>

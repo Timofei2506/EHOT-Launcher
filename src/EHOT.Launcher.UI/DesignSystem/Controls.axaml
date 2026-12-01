@@ -254,6 +254,53 @@
 
 
 
+  <!-- Переключатель вида («Установленное»): плоская таблетка, акцент при активности -->
+  <Style Selector="Button.toggle">
+    <Setter Property="Background" Value="#00000000" />
+    <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="999" />
+    <Setter Property="Padding" Value="13,8" />
+    <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+
+  <Style Selector="Button.toggle:pointerover">
+    <Setter Property="Background" Value="{StaticResource GlassSurfaceBrush}" />
+    <Setter Property="BorderBrush" Value="{StaticResource GlassBorderBrush}" />
+  </Style>
+
+  <Style Selector="Button.toggle.active">
+    <Setter Property="Background" Value="#1AF07832" />
+    <Setter Property="BorderBrush" Value="#59F07832" />
+    <Setter Property="Foreground" Value="{StaticResource AccentHotBrush}" />
+  </Style>
+
+  <!-- Вкладки каталога (Моды / Модпаки / Ресурспаки / Шейдеры / Датапаки):
+       сегментированный переключатель, активная — акцентный градиент -->
+  <Style Selector="Button.cat-tab">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="10" />
+    <Setter Property="Padding" Value="16,8" />
+    <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+    <Setter Property="FontSize" Value="13" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+
+  <Style Selector="Button.cat-tab:pointerover">
+    <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+    <Setter Property="Background" Value="#0DFFFFFF" />
+  </Style>
+
+  <Style Selector="Button.cat-tab.active">
+    <Setter Property="Background" Value="{StaticResource AccentGradient}" />
+    <Setter Property="Foreground" Value="#FFFFFF" />
+  </Style>
+
   <!-- ══════════════ Кнопки: классовые варианты ══════════════
        В разметке используются классы (.primary, .ghost, .danger, .icon),
        поэтому варианты заданы стилями, а не только ControlTheme по ключу. -->

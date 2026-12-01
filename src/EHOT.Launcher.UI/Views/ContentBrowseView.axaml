@@ -9,109 +9,149 @@
              x:Class="EHOT.Launcher.UI.Views.ContentBrowseView"
              x:DataType="vm:ContentBrowseViewModel">
 
-  <Grid RowDefinitions="Auto,Auto,Auto,*" RowSpacing="16">
+  <Grid RowDefinitions="Auto,Auto,Auto,*" RowSpacing="14">
 
-    <!-- ══════ Заголовок раздела + инструменты ══════ -->
-    <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
-      <StackPanel Spacing="4">
+    <!-- ══════ Заголовок раздела ══════ -->
+    <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+      <StackPanel Spacing="4" VerticalAlignment="Center">
         <TextBlock Text="{Binding Title}" Classes="h1" />
         <TextBlock Text="{Binding Subtitle}" Classes="body" />
       </StackPanel>
 
-      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-        <ComboBox ItemsSource="{Binding SortOptions}" SelectedIndex="{Binding SortIndex, Mode=TwoWay}"
-                  Width="196" ToolTip.Tip="Сортировка результатов" />
-        <Button Classes="ghost" Command="{Binding ToggleInstalledCommand}" ToolTip.Tip="Показать установленное">
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <Path Data="{StaticResource IconFolder}" Classes="icon" Width="15" Height="15" />
-            <TextBlock Text="Установленное" FontSize="12.5" VerticalAlignment="Center" />
-          </StackPanel>
-        </Button>
-      </StackPanel>
+      <!-- По какому профилю идёт поиск: версия и загрузчик -->
+      <Border Grid.Column="1" Classes="chip" VerticalAlignment="Center" Padding="11,6"
+              ToolTip.Tip="Каталог отфильтрован под версию и загрузчик текущего профиля">
+        <StackPanel Orientation="Horizontal" Spacing="7">
+          <Path Data="{StaticResource IconCube}" Classes="icon accent" Width="13" Height="13"
+                VerticalAlignment="Center" />
+          <TextBlock Text="{Binding ProfileContextLabel}" Classes="caption" FontSize="11"
+                     FontWeight="SemiBold" VerticalAlignment="Center" />
+        </StackPanel>
+      </Border>
+
+      <Button Grid.Column="2" Classes="toggle" VerticalAlignment="Center"
+              Classes.active="{Binding ShowInstalled}"
+              Command="{Binding ToggleInstalledCommand}" ToolTip.Tip="Показать установленное в профиле">
+        <StackPanel Orientation="Horizontal" Spacing="7">
+          <Path Data="{StaticResource IconFolder}" Classes="icon" Width="14" Height="14"
+                VerticalAlignment="Center" />
+          <TextBlock Text="Установленное" FontSize="12" VerticalAlignment="Center" />
+        </StackPanel>
+      </Button>
     </Grid>
 
     <!-- ══════ Поиск ══════ -->
-    <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="10">
-      <TextBox Text="{Binding Query, Mode=TwoWay}" PlaceholderText="Поиск: название, описание, тег" />
-      <Button Grid.Column="1" Classes="primary" MinWidth="118" Content="Найти"
+    <Grid Grid.Row="1" ColumnDefinitions="*,190,Auto" ColumnSpacing="10">
+      <Grid>
+        <TextBox Padding="40,9,40,9" FontSize="13.5"
+                 Text="{Binding Query, Mode=TwoWay}"
+                 PlaceholderText="Поиск: название, описание, тег…"
+                 KeyDown="OnSearchKeyDown" ToolTip.Tip="Введите запрос — результаты появятся сами; Enter — сразу" />
+        <Path Data="{StaticResource IconSearch}" Classes="icon" Width="16" Height="16"
+              Margin="14,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center"
+              IsHitTestVisible="False" />
+        <Button Classes="icon" Width="30" Height="30" Padding="0" Margin="0,0,5,0"
+                HorizontalAlignment="Right" VerticalAlignment="Center"
+                Command="{Binding ClearQueryCommand}" IsVisible="{Binding HasQuery}"
+                ToolTip.Tip="Очистить запрос">
+          <Path Data="{StaticResource IconClose}" Classes="icon" Width="12" Height="12" />
+        </Button>
+      </Grid>
+      <ComboBox Grid.Column="1" ItemsSource="{Binding SortOptions}" SelectedIndex="{Binding SortIndex, Mode=TwoWay}"
+                Height="40" VerticalAlignment="Center" ToolTip.Tip="Сортировка результатов" />
+      <Button Grid.Column="2" Classes="primary" MinWidth="118" Height="40" Content="Найти"
               Command="{Binding SearchCommand}" />
     </Grid>
 
-    <!-- ══════ Подбор модов оптимизации под этот компьютер ══════
-         Показываем только в разделе модов: рекомендации зависят от железа,
-         версии игры и загрузчика текущего профиля. -->
-    <Border Grid.Row="2" CornerRadius="16" Padding="18,16" Background="{StaticResource GlassCardBrush}"
-            BorderBrush="{StaticResource GlassBorderSoftBrush}" BorderThickness="1"
-            IsVisible="{Binding ShowOptimization}" Classes="glass-card">
-      <StackPanel Spacing="10">
-        <Grid ColumnDefinitions="*,Auto">
-          <StackPanel Spacing="3">
-            <TextBlock Text="Подобрать под этот компьютер" Classes="h2" />
-            <TextBlock Text="{Binding OptimizationSummary}" Classes="caption" TextWrapping="Wrap"
-                       IsVisible="{Binding HasOptimizationPlan}" />
-          </StackPanel>
-          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top">
-            <Button Classes="ghost" Content="Подобрать заново"
-                    Command="{Binding BuildOptimizationPlanCommand}"
-                    IsEnabled="{Binding IsOptimizationBusy, Converter={x:Static BoolConverters.Not}}" />
-            <Button Classes="primary" Content="Установить всё"
-                    Command="{Binding InstallOptimizationCommand}"
-                    IsVisible="{Binding HasOptimizationPlan}"
-                    IsEnabled="{Binding IsInstalling, Converter={x:Static BoolConverters.Not}}" />
-          </StackPanel>
+    <!-- ══════ Заметка провайдера + подбор под этот компьютер ══════ -->
+    <StackPanel Grid.Row="2" Spacing="10">
+
+      <Border Padding="12,10" CornerRadius="12" Background="{StaticResource GlassCardBrush}"
+              BorderBrush="{StaticResource GlassBorderSoftBrush}" BorderThickness="1" Classes="glass-card"
+              IsVisible="{Binding HasProviderNotice}">
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+          <Path Data="{StaticResource IconInfo}" Classes="icon blue" Width="15" Height="15" VerticalAlignment="Top" />
+          <TextBlock Grid.Column="1" Text="{Binding ProviderNotice}" FontSize="11.5" TextWrapping="Wrap"
+                     Foreground="{StaticResource TextSecondaryBrush}" />
         </Grid>
+      </Border>
 
-        <TextBlock Text="{Binding OptimizationStatus}" Classes="caption" TextWrapping="Wrap"
-                   IsVisible="{Binding !HasOptimizationPlan}" />
+      <!-- Показываем только в разделе модов: рекомендации зависят от железа,
+           версии игры и загрузчика текущего профиля. -->
+      <Border CornerRadius="16" Padding="18,16" Background="{StaticResource GlassCardBrush}"
+              BorderBrush="{StaticResource GlassBorderSoftBrush}" BorderThickness="1"
+              IsVisible="{Binding ShowOptimization}" Classes="glass-card">
+        <StackPanel Spacing="10">
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Spacing="3">
+              <TextBlock Text="Подобрать под этот компьютер" Classes="h2" />
+              <TextBlock Text="{Binding OptimizationSummary}" Classes="caption" TextWrapping="Wrap"
+                         IsVisible="{Binding HasOptimizationPlan}" />
+            </StackPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top">
+              <Button Classes="ghost" Content="Подобрать заново"
+                      Command="{Binding BuildOptimizationPlanCommand}"
+                      IsEnabled="{Binding IsOptimizationBusy, Converter={x:Static BoolConverters.Not}}" />
+              <Button Classes="primary" Content="Установить всё"
+                      Command="{Binding InstallOptimizationCommand}"
+                      IsVisible="{Binding HasOptimizationPlan}"
+                      IsEnabled="{Binding IsInstalling, Converter={x:Static BoolConverters.Not}}" />
+            </StackPanel>
+          </Grid>
 
-        <ItemsControl ItemsSource="{Binding Recommendations}" IsVisible="{Binding HasOptimizationPlan}">
-          <ItemsControl.ItemsPanel>
-            <ItemsPanelTemplate>
-              <WrapPanel Orientation="Horizontal" />
-            </ItemsPanelTemplate>
-          </ItemsControl.ItemsPanel>
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="opt:OptimizationRecommendation">
-              <Border CornerRadius="12" Padding="12,10" Margin="0,0,10,10" Background="{StaticResource GlassCardBrush}"
-                      BorderBrush="{StaticResource GlassBorderSoftBrush}" BorderThickness="1" Width="268" Classes="glass-card scale-hover">
-                <StackPanel Spacing="4">
-                  <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="12.5"
-                             Foreground="{StaticResource TextBrush}" />
-                  <TextBlock Text="{Binding Reason}" Classes="caption" FontSize="10.5" TextWrapping="Wrap" />
-                  <TextBlock Text="{Binding VersionLabel}" Classes="caption" FontSize="10" />
-                </StackPanel>
-              </Border>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
-      </StackPanel>
-    </Border>
+          <TextBlock Text="{Binding OptimizationStatus}" Classes="caption" TextWrapping="Wrap"
+                     IsVisible="{Binding !HasOptimizationPlan}" />
+
+          <ItemsControl ItemsSource="{Binding Recommendations}" IsVisible="{Binding HasOptimizationPlan}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <WrapPanel Orientation="Horizontal" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="opt:OptimizationRecommendation">
+                <Border CornerRadius="12" Padding="12,10" Margin="0,0,10,10" Background="{StaticResource GlassSurfaceBrush}"
+                        BorderBrush="{StaticResource GlassBorderSoftBrush}" BorderThickness="1" Width="268" Classes="glass-card">
+                  <StackPanel Spacing="4">
+                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="12.5"
+                               Foreground="{StaticResource TextBrush}" />
+                    <TextBlock Text="{Binding Reason}" Classes="caption" FontSize="10.5" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding VersionLabel}" Classes="caption" FontSize="10" />
+                  </StackPanel>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
+    </StackPanel>
 
     <!-- ══════ Результаты + детали ══════ -->
     <Grid Grid.Row="3" ColumnDefinitions="*,Auto" ColumnSpacing="16">
 
-      <Grid Grid.Column="0" RowDefinitions="Auto,Auto,*" RowSpacing="10">
+      <Grid Grid.Column="0" RowDefinitions="Auto,2,*,Auto" RowSpacing="8">
 
-        <Border Grid.Row="0" Padding="12,10" CornerRadius="12" Background="{StaticResource GlassCardBrush}"
-                BorderBrush="{StaticResource GlassBorderSoftBrush}" BorderThickness="1" Classes="glass-card"
-                IsVisible="{Binding HasProviderNotice}">
-          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
-            <Path Data="{StaticResource IconInfo}" Classes="icon blue" Width="15" Height="15" VerticalAlignment="Top" />
-            <TextBlock Grid.Column="1" Text="{Binding ProviderNotice}" FontSize="11.5" TextWrapping="Wrap"
-                       Foreground="{StaticResource TextSecondaryBrush}" />
-          </Grid>
-        </Border>
-
-        <Grid Grid.Row="1" ColumnDefinitions="*,Auto">
+        <!-- Строка мета: сколько найдено + обновить -->
+        <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
           <TextBlock Text="{Binding TotalHits, StringFormat='Найдено: {0}'}" Classes="caption"
+                     IsVisible="{Binding ShowInstalled, Converter={x:Static BoolConverters.Not}}"
                      VerticalAlignment="Center" />
-          <Button Grid.Column="1" Classes="ghost" Content="Загрузить ещё" FontSize="12" Padding="12,6"
-                  Command="{Binding LoadMoreCommand}" />
+          <TextBlock Text="Установлено в текущем профиле" Classes="caption"
+                     IsVisible="{Binding ShowInstalled}" VerticalAlignment="Center" />
+          <Button Grid.Column="1" Classes="icon" Command="{Binding SearchCommand}"
+                  ToolTip.Tip="Обновить результаты" VerticalAlignment="Center">
+            <Path Data="{StaticResource IconRefresh}" Classes="icon" Width="15" Height="15" />
+          </Button>
         </Grid>
+
+        <!-- Тонкий индикатор работы -->
+        <ProgressBar Grid.Row="1" IsIndeterminate="True" Height="2" MinWidth="40"
+                     Background="Transparent" Foreground="{StaticResource AccentBrush}"
+                     IsVisible="{Binding IsBusy}" />
 
         <!-- Результаты -->
         <ScrollViewer Grid.Row="2" IsVisible="{Binding ShowInstalled, Converter={x:Static BoolConverters.Not}}">
-          <StackPanel Spacing="2">
+          <Grid>
             <ItemsControl ItemsSource="{Binding Items}">
               <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate>
@@ -120,69 +160,89 @@
               </ItemsControl.ItemsPanel>
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:ContentCard">
-                  <Border Margin="0,0,12,12" CornerRadius="14" Padding="14"
+                  <Border Margin="0,0,12,12" CornerRadius="16" Padding="13"
                           Background="{StaticResource GlassCardBrush}" BorderBrush="{StaticResource GlassBorderSoftBrush}" BorderThickness="1"
                           Cursor="Hand" Classes="glass-card content-card">
-                    <Border.Transitions>
-                      <Transitions>
-                        <DoubleTransition Property="Opacity" Duration="0:0:0.3" />
-                        <DoubleTransition Property="TranslateTransform.Y" Duration="0:0:0.3" Easing="CubicEaseOut" />
-                      </Transitions>
-                    </Border.Transitions>
-                    <StackPanel Spacing="10">
+                    <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="8">
 
-                      <!-- Аватар проекта: настоящая иконка с CDN, пока грузится — первая буква названия -->
-                      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="11">
-                        <Border Width="52" Height="52" CornerRadius="13" Background="{StaticResource GlassSurfaceBrush}"
+                      <!-- Аватар проекта + название -->
+                      <Grid Grid.Row="0" ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                        <Border Width="56" Height="56" CornerRadius="14" Background="{StaticResource GlassSurfaceBrush}"
                                 BorderBrush="{StaticResource GlassBorderBrush}" BorderThickness="1" ClipToBounds="True">
                           <Panel>
                             <TextBlock Text="{Binding Initial}" FontWeight="Bold" FontSize="20"
                                        Foreground="{StaticResource AccentHotBrush}"
-                                       HorizontalAlignment="Center" VerticalAlignment="Center"
-                                       IsVisible="{Binding !HasIcon}" />
+                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
                             <controls:RemoteImage Url="{Binding IconUrl}"
-                                                  Stretch="Uniform" Width="46" Height="46"
+                                                  Stretch="Uniform" Width="48" Height="48"
+                                                  HorizontalAlignment="Center" VerticalAlignment="Center"
                                                   IsVisible="{Binding HasIcon}" />
                           </Panel>
                         </Border>
 
-                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
                           <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="13"
                                      Foreground="{StaticResource TextBrush}" TextTrimming="CharacterEllipsis"
                                      MaxLines="1" />
                           <TextBlock Text="{Binding Author}" Classes="caption" FontSize="11"
                                      TextTrimming="CharacterEllipsis" MaxLines="1" />
-                          <TextBlock Text="{Binding TypeLabel}" Classes="caption" FontSize="10"
+                          <TextBlock Text="{Binding TypeLabel}" FontSize="10"
                                      Foreground="{StaticResource AccentBlueBrush}" />
                         </StackPanel>
                       </Grid>
 
-                      <TextBlock Text="{Binding Description}" Classes="caption" TextWrapping="Wrap" MaxLines="3"
-                                 Height="48" TextTrimming="CharacterEllipsis" />
+                      <!-- Описание -->
+                      <TextBlock Grid.Row="1" Text="{Binding Description}" Classes="caption" TextWrapping="Wrap"
+                                 MaxLines="2" Height="34" TextTrimming="CharacterEllipsis" />
 
                       <!-- Метрики -->
-                      <Grid ColumnDefinitions="Auto,*">
+                      <Grid Grid.Row="2" ColumnDefinitions="Auto,*" VerticalAlignment="Center">
                         <StackPanel Orientation="Horizontal" Spacing="5">
-                          <Path Data="{StaticResource IconDownload}" Classes="icon" Width="13" Height="13" />
-                          <TextBlock Text="{Binding DownloadsLabel}" Classes="caption" FontSize="11" />
+                          <Path Data="{StaticResource IconDownload}" Classes="icon" Width="12" Height="12"
+                                VerticalAlignment="Center" />
+                          <TextBlock Text="{Binding DownloadsLabel}" Classes="caption" FontSize="11"
+                                     VerticalAlignment="Center" />
                         </StackPanel>
-                        <TextBlock Grid.Column="1" Text="{Binding CategoriesLabel}" Classes="caption" FontSize="11"
-                                   HorizontalAlignment="Right" TextTrimming="CharacterEllipsis" MaxLines="1" />
+                        <TextBlock Grid.Column="1" Text="{Binding CategoriesLabel}" Classes="caption" FontSize="10.5"
+                                   HorizontalAlignment="Right" TextAlignment="Right"
+                                   TextTrimming="CharacterEllipsis" MaxLines="1" VerticalAlignment="Center" />
                       </Grid>
 
-                      <Button Classes="pill" Content="Открыть" HorizontalAlignment="Stretch"
-                              Command="{Binding $parent[ItemsControl].((vm:ContentBrowseViewModel)DataContext).OpenProjectCommand}"
-                              CommandParameter="{Binding Project}" />
-                    </StackPanel>
+                      <!-- Действия: установить / открыть карточку -->
+                      <Grid Grid.Row="3" ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="0,2,0,0">
+                        <Button Grid.Column="0" Classes="primary" FontSize="12" Padding="10,8"
+                                Command="{Binding $parent[ItemsControl].((vm:ContentBrowseViewModel)DataContext).InstallFromCardCommand}"
+                                CommandParameter="{Binding Project}"
+                                ToolTip.Tip="Установить свежую совместимую версию в профиль">
+                          <StackPanel Orientation="Horizontal" Spacing="7" HorizontalAlignment="Center">
+                            <Path Data="{StaticResource IconDownload}" Classes="icon" Width="13" Height="13"
+                                  Stroke="White" VerticalAlignment="Center" />
+                            <TextBlock Text="Установить" FontSize="12" VerticalAlignment="Center" />
+                          </StackPanel>
+                        </Button>
+                        <Button Grid.Column="1" Classes="ghost" Padding="10,8" Width="38"
+                                Command="{Binding $parent[ItemsControl].((vm:ContentBrowseViewModel)DataContext).OpenProjectCommand}"
+                                CommandParameter="{Binding Project}"
+                                ToolTip.Tip="Описание и выбор версии">
+                          <Path Data="{StaticResource IconChevronRight}" Classes="icon" Width="14" Height="14" />
+                        </Button>
+                      </Grid>
+                    </Grid>
                   </Border>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
 
-            <TextBlock Text="Ничего не найдено. Измените запрос, версию игры или сортировку." Classes="caption"
-                       Margin="2,10,0,0"
-                       IsVisible="{Binding Items.Count, Converter={x:Static vm:TextConverters.IsZero}}" />
-          </StackPanel>
+            <!-- Пустое состояние -->
+            <StackPanel IsVisible="{Binding ShowEmptyState}" HorizontalAlignment="Center"
+                        VerticalAlignment="Center" Spacing="10" Margin="0,56,0,0">
+              <Path Data="{StaticResource IconSearch}" Classes="icon" Width="38" Height="38"
+                    Opacity="0.35" HorizontalAlignment="Center" />
+              <TextBlock Text="Ничего не найдено" Classes="h3" HorizontalAlignment="Center" />
+              <TextBlock Text="Попробуйте другое название, тег или сортировку." Classes="caption"
+                         HorizontalAlignment="Center" />
+            </StackPanel>
+          </Grid>
         </ScrollViewer>
 
         <!-- Установленное -->
@@ -190,15 +250,22 @@
           <ItemsControl ItemsSource="{Binding InstalledItems}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="storage:InstalledContent">
-                <Border CornerRadius="12" Margin="0,0,0,8" Padding="14" Background="{StaticResource GlassCardBrush}"
-                        BorderBrush="{StaticResource GlassBorderSoftBrush}" BorderThickness="1" Classes="glass-card scale-hover">
-                  <Grid ColumnDefinitions="*,Auto">
-                    <StackPanel Spacing="2">
+                <Border CornerRadius="14" Margin="0,0,0,8" Padding="12,11" Background="{StaticResource GlassCardBrush}"
+                        BorderBrush="{StaticResource GlassBorderSoftBrush}" BorderThickness="1" Classes="glass-card">
+                  <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                    <Border Width="40" Height="40" CornerRadius="11" Background="{StaticResource AccentSoftBrush}"
+                            VerticalAlignment="Center">
+                      <Path Data="{StaticResource IconCube}" Width="18" Height="18" Stretch="Uniform"
+                            Stroke="{StaticResource AccentHotBrush}" StrokeThickness="1.6"
+                            StrokeLineCap="Round" StrokeJoin="Round" Fill="Transparent"
+                            HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
                       <TextBlock Text="{Binding ProjectTitle}" FontWeight="SemiBold" FontSize="13"
-                                 Foreground="{StaticResource TextBrush}" />
-                      <TextBlock Text="{Binding FileName}" Classes="caption" />
+                                 Foreground="{StaticResource TextBrush}" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Text="{Binding FileName}" Classes="caption" TextTrimming="CharacterEllipsis" />
                     </StackPanel>
-                    <Button Grid.Column="1" Classes="danger" Padding="12,5" FontSize="11.5" Content="Удалить"
+                    <Button Grid.Column="2" Classes="danger" Padding="12,6" FontSize="11.5" Content="Удалить"
                             VerticalAlignment="Center"
                             Command="{Binding $parent[ItemsControl].((vm:ContentBrowseViewModel)DataContext).RemoveCommand}"
                             CommandParameter="{Binding}" />
@@ -208,35 +275,47 @@
             </ItemsControl.ItemTemplate>
           </ItemsControl>
         </ScrollViewer>
+
+        <!-- Загрузить ещё: внизу, во всю ширину -->
+        <Button Grid.Row="3" Classes="ghost" HorizontalAlignment="Stretch"
+                Content="Загрузить ещё" FontSize="12.5" Padding="12,9"
+                IsVisible="{Binding Items.Count, Converter={x:Static vm:TextConverters.IsPositive}}"
+                IsEnabled="{Binding IsBusy, Converter={x:Static BoolConverters.Not}}"
+                Command="{Binding LoadMoreCommand}" />
       </Grid>
 
       <!-- ══════ Детали проекта ══════ -->
-      <Border Grid.Column="1" Width="332" CornerRadius="16" Padding="16" Background="{StaticResource GlassCardBrush}"
+      <Border Grid.Column="1" Width="336" CornerRadius="16" Padding="16" Background="{StaticResource GlassCardBrush}"
               BorderBrush="{StaticResource GlassBorderSoftBrush}" BorderThickness="1" Classes="glass-card"
               IsVisible="{Binding SelectedProject, Converter={x:Static ObjectConverters.IsNotNull}}">
-            <Border.Transitions>
-              <Transitions>
-                <DoubleTransition Property="Opacity" Duration="0:0:0.3" />
-                <DoubleTransition Property="TranslateTransform.X" Duration="0:0:0.3" Easing="CubicEaseOut" />
-              </Transitions>
-            </Border.Transitions>
         <ScrollViewer>
           <StackPanel Spacing="12">
 
-            <StackPanel Orientation="Horizontal" Spacing="10">
-              <Border Width="44" Height="44" CornerRadius="12" Background="#2A211B">
-                <TextBlock Text="{Binding SelectedProject.Title, Converter={x:Static vm:TextConverters.FirstLetter}}"
-                           FontWeight="Bold" FontSize="17" Foreground="{StaticResource AccentHotBrush}"
-                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+            <!-- Шапка: иконка, название, закрыть -->
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="11">
+              <Border Width="52" Height="52" CornerRadius="13" Background="{StaticResource GlassSurfaceBrush}"
+                      BorderBrush="{StaticResource GlassBorderBrush}" BorderThickness="1" ClipToBounds="True">
+                <Panel>
+                  <TextBlock Text="{Binding SelectedProject.Title, Converter={x:Static vm:TextConverters.FirstLetter}}"
+                             FontWeight="Bold" FontSize="19" Foreground="{StaticResource AccentHotBrush}"
+                             HorizontalAlignment="Center" VerticalAlignment="Center" />
+                  <controls:RemoteImage Url="{Binding SelectedProject.IconUrl}"
+                                        Stretch="Uniform" Width="44" Height="44"
+                                        HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Panel>
               </Border>
-              <StackPanel VerticalAlignment="Center" Spacing="3">
-                <TextBlock Text="{Binding SelectedProject.Title}" Classes="h2" TextWrapping="Wrap" MaxWidth="230" />
+              <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                <TextBlock Text="{Binding SelectedProject.Title}" Classes="h3" TextWrapping="Wrap" MaxLines="2" />
                 <TextBlock Text="{Binding SelectedProject.Author, FallbackValue='автор не указан'}" Classes="caption" />
               </StackPanel>
-            </StackPanel>
+              <Button Grid.Column="2" Classes="icon" VerticalAlignment="Center" Padding="8"
+                      Command="{Binding CloseProjectCommand}" ToolTip.Tip="Закрыть панель">
+                <Path Data="{StaticResource IconClose}" Classes="icon" Width="13" Height="13" />
+              </Button>
+            </Grid>
 
             <TextBlock Text="{Binding SelectedProject.Description}" Classes="body" TextWrapping="Wrap"
-                       MaxHeight="140" />
+                       MaxHeight="132" />
 
             <StackPanel Orientation="Horizontal" Spacing="6">
               <Border Classes="chip" Padding="9,3">
@@ -253,7 +332,7 @@
 
             <TextBlock Text="Версии" Classes="h3" />
             <ListBox ItemsSource="{Binding Versions}" SelectedItem="{Binding SelectedVersion, Mode=TwoWay}"
-                     MaxHeight="200" Background="Transparent" BorderThickness="0">
+                     MaxHeight="190" Background="Transparent" BorderThickness="0">
               <ListBox.ItemTemplate>
                 <DataTemplate x:DataType="content:ContentVersion">
                   <StackPanel Spacing="1" Margin="2,4">
@@ -266,8 +345,15 @@
               </ListBox.ItemTemplate>
             </ListBox>
 
-            <Button Classes="primary" Content="Установить в профиль" HorizontalAlignment="Stretch"
-                    Command="{Binding InstallCommand}" />
+            <Button Classes="primary" HorizontalAlignment="Stretch" Padding="14,11"
+                    Command="{Binding InstallCommand}">
+              <StackPanel Orientation="Horizontal" Spacing="9" HorizontalAlignment="Center">
+                <Path Data="{StaticResource IconDownload}" Classes="icon" Width="15" Height="15"
+                      Stroke="White" VerticalAlignment="Center" />
+                <TextBlock Text="Установить в профиль" FontSize="13" FontWeight="SemiBold"
+                           VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
 
             <StackPanel IsVisible="{Binding IsInstalling}" Spacing="6">
               <TextBlock Text="{Binding InstallStage}" Classes="caption" />
