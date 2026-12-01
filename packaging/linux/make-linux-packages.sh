@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Собирает Linux-артефакты: .tar.gz (переносимый архив) и .deb (Ubuntu/Debian).
 # Использование: packaging/linux/make-linux-packages.sh <publish-dir> <версия> <arch> <куда-положить>
-# Пример:        packaging/linux/make-linux-packages.sh artifacts/linux-x64 0.8.1 x64 artifacts/installers
+# Пример:        packaging/linux/make-linux-packages.sh artifacts/linux-x64 0.8.2 x64 artifacts/installers
 set -euo pipefail
 
 SRC="${1:?укажите папку publish}"
