@@ -26,3 +26,6 @@ coverage/
 .vercel
 .env*
 assets-src/
+
+# Gradle / Fabric Loom
+.gradle/

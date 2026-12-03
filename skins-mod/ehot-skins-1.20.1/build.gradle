@@ -1,0 +1,5 @@
+base {
+    // Стабильное имя артефакта: лаунчер скачивает jar по фиксированному URL
+    // (releases/download/v<launcher>/ehot-skins-mc<mc>.jar), версия — только внутри мода.
+    archivesName = "ehot-skins-mc${project.minecraft_version}"
+}

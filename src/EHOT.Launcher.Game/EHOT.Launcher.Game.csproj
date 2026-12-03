@@ -11,4 +11,8 @@
   <ItemGroup>
     <InternalsVisibleTo Include="EHOT.Launcher.Tests" />
   </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Assets\ehot-skins\ehot-skins-mc1.20.1.jar" LogicalName="EHOT.Launcher.Game.Assets.ehot-skins.ehot-skins-mc1.20.1.jar" />
+    <EmbeddedResource Include="Assets\ehot-skins\ehot-skins-mc1.21.1.jar" LogicalName="EHOT.Launcher.Game.Assets.ehot-skins.ehot-skins-mc1.21.1.jar" />
+  </ItemGroup>
 </Project>

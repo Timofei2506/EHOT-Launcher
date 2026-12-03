@@ -1,0 +1,47 @@
+// Корневой скрипт: общие настройки подпроектов версий Minecraft.
+plugins {
+    id 'fabric-loom' version '1.13.6' apply false
+}
+
+subprojects {
+    apply plugin: 'fabric-loom'
+
+    group = 'dev.ehot.skins'
+    version = rootProject.mod_version
+
+    repositories {
+        mavenCentral()
+    }
+
+    dependencies {
+        minecraft "com.mojang:minecraft:${project.minecraft_version}"
+        mappings "net.fabricmc:yarn:${project.yarn_mappings}:v2"
+        modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+        modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+    }
+
+    processResources {
+        inputs.property 'version', project.version
+        filesMatching('fabric.mod.json') {
+            expand version: project.version, minecraft_version: project.minecraft_version
+        }
+    }
+
+    // Общий код (конфиг, сетевой резолвер, кэш) — один исходник на обе версии игры.
+    sourceSets {
+        main {
+            java {
+                srcDir '../common/src/main/java'
+            }
+        }
+    }
+
+    tasks.withType(JavaCompile).configureEach {
+        options.encoding = 'UTF-8'
+        options.release = project.java_release.toString().toInteger()
+    }
+
+    java {
+        withSourcesJar()
+    }
+}
