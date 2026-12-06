@@ -44,14 +44,24 @@ public interface IMinecraftVersionService
 public sealed class MinecraftVersionService(
     IHttpService http,
     IPlatformInfo platform,
-    ILogService log) : IMinecraftVersionService
+    ILogService log,
+    IAppPaths paths) : IMinecraftVersionService
 {
     public const string ManifestUrl = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json";
     private static readonly TimeSpan ManifestTtl = TimeSpan.FromHours(6);
 
+    /// <summary>Сколько ждём очередь на манифест. Вечно ждать нельзя: один зависший запрос раньше блокировал все экраны.</summary>
+    private static readonly TimeSpan GateTimeout = TimeSpan.FromSeconds(5);
+
+    /// <summary>Жёсткий потолок получения манифеста (официальный источник + зеркало).</summary>
+    private static readonly TimeSpan FetchTimeout = TimeSpan.FromSeconds(40);
+
     private static readonly SemaphoreSlim Gate = new(1, 1);
     private static VersionManifestDto? _cached;
     private static DateTimeOffset _cachedAt;
+
+    /// <summary>Кэш манифеста на диске: список версий виден даже без сети и не грузится по 30 секунд каждый раз.</summary>
+    private string ManifestCachePath => Path.Combine(paths.CacheDirectory, "version_manifest_v2.json");
 
     /// <summary>Манифест сначала с официального Mojang, при недоступности — с зеркала BMCLAPI.</summary>
     private async Task<VersionManifestDto?> FetchManifestAsync(CancellationToken ct)
@@ -82,7 +92,28 @@ public sealed class MinecraftVersionService(
 
     public async Task<OperationResult<VersionManifestDto>> GetManifestAsync(bool forceRefresh = false, CancellationToken ct = default)
     {
-        await Gate.WaitAsync(ct).ConfigureAwait(false);
+        // Очередь ограничена по времени. Раньше Gate.WaitAsync(ct) ждал вечно: если первый запрос
+        // зависал, все остальные вызовы (главный экран, загрузчики, установка) вставали за ним —
+        // пользователь видел бесконечную загрузку и некликабельный список версий.
+        bool gateTaken;
+        try
+        {
+            gateTaken = await Gate.WaitAsync(GateTimeout, ct).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+
+        if (!gateTaken)
+        {
+            var busy = _cached ?? await ReadDiskCacheAsync(ct).ConfigureAwait(false);
+            return busy is not null
+                ? OperationResult<VersionManifestDto>.Ok(busy)
+                : OperationResult<VersionManifestDto>.Fail(ErrorCode.Timeout,
+                    "Список версий уже загружается — попробуйте ещё раз через пару секунд.");
+        }
+
         try
         {
             if (!forceRefresh && _cached is not null && DateTimeOffset.UtcNow - _cachedAt < ManifestTtl)
@@ -90,25 +121,34 @@ public sealed class MinecraftVersionService(
                 return OperationResult<VersionManifestDto>.Ok(_cached);
             }
 
-            var manifest = await FetchManifestAsync(ct).ConfigureAwait(false);
+            var manifest = await FetchManifestBoundedAsync(ct).ConfigureAwait(false);
             if (manifest is null || manifest.Versions.Count == 0)
             {
-                return _cached is not null
-                    ? OperationResult<VersionManifestDto>.Ok(_cached) // используем устаревший кэш вместо ошибки
-                    : OperationResult<VersionManifestDto>.Fail(ErrorCode.Network, "Не удалось получить список версий Minecraft. Проверьте соединение.");
+                var stale = _cached ?? await ReadDiskCacheAsync(ct).ConfigureAwait(false);
+                if (stale is not null)
+                {
+                    _cached = stale;
+                    log.Warn("Minecraft", "Манифест недоступен — показываем сохранённый список версий.");
+                    return OperationResult<VersionManifestDto>.Ok(stale); // используем устаревший кэш вместо ошибки
+                }
+
+                return OperationResult<VersionManifestDto>.Fail(ErrorCode.Network, "Не удалось получить список версий Minecraft. Проверьте соединение.");
             }
 
             _cached = manifest;
             _cachedAt = DateTimeOffset.UtcNow;
+            await WriteDiskCacheAsync(manifest, ct).ConfigureAwait(false);
             log.Info("Minecraft", $"Манифест версий: {manifest.Versions.Count} версий, release={manifest.Latest?.Release}");
             return OperationResult<VersionManifestDto>.Ok(manifest);
         }
         catch (Exception ex)
         {
-            if (_cached is not null)
+            var stale = _cached ?? await ReadDiskCacheAsync(CancellationToken.None).ConfigureAwait(false);
+            if (stale is not null)
             {
+                _cached = stale;
                 log.Warn("Minecraft", "Манифест недоступен, используется кэш.", ex);
-                return OperationResult<VersionManifestDto>.Ok(_cached);
+                return OperationResult<VersionManifestDto>.Ok(stale);
             }
 
             return OperationResult<VersionManifestDto>.FromException(ex, ErrorCode.Network);
@@ -116,6 +156,65 @@ public sealed class MinecraftVersionService(
         finally
         {
             Gate.Release();
+        }
+    }
+
+    /// <summary>
+    /// Получение манифеста с жёстким потолком по времени: даже если HTTP-слой поведёт себя неожиданно,
+    /// экран загрузки не останется висеть — вернём null и перейдём на кэш/ошибку.
+    /// </summary>
+    private async Task<VersionManifestDto?> FetchManifestBoundedAsync(CancellationToken ct)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(FetchTimeout);
+        try
+        {
+            return await FetchManifestAsync(timeout.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            log.Warn("Minecraft", $"Манифест версий не получен за {FetchTimeout.TotalSeconds:0} с.");
+            return null;
+        }
+        catch (Exception ex)
+        {
+            log.Warn("Minecraft", "Манифест версий не получен.", ex);
+            return null;
+        }
+    }
+
+    private async Task<VersionManifestDto?> ReadDiskCacheAsync(CancellationToken ct)
+    {
+        try
+        {
+            if (!File.Exists(ManifestCachePath))
+            {
+                return null;
+            }
+
+            var json = await File.ReadAllTextAsync(ManifestCachePath, ct).ConfigureAwait(false);
+            var dto = JsonSerializer.Deserialize<VersionManifestDto>(json, JsonDefaults.External);
+            return dto is { Versions.Count: > 0 } ? dto : null;
+        }
+        catch (Exception ex)
+        {
+            log.Warn("Minecraft", "Кэш манифеста на диске прочитать не удалось.", ex);
+            return null;
+        }
+    }
+
+    private async Task WriteDiskCacheAsync(VersionManifestDto manifest, CancellationToken ct)
+    {
+        try
+        {
+            Directory.CreateDirectory(paths.CacheDirectory);
+            var json = JsonSerializer.Serialize(manifest, JsonDefaults.External);
+            await File.WriteAllTextAsync(ManifestCachePath, json, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            // Кэш на диске — удобство, не обязательство: без него всё работает как раньше.
+            log.Warn("Minecraft", "Кэш манифеста не сохранён.", ex);
         }
     }
 

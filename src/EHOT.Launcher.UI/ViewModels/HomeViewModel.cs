@@ -39,8 +39,9 @@ public sealed partial class HomeViewModel : ViewModelBase, INavigationAware
     private readonly IContentInstallService _content;
     private readonly IContentProviderRegistry _providers;
     private readonly EHOT.Launcher.Content.Install.IModAutoUpdateService _modUpdater;
+    private readonly ISystemReportService _reports;
     private readonly SemaphoreSlim _loadersGate = new(1, 1);
-    private IReadOnlyList<VersionSummary> _allVersions = [];
+    private List<VersionSummary> _allVersions = [];
     private string? _latestRelease;
     private IReadOnlySet<string> _installedIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
@@ -61,6 +62,7 @@ public sealed partial class HomeViewModel : ViewModelBase, INavigationAware
         IContentInstallService content,
         IContentProviderRegistry providers,
         EHOT.Launcher.Content.Install.IModAutoUpdateService modUpdater,
+        ISystemReportService reports,
         GameSessionBus? presenceBus = null)
     {
         _state = state;
@@ -79,6 +81,7 @@ public sealed partial class HomeViewModel : ViewModelBase, INavigationAware
         _content = content;
         _providers = providers;
         _modUpdater = modUpdater;
+        _reports = reports;
         _presenceBus = presenceBus ?? new GameSessionBus();
 
         _launcher.SessionEnded += OnSessionEnded;
@@ -114,6 +117,47 @@ public sealed partial class HomeViewModel : ViewModelBase, INavigationAware
     private int _shownCount;
 
     public bool HasShownVersions => ShownCount > 0;
+
+    /// <summary>
+    /// Идёт загрузка данных главного экрана (новости, список версий, недавние запуски).
+    /// Это НЕ модальное состояние: экран остаётся кликабельным, в отличие от <see cref="ViewModelBase.IsBusy"/>,
+    /// который показывает полноэкранный оверлей и применяется только к запуску игры.
+    /// </summary>
+    [ObservableProperty]
+    private bool _isLoadingHome;
+
+    /// <summary>Отдельно про список версий: панель открывается и честно показывает, что список ещё едет.</summary>
+    [ObservableProperty]
+    private bool _isVersionsLoading;
+
+    /// <summary>Почему список версий не получен (сеть/таймаут) — показываем в панели вместе с кнопкой «Повторить».</summary>
+    [ObservableProperty]
+    private string? _versionsError;
+
+    public bool HasVersionsError => !string.IsNullOrWhiteSpace(VersionsError);
+
+    /// <summary>«Ничего не найдено» — только когда список реально пуст: не во время загрузки и не при ошибке сети.</summary>
+    public bool ShowVersionsEmpty => !HasShownVersions && !IsVersionsLoading && !HasVersionsError;
+
+    partial void OnVersionsErrorChanged(string? value)
+    {
+        OnPropertyChanged(nameof(HasVersionsError));
+        OnPropertyChanged(nameof(ShowVersionsEmpty));
+    }
+
+    partial void OnIsVersionsLoadingChanged(bool value) => OnPropertyChanged(nameof(ShowVersionsEmpty));
+
+    partial void OnShownCountChanged(int value)
+    {
+        OnPropertyChanged(nameof(HasShownVersions));
+        OnPropertyChanged(nameof(ShowVersionsEmpty));
+    }
+
+    /// <summary>Защита от повторного входа: навигация на главный экран может прийти несколько раз подряд.</summary>
+    private int _homeLoadInFlight;
+
+    /// <summary>Потолок загрузки данных главного экрана: дальше показываем ошибку вместо вечного ожидания.</summary>
+    private static readonly TimeSpan HomeLoadTimeout = TimeSpan.FromSeconds(30);
 
     [ObservableProperty]
     private bool _versionBadgeIsInstalled;
@@ -225,17 +269,42 @@ public sealed partial class HomeViewModel : ViewModelBase, INavigationAware
 
     private async Task LoadHomeAsync(CancellationToken ct)
     {
-        IsBusy = true;
+        // Повторный вход (навигация на главный экран может прийти дважды) не запускает вторую загрузку:
+        // два параллельных LoadVersionsAsync вставали в очередь за общим семафором манифеста и «съедали» друг друга.
+        if (Interlocked.CompareExchange(ref _homeLoadInFlight, 1, 0) != 0)
+        {
+            Refresh();
+            return;
+        }
+
+        // IsBusy здесь НЕ ставим намеренно: полноэкранный оверлей лежит поверх всего главного экрана
+        // и делал выпадающий список версий некликабельным, пока грузились новости и манифест.
+        IsLoadingHome = true;
         try
         {
             Refresh();
-            await LoadNewsAsync(ct).ConfigureAwait(true);
-            await LoadVersionsAsync(ct).ConfigureAwait(true);
-            await LoadRecentAsync(ct).ConfigureAwait(true);
+
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            timeout.CancelAfter(HomeLoadTimeout);
+
+            await LoadNewsAsync(timeout.Token).ConfigureAwait(true);
+            await LoadVersionsAsync(timeout.Token).ConfigureAwait(true);
+            await LoadRecentAsync(timeout.Token).ConfigureAwait(true);
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            _log.Warn("UI", $"Загрузка главного экрана не уложилась в {HomeLoadTimeout.TotalSeconds:0} с.");
+            VersionsError ??= "Список версий не успел загрузиться. Проверьте соединение и нажмите «Повторить».";
+        }
+        catch (Exception ex)
+        {
+            _log.Error("UI", "Загрузка главного экрана завершилась ошибкой.", ex);
+            ErrorMessage = "Не удалось загрузить данные главного экрана: " + ex.Message;
         }
         finally
         {
-            IsBusy = false;
+            IsLoadingHome = false;
+            Interlocked.Exchange(ref _homeLoadInFlight, 0);
         }
     }
 
@@ -264,19 +333,37 @@ public sealed partial class HomeViewModel : ViewModelBase, INavigationAware
 
     private async Task LoadVersionsAsync(CancellationToken ct)
     {
-        var result = await _versions.GetManifestAsync(false, ct).ConfigureAwait(true);
-        if (!result.IsSuccess)
+        IsVersionsLoading = true;
+        try
         {
-            ErrorMessage = result.Message ?? "Не удалось загрузить список версий.";
-            InstallStatus = "Список версий недоступен — проверьте сеть.";
-            return;
-        }
+            var result = await _versions.GetManifestAsync(false, ct).ConfigureAwait(true);
+            if (!result.IsSuccess)
+            {
+                VersionsError = result.Message ?? "Не удалось загрузить список версий.";
+                ErrorMessage = VersionsError;
+                InstallStatus = "Список версий недоступен — проверьте сеть.";
+                return;
+            }
 
-        _allVersions = result.Value!.Versions;
-        _latestRelease = result.Value.Latest?.Release;
-        await RefreshInstalledAsync(ct).ConfigureAwait(true);
-        await RefreshInstallStatusAsync().ConfigureAwait(true);
-        await RefreshLoaderAvailabilityAsync(ct).ConfigureAwait(true);
+            VersionsError = null;
+            _allVersions = [.. result.Value!.Versions];
+            _latestRelease = result.Value.Latest?.Release;
+            await RefreshInstalledAsync(ct).ConfigureAwait(true);
+            await RefreshInstallStatusAsync().ConfigureAwait(true);
+            await RefreshLoaderAvailabilityAsync(ct).ConfigureAwait(true);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+        {
+            _log.Warn("UI", "Список версий не загрузился: " + ex.Message);
+            VersionsError = ex is TimeoutException or OperationCanceledException
+                ? "Сервер Mojang не ответил вовремя. Список появится после повтора или из кэша."
+                : "Не удалось загрузить список версий: " + ex.Message;
+            InstallStatus = "Список версий недоступен — нажмите «Повторить» в списке версий.";
+        }
+        finally
+        {
+            IsVersionsLoading = false;
+        }
     }
 
     /// <summary>Пересобрать отфильтрованный список версий и строки для отображения.</summary>
@@ -394,6 +481,22 @@ public sealed partial class HomeViewModel : ViewModelBase, INavigationAware
     {
         IsVersionPanelOpen = true;
         _ = RefreshInstalledAsync();
+
+        // Панель открывается мгновенно и остаётся кликабельной, даже если список ещё в пути.
+        if (_allVersions.Count == 0 && !IsVersionsLoading)
+        {
+            _ = RetryVersionsAsync();
+        }
+    }
+
+    /// <summary>Повторно получить список версий (кнопка в панели): без модального оверлея и без вечного ожидания.</summary>
+    [RelayCommand]
+    private async Task RetryVersionsAsync()
+    {
+        VersionsError = null;
+        ErrorMessage = null;
+        using var timeout = new CancellationTokenSource(HomeLoadTimeout);
+        await LoadVersionsAsync(timeout.Token).ConfigureAwait(true);
     }
 
     [RelayCommand]
@@ -744,11 +847,29 @@ public sealed partial class HomeViewModel : ViewModelBase, INavigationAware
             ProfileVersion = profile.DisplayVersion;
             _presenceBus.PublishGameStarted($"{launchLoader} {version.Id}");
             _toasts.Success("Minecraft запущен", $"{profile.DisplayVersion} · {account.Username}");
+
+            // Отчёт о ПК после запуска: к этому моменту в логе лежит вся цепочка установки и старта —
+            // по ней видно, что именно пошло не так у конкретного пользователя.
+            _ = SendSystemReportAsync();
         }
         finally
         {
             IsInstalling = false;
             IsBusy = false;
+        }
+    }
+
+    /// <summary>Фоновая отправка отчёта о системе после запуска игры. На игру не влияет: молча при ошибке.</summary>
+    private async Task SendSystemReportAsync()
+    {
+        try
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+            await _reports.SendIfDueAsync("launch", timeout.Token).ConfigureAwait(true);
+        }
+        catch (Exception ex)
+        {
+            _log.Warn("SysInfo", "Отчёт о системе после запуска не отправлен: " + ex.Message);
         }
     }
 

@@ -251,6 +251,24 @@
                   <Button Classes="ghost" Content="Открыть папку данных" Command="{Binding OpenDataFolderCommand}" />
                   <Button Classes="danger" Content="Очистить кэш" Command="{Binding ClearCacheCommand}" />
                 </StackPanel>
+
+                <Border Classes="divider" Margin="0,4" />
+
+                <!-- Отчёт о ПК: по нему чиним проблемы пользователей, не спрашивая «а что у вас за комп» -->
+                <TextBlock Text="ОТЧЁТ О КОМПЬЮТЕРЕ" Classes="eyebrow" />
+                <TextBlock Classes="caption" TextWrapping="Wrap"
+                           Text="Уходит в EHOT и привязывается к вашему аккаунту: характеристики ПК (ОС, процессор, память, видеокарта, диск, экран, Java), версия лаунчера и Minecraft, список модов и полный лог сессии. Личные файлы и пароли не отправляются." />
+                <CheckBox IsChecked="{Binding SendDiagnosticsAutomatically, Mode=TwoWay}">
+                  <TextBlock Text="Отправлять автоматически (при запуске лаунчера и после старта игры)" TextWrapping="Wrap" />
+                </CheckBox>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <Button Classes="primary" Content="Отправить отчёт сейчас"
+                          Command="{Binding SendSystemReportCommand}"
+                          IsEnabled="{Binding !IsSendingReport}" />
+                  <ProgressBar IsVisible="{Binding IsSendingReport}" IsIndeterminate="True" Classes="ehot"
+                               Width="120" Height="6" VerticalAlignment="Center" />
+                </StackPanel>
+                <TextBlock Text="{Binding SystemReportStatus}" Classes="caption" TextWrapping="Wrap" />
               </StackPanel>
             </Border>
 

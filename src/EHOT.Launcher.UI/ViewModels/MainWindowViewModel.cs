@@ -17,6 +17,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     private readonly ILogService _log;
     private readonly Core.Downloads.IDownloadManager _downloads;
     private readonly PresenceReporter _presence;
+    private readonly ISystemReportService _reports;
 
     public MainWindowViewModel(
         INavigationService navigation,
@@ -25,7 +26,8 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         ILogService log,
         UpdateViewModel updates,
         Core.Downloads.IDownloadManager downloads,
-        PresenceReporter presence)
+        PresenceReporter presence,
+        ISystemReportService reports)
     {
         _navigation = navigation;
         _state = state;
@@ -33,6 +35,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         _log = log;
         _downloads = downloads;
         _presence = presence;
+        _reports = reports;
         Updates = updates;
 
         NavigationItems = new ObservableCollection<NavigationItemViewModel>(
@@ -93,6 +96,9 @@ public sealed partial class MainWindowViewModel : ViewModelBase
             {
                 await Updates.CheckCommand.ExecuteAsync(null).ConfigureAwait(true);
             }
+
+            // Отчёт о ПК — в самом конце старта и в фоне: экран уже показан, на скорость не влияет.
+            _ = SendSystemReportAsync();
         }
         catch (Exception ex)
         {
@@ -102,6 +108,23 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         finally
         {
             IsBusy = false;
+        }
+    }
+
+    /// <summary>
+    /// Фоновая отправка характеристик ПК. Никогда не блокирует старт и не показывает ошибок:
+    /// если пользователь не вошёл в EHOT или сеть недоступна, просто ничего не уходит.
+    /// </summary>
+    private async Task SendSystemReportAsync()
+    {
+        try
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+            await _reports.SendIfDueAsync("auto", timeout.Token).ConfigureAwait(true);
+        }
+        catch (Exception ex)
+        {
+            _log.Warn("SysInfo", "Отчёт о системе при старте не отправлен: " + ex.Message);
         }
     }
 

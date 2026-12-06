@@ -23,6 +23,7 @@ public sealed partial class SettingsViewModel : ViewModelBase
     private readonly IToastService _toasts;
     private readonly UpdateViewModel _updates;
     private readonly INavigationService _navigation;
+    private readonly ISystemReportService _reports;
 
     public SettingsViewModel(
         IAppState state,
@@ -33,9 +34,11 @@ public sealed partial class SettingsViewModel : ViewModelBase
         ILogService log,
         IToastService toasts,
         UpdateViewModel updates,
-        INavigationService navigation)
+        INavigationService navigation,
+        ISystemReportService reports)
     {
         _navigation = navigation;
+        _reports = reports;
         _state = state;
         _paths = paths;
         _platform = platform;
@@ -67,6 +70,9 @@ public sealed partial class SettingsViewModel : ViewModelBase
         ControlPlaneUrl = settings.ControlPlaneUrl;
         PreferDirect = settings.PreferDirectConnection;
         AllowRelay = settings.AllowRelay;
+        _sendDiagnosticsAutomatically = settings.SendDiagnosticsAutomatically;
+        OnPropertyChanged(nameof(SendDiagnosticsAutomatically));
+        SystemReportStatus = DescribeLastReport();
     }
 
     public ObservableCollection<JavaRuntime> JavaRuntimes { get; } = [];
@@ -141,6 +147,72 @@ public sealed partial class SettingsViewModel : ViewModelBase
     [ObservableProperty]
     private string _logPath = string.Empty;
 
+    /// <summary>Автоотправка характеристик ПК и лога в EHOT (привязывается к uuid игрока).</summary>
+    [ObservableProperty]
+    private bool _sendDiagnosticsAutomatically = true;
+
+    [ObservableProperty]
+    private string _systemReportStatus = string.Empty;
+
+    [ObservableProperty]
+    private bool _isSendingReport;
+
+    /// <summary>Переключатель сохраняем сразу: диагностика не должна зависеть от кнопки «Сохранить».</summary>
+    partial void OnSendDiagnosticsAutomaticallyChanged(bool value)
+    {
+        _ = PersistDiagnosticsAsync(value);
+    }
+
+    private async Task PersistDiagnosticsAsync(bool value)
+    {
+        try
+        {
+            await _state.SaveSettingsAsync(_state.Settings with { SendDiagnosticsAutomatically = value }).ConfigureAwait(true);
+            SystemReportStatus = DescribeLastReport();
+        }
+        catch (Exception ex)
+        {
+            _log.Warn("SysInfo", "Настройку диагностики не удалось сохранить: " + ex.Message);
+        }
+    }
+
+    /// <summary>Отправить отчёт сейчас: характеристики ПК, полный лог сессии и список модов.</summary>
+    [RelayCommand]
+    private async Task SendSystemReportAsync()
+    {
+        IsSendingReport = true;
+        try
+        {
+            var result = await _reports.SendNowAsync().ConfigureAwait(true);
+            if (result.IsSuccess)
+            {
+                SystemReportStatus = $"Отправлено {DateTimeOffset.Now:dd.MM.yyyy HH:mm} · отчётов у сервера: {result.Value?.ReportCount ?? 1}";
+                _toasts.Success("Диагностика отправлена", "Характеристики ПК и лог ушли в EHOT.");
+            }
+            else
+            {
+                SystemReportStatus = result.Message ?? "Не удалось отправить отчёт.";
+                _toasts.Error("Отчёт не отправлен", SystemReportStatus);
+            }
+        }
+        finally
+        {
+            IsSendingReport = false;
+        }
+    }
+
+    private string DescribeLastReport()
+    {
+        var sent = _state.Settings.LastDiagnosticsSentAt;
+        var mode = _state.Settings.SendDiagnosticsAutomatically
+            ? "Автоотправка включена"
+            : "Автоотправка выключена";
+
+        return sent is { } at
+            ? $"{mode} · последний отчёт: {at.ToLocalTime():dd.MM.yyyy HH:mm}"
+            : $"{mode} · отчётов ещё не отправляли";
+    }
+
     public string PlatformSummary => $"{_platform.OsName} · {_platform.Architecture} · .NET {_platform.RuntimeVersion} · RID {_platform.RuntimeIdentifier}";
 
     public string AppDataPath => _paths.AppDataDirectory;
@@ -157,6 +229,7 @@ public sealed partial class SettingsViewModel : ViewModelBase
 
         LogPath = _log.CurrentLogFile;
         DiagnosticsSummary = BuildDiagnostics();
+        SystemReportStatus = DescribeLastReport();
 
         var runtimes = await _java.DiscoverAsync(ct).ConfigureAwait(true);
         JavaRuntimes.Clear();
@@ -192,7 +265,8 @@ public sealed partial class SettingsViewModel : ViewModelBase
             ReduceAnimations = ReduceAnimations,
             ControlPlaneUrl = ControlPlaneUrl,
             PreferDirectConnection = PreferDirect,
-            AllowRelay = AllowRelay
+            AllowRelay = AllowRelay,
+            SendDiagnosticsAutomatically = SendDiagnosticsAutomatically
         };
 
         await _state.SaveSettingsAsync(updated).ConfigureAwait(true);

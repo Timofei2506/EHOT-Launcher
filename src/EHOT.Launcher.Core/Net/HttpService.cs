@@ -8,7 +8,17 @@ namespace EHOT.Launcher.Core.Net;
 
 public sealed record HttpSettings
 {
-    public TimeSpan DefaultTimeout { get; init; } = TimeSpan.FromSeconds(60);
+    /// <summary>
+    /// Общий бюджет обычного API-запроса (JSON/текст) вместе со всеми повторами.
+    /// Раньше значение было объявлено, но не применялось: клиент жил с
+    /// <see cref="LongDownloadTimeout"/> (30 минут), из-за чего зависший ответ
+    /// манифеста версий превращался в «бесконечную загрузку» главного экрана.
+    /// </summary>
+    public TimeSpan DefaultTimeout { get; init; } = TimeSpan.FromSeconds(45);
+
+    /// <summary>Таймаут одной попытки API-запроса: одно зависшее соединение не съедает весь бюджет.</summary>
+    public TimeSpan AttemptTimeout { get; init; } = TimeSpan.FromSeconds(15);
+
     public TimeSpan LongDownloadTimeout { get; init; } = TimeSpan.FromMinutes(30);
     public int MaxRetries { get; init; } = 3;
     public int MaxParallelRequests { get; init; } = 8;
@@ -88,12 +98,29 @@ public sealed class HttpService : IHttpService, IDisposable
     private readonly ILogger<HttpService> _logger;
 
     public HttpService(HttpSettings settings, ILogger<HttpService> logger)
+        : this(settings, logger, handler: null)
+    {
+    }
+
+    /// <summary>
+    /// Конструктор с подменой transport-а: нужен тестам таймаутов (реальный зависший сервер
+    /// в тесте не поднять, а именно он и давал «бесконечную загрузку»).
+    /// </summary>
+    public HttpService(HttpSettings settings, ILogger<HttpService> logger, HttpMessageHandler? handler)
     {
         _settings = settings;
         _logger = logger;
         _gate = new SemaphoreSlim(_settings.MaxParallelRequests);
 
-        var handler = new SocketsHttpHandler
+        if (handler is not null)
+        {
+            _client = new HttpClient(handler, disposeHandler: true) { Timeout = settings.LongDownloadTimeout };
+            _client.DefaultRequestHeaders.UserAgent.ParseAdd(settings.UserAgent);
+            _client.DefaultRequestHeaders.Accept.ParseAdd("application/json");
+            return;
+        }
+
+        var socketsHandler = new SocketsHttpHandler
         {
             AutomaticDecompression = DecompressionMethods.All,
             PooledConnectionLifetime = TimeSpan.FromMinutes(10),
@@ -104,8 +131,11 @@ public sealed class HttpService : IHttpService, IDisposable
             UseCookies = false
         };
 
-        _client = new HttpClient(handler, disposeHandler: true)
+        _client = new HttpClient(socketsHandler, disposeHandler: true)
         {
+            // Таймаут клиента нужен только потоковым загрузкам (OpenReadAsync): он живёт всё время чтения файла.
+            // Обычные API-запросы ограничены отдельно — общим бюджетом в SendWithRetryAsync, иначе зависший
+            // ответ держал бы экран загрузки до получаса.
             Timeout = _settings.LongDownloadTimeout
         };
         _client.DefaultRequestHeaders.UserAgent.ParseAdd(_settings.UserAgent);
@@ -193,22 +223,31 @@ public sealed class HttpService : IHttpService, IDisposable
 
     private async Task<HttpResponseMessage> SendWithRetryAsync(Func<HttpRequestMessage> factory, CancellationToken ct)
     {
+        // Общий бюджет на запрос вместе со всеми повторами. Без него зависший ответ держал экран
+        // в состоянии загрузки до LongDownloadTimeout (30 минут) — так выглядела «бесконечная
+        // загрузка списка версий»: оверлей не уходил и список не нажимался.
+        using var budget = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        budget.CancelAfter(_settings.DefaultTimeout);
+
         Exception? last = null;
         for (var attempt = 0; attempt <= _settings.MaxRetries; attempt++)
         {
-            ct.ThrowIfCancellationRequested();
+            budget.Token.ThrowIfCancellationRequested();
             var sw = Stopwatch.StartNew();
             try
             {
                 using var request = factory();
-                var response = await _client.SendAsync(request, HttpCompletionOption.ResponseContentRead, ct).ConfigureAwait(false);
+                using var attemptCts = CancellationTokenSource.CreateLinkedTokenSource(budget.Token);
+                attemptCts.CancelAfter(_settings.AttemptTimeout);
+
+                var response = await _client.SendAsync(request, HttpCompletionOption.ResponseContentRead, attemptCts.Token).ConfigureAwait(false);
 
                 if (ShouldRetry(response.StatusCode) && attempt < _settings.MaxRetries)
                 {
                     var delay = RetryDelay(response, attempt);
                     response.Dispose();
                     _logger.LogDebug("Повтор HTTP через {Delay} (попытка {Attempt})", delay, attempt + 1);
-                    await Task.Delay(delay, ct).ConfigureAwait(false);
+                    await Task.Delay(delay, budget.Token).ConfigureAwait(false);
                     continue;
                 }
 
@@ -216,19 +255,45 @@ public sealed class HttpService : IHttpService, IDisposable
                     request.Method, request.RequestUri, (int)response.StatusCode, sw.ElapsedMilliseconds);
                 return response;
             }
-            catch (HttpRequestException ex) when (attempt < _settings.MaxRetries)
+            catch (HttpRequestException ex) when (attempt < _settings.MaxRetries && !budget.IsCancellationRequested)
             {
                 last = ex;
-                await Task.Delay(TimeSpan.FromMilliseconds(300 * Math.Pow(2, attempt)), ct).ConfigureAwait(false);
+                await BackoffAsync(budget, attempt, ct).ConfigureAwait(false);
             }
-            catch (TaskCanceledException ex) when (!ct.IsCancellationRequested && attempt < _settings.MaxRetries)
+            catch (OperationCanceledException ex) when (!ct.IsCancellationRequested)
             {
+                // Отменили не мы с пользователем, а таймаут: либо попытки, либо общего бюджета.
+                if (budget.IsCancellationRequested)
+                {
+                    _logger.LogWarning("HTTP-запрос не уложился в бюджет {Budget}", _settings.DefaultTimeout);
+                    throw new TimeoutException($"Сервер не ответил за {_settings.DefaultTimeout.TotalSeconds:0} с.", ex);
+                }
+
                 last = ex;
-                await Task.Delay(TimeSpan.FromMilliseconds(300 * Math.Pow(2, attempt)), ct).ConfigureAwait(false);
+                if (attempt >= _settings.MaxRetries)
+                {
+                    throw new TimeoutException($"Сервер не ответил за {_settings.AttemptTimeout.TotalSeconds:0} с.", ex);
+                }
+
+                await BackoffAsync(budget, attempt, ct).ConfigureAwait(false);
             }
         }
 
         throw last ?? new HttpRequestException("HTTP-запрос не удался.");
+    }
+
+    /// <summary>Пауза между повторами, ограниченная общим бюджетом: не спим дольше, чем осталось.</summary>
+    private async Task BackoffAsync(CancellationTokenSource budget, int attempt, CancellationToken ct)
+    {
+        var delay = TimeSpan.FromMilliseconds(300 * Math.Pow(2, attempt));
+        try
+        {
+            await Task.Delay(delay, budget.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            throw new TimeoutException($"Сервер не ответил за {_settings.DefaultTimeout.TotalSeconds:0} с.");
+        }
     }
 
     private static bool ShouldRetry(HttpStatusCode code)

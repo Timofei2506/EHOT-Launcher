@@ -436,6 +436,15 @@ public sealed class FriendsAndRoomsTests
         public Task<OperationResult<EhotReputation>> RateFriendAsync(string nick, int stars, CancellationToken ct = default)
             => Task.FromResult(OperationResult<EhotReputation>.Ok(new EhotReputation(4.9, 13)));
 
+        public List<string> SystemReportCalls { get; } = [];
+
+        public Task<OperationResult<SystemReportAck>> SendSystemReportAsync(SystemReportPayload report, CancellationToken ct = default)
+        {
+            SystemReportCalls.Add($"{report.Trigger}|{report.Specs.OsName}|mods={report.Specs.Mods.Count}");
+            return Task.FromResult(OperationResult<SystemReportAck>.Ok(
+                new SystemReportAck(DateTimeOffset.UtcNow, SystemReportCalls.Count)));
+        }
+
         public Task<OperationResult<IReadOnlyList<EhotMessage>>> GetMessagesAsync(string withNick, int limit = 50, long? before = null, CancellationToken ct = default)
             => Task.FromResult(OperationResult<IReadOnlyList<EhotMessage>>.Ok(_messages));
 

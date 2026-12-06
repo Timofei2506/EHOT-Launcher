@@ -121,7 +121,7 @@
     </Grid>
 
     <!-- ═══ Выбор версии: поиск, фильтры, пометки «скачана» ═══ -->
-    <Border IsVisible="{Binding IsVersionPanelOpen}" Background="#8A000000"
+    <Border IsVisible="{Binding IsVersionPanelOpen}" Background="#8A000000" ZIndex="90"
             PointerPressed="OnVersionScrimPointerPressed">
       <Border x:Name="VersionPanel" HorizontalAlignment="Left" VerticalAlignment="Top"
               Margin="26,120,0,0" Width="640" MaxHeight="600" CornerRadius="18" Padding="16"
@@ -186,8 +186,29 @@
                 </ItemsControl.DataTemplates>
               </ItemsControl>
 
+              <!-- Список ещё в пути: панель открыта и кликабельна, просто честно говорим, что грузим -->
+              <StackPanel VerticalAlignment="Center" Spacing="10" Margin="0,30"
+                          IsVisible="{Binding IsVersionsLoading}">
+                <ProgressBar Classes="ehot" IsIndeterminate="True" Width="220" Height="6" HorizontalAlignment="Center" />
+                <TextBlock Text="Загружаем список версий…" Classes="h3" HorizontalAlignment="Center" />
+                <TextBlock Text="Обычно это пара секунд. Если сеть блокирует Mojang, попробуем зеркало и кэш."
+                           Classes="caption" HorizontalAlignment="Center" MaxWidth="380" TextWrapping="Wrap" TextAlignment="Center" />
+              </StackPanel>
+
+              <!-- Ошибка сети/таймаут: не «ничего не найдено», а понятная причина и повтор -->
+              <StackPanel VerticalAlignment="Center" Spacing="10" Margin="0,30"
+                          IsVisible="{Binding HasVersionsError}">
+                <Path Data="{StaticResource IconWarning}" Classes="icon" Width="26" Height="26"
+                      Stroke="#FFB020" HorizontalAlignment="Center" />
+                <TextBlock Text="Список версий не загрузился" Classes="h3" HorizontalAlignment="Center" />
+                <TextBlock Text="{Binding VersionsError}" Classes="caption" HorizontalAlignment="Center"
+                           MaxWidth="420" TextWrapping="Wrap" TextAlignment="Center" />
+                <Button Classes="pill" Padding="16,8" HorizontalAlignment="Center"
+                        Content="Повторить" Command="{Binding RetryVersionsCommand}" />
+              </StackPanel>
+
               <StackPanel VerticalAlignment="Center" Spacing="6" Margin="0,30"
-                          IsVisible="{Binding !HasShownVersions}">
+                          IsVisible="{Binding ShowVersionsEmpty}">
                 <TextBlock Text="Ничего не найдено" Classes="h3" HorizontalAlignment="Center" />
                 <TextBlock Text="Попробуйте другой запрос или фильтр «Все»." Classes="caption" HorizontalAlignment="Center" />
               </StackPanel>
@@ -199,8 +220,14 @@
       </Border>
     </Border>
 
-    <!-- Сплэш запуска: реальные стадии, без выдуманного процента -->
-    <Grid IsVisible="{Binding IsBusy}" Background="#D9111216">
+    <!-- Тонкий индикатор фонового обновления данных главного экрана: клики не перехватывает -->
+    <ProgressBar IsVisible="{Binding IsLoadingHome}" IsIndeterminate="True" Classes="ehot" Height="3"
+                 VerticalAlignment="Top" ZIndex="80" IsHitTestVisible="False" />
+
+    <!-- Сплэш запуска: реальные стадии, без выдуманного процента.
+         Показывается ТОЛЬКО на время запуска/установки игры: пока сюда попадала и загрузка данных
+         главного экрана, оверлей лежал поверх списка версий — панель открывалась, но не нажималась. -->
+    <Grid IsVisible="{Binding IsBusy}" Background="#D9111216" ZIndex="100">
       <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="18">
         <Image Source="avares://EHOT.Launcher/Assets/mascot-raccoon.png" Width="220" Height="220" Stretch="Uniform" />
         <TextBlock Text="Запуск Minecraft…" FontSize="30" FontWeight="Bold" HorizontalAlignment="Center" />

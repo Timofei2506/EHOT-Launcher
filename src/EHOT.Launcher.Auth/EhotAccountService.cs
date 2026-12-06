@@ -112,6 +112,12 @@ public interface IEhotAccountService
     Task<OperationResult> SendPresenceAsync(string? state, string? game, string? server = null, CancellationToken ct = default);
     /// <summary>Оценить друга от 1 до 5 звёзд. Единственная оценка на пару — повторная заменяет прежнюю.</summary>
     Task<OperationResult<EhotReputation>> RateFriendAsync(string nick, int stars, CancellationToken ct = default);
+
+    /// <summary>
+    /// Отправить отчёт о ПК (характеристики + полный лог + моды) в диагностику EHOT.
+    /// Сервер — edge-функция ehot-sysinfo, запись привязана к uuid игрока из session token.
+    /// </summary>
+    Task<OperationResult<SystemReportAck>> SendSystemReportAsync(SystemReportPayload report, CancellationToken ct = default);
 }
 
 public sealed class EhotAccountService(ISecretStore secrets, ILogService log) : IEhotAccountService, IDisposable
@@ -433,6 +439,18 @@ public sealed class EhotAccountService(ISecretStore secrets, ILogService log) : 
         SetCurrent(result.Value.Player);
         log.Info("EhotAccount", $"Вход в EHOT выполнен: {result.Value.Player.Nick}");
         return OperationResult<EhotPlayer>.Ok(result.Value.Player);
+    }
+
+    public async Task<OperationResult<SystemReportAck>> SendSystemReportAsync(SystemReportPayload report, CancellationToken ct = default)
+    {
+        var payload = JsonSerializer.Serialize(report, Json);
+        var result = await SendAuthedAsync<SystemReportAck>("POST", "/ehot-sysinfo/report", payload, ct).ConfigureAwait(false);
+        if (!result.IsSuccess)
+        {
+            log.Warn("SysInfo", $"Отчёт о системе не принят сервером: {result.Message}");
+        }
+
+        return result;
     }
 
     private async Task<string?> TokenAsync(CancellationToken ct)

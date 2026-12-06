@@ -49,6 +49,8 @@ public static class AppBootstrap
         // --- Инфраструктура ---------------------------------------------
         services.AddSingleton<IProcessRunner, ProcessRunner>();
         services.AddSingleton<EHOT.Launcher.Platform.Shared.IGraphicsDetector, EHOT.Launcher.Platform.Shared.GraphicsDetector>();
+        // Характеристики ПК для диагностики: собирается best-effort и в фоне, на запуск не влияет.
+        services.AddSingleton<ISystemSpecsCollector, EHOT.Launcher.Platform.Shared.SystemSpecsCollector>();
         services.AddSingleton<ICapabilityRegistry>(sp =>
         {
             var registry = new CapabilityRegistry();
@@ -134,6 +136,7 @@ public static class AppBootstrap
         services.AddSingleton<UpdateViewModel>();
         services.AddSingleton<GameSessionBus>();
         services.AddSingleton<PresenceReporter>();
+        services.AddSingleton<ISystemReportService, SystemReportService>();
         services.AddSingleton<FriendRoomsState>();
         services.AddSingleton<RoomJoinService>();
         services.AddSingleton<IClipboardService, ClipboardService>();

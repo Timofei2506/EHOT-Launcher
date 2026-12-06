@@ -176,6 +176,22 @@ public sealed record LauncherSettings
     public string? CurseForgeApiKey { get; init; }
     public bool ContentSafeMode { get; init; } = true;
 
+    // --- Диагностика ---------------------------------------------------
+    /// <summary>
+    /// Автоматически отправлять в EHOT характеристики ПК, полный лог сессии и список модов.
+    /// Нужно, чтобы проблемы пользователей можно было чинить по факту, а не на словах.
+    /// </summary>
+    public bool SendDiagnosticsAutomatically { get; init; } = true;
+
+    /// <summary>Отпечаток железа последнего отправленного отчёта: одинаковое по кругу не шлём.</summary>
+    public string? LastDiagnosticsFingerprint { get; init; }
+
+    /// <summary>Версия лаунчера на момент последнего отчёта (обновился — шлём снова).</summary>
+    public string? LastDiagnosticsLauncherVersion { get; init; }
+
+    /// <summary>Когда последний раз уходил отчёт.</summary>
+    public DateTimeOffset? LastDiagnosticsSentAt { get; init; }
+
     public static LauncherSettings Default { get; } = new();
 }
 
