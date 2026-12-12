@@ -353,17 +353,11 @@ public sealed class GitHubUpdateService(
             return null;
         }
 
-        for (var dir = new DirectoryInfo(Path.GetDirectoryName(executablePath) ?? executablePath);
-             dir is not null;
-             dir = dir.Parent)
-        {
-            if (dir.Name.EndsWith(".app", StringComparison.OrdinalIgnoreCase))
-            {
-                return dir.FullName;
-            }
-        }
-
-        return null;
+        // Пути macOS всегда с '/': режем строкой, а не DirectoryInfo/Path, чтобы логика
+        // была одинаковой на любой платформе (тесты идут на всех трёх ногах CI).
+        var path = executablePath.Replace('\\', '/');
+        var cut = path.LastIndexOf(".app/", StringComparison.OrdinalIgnoreCase);
+        return cut < 0 ? null : path[..(cut + ".app".Length)];
     }
 
     /// <summary>
@@ -371,9 +365,15 @@ public sealed class GitHubUpdateService(
     /// в /Applications; иначе обновляем на месте (там, где бандл лежит сейчас).
     /// </summary>
     public static string ResolveMacInstallBase(string bundlePath)
-        => bundlePath.StartsWith("/Volumes/", StringComparison.Ordinal)
-            ? "/Applications"
-            : Path.GetDirectoryName(bundlePath) ?? "/Applications";
+    {
+        if (bundlePath.StartsWith("/Volumes/", StringComparison.Ordinal))
+        {
+            return "/Applications";
+        }
+
+        var cut = bundlePath.LastIndexOf('/');
+        return cut > 0 ? bundlePath[..cut] : "/Applications";
+    }
 
     [System.Runtime.Versioning.SupportedOSPlatform("macos")]
     private async Task ApplyMacAsync(UpdatePlan plan, CancellationToken ct)
