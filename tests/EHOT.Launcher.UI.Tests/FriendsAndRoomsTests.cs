@@ -192,7 +192,7 @@ public sealed class FriendsAndRoomsTests
         var bus = new GameSessionBus();
         var rooms = new FriendRoomsState(service, toasts, log);
         var auth = new EhotAuthViewModel(service, toasts, new PresenceReporter(service, log, bus));
-        var join = new RoomJoinService(new FakeAppState(), new FakeAccountSessionProvider(), launcher, toasts, bus);
+        var join = new RoomJoinService(new FakeAppState(), new FakeAccountSessionProvider(), launcher, toasts, bus, new AlwaysReachable());
         var viewModel = new ChatsViewModel(service, toasts, new FakeAppPaths(), log, clipboard, join, rooms, auth);
         return new ChatsFixture(viewModel, launcher, clipboard);
     }
