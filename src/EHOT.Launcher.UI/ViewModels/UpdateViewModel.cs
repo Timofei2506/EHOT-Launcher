@@ -151,7 +151,7 @@ public sealed partial class UpdateViewModel : ViewModelBase
         }
     }
 
-    /// <summary>Установка: подмена файлов после выхода и перезапуск (на Windows), иначе — честный отказ.</summary>
+    /// <summary>Установка: подмена файлов после выхода и перезапуск (Windows и macOS), иначе — честный отказ.</summary>
     [RelayCommand]
     private async Task InstallAsync()
     {

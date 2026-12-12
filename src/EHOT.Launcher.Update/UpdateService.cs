@@ -214,13 +214,19 @@ public sealed class GitHubUpdateService(
 
     public async Task ApplyAsync(UpdatePlan plan, CancellationToken ct = default)
     {
+        if (OperatingSystem.IsMacOS())
+        {
+            await ApplyMacAsync(plan, ct).ConfigureAwait(false);
+            return;
+        }
+
         if (!OperatingSystem.IsWindows())
         {
-            // На macOS и Linux обновление ставится заменой .app/каталога — это делает установщик
+            // На Linux обновление ставится заменой каталога — это делает установщик
             // или пользователь. Мы не подменяем файлы у работающего приложения вслепую.
             throw new PlatformNotSupportedException(
-                "Автоматическая подмена файлов поддерживается только для Windows-сборки. " +
-                "На macOS/Linux скачанный файл нужно установить вручную (он уже лежит в папке обновлений).");
+                "Автоматическая подмена файлов поддерживается для Windows- и macOS-сборок. " +
+                "На Linux скачанный файл нужно установить вручную (он уже лежит в папке обновлений).");
         }
 
         if (!plan.Asset.Name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
@@ -281,6 +287,160 @@ public sealed class GitHubUpdateService(
             CreateNoWindow = true,
             WindowStyle = System.Diagnostics.ProcessWindowStyle.Hidden
         });
+    }
+
+    // ─────────────────────────── macOS: самообновление ───────────────────────────
+    //
+    // Раньше на mac обновление ставилось только руками: «скачался dmg — перетащи .app».
+    // Теперь лаунчер делает это сам: скрипт дожидается выхода лаунчера, монтирует
+    // скачанный .dmg (hdiutil), атомарно подменяет бандл (старый отодвигается, новый
+    // копируется, при ошибке копии старый возвращается), снимает quarantine-атрибут
+    // и запускает обновлённый лаунчер через `open -n`. Скрипт переживает выход лаунчера,
+    // потому что запускается отдельным процессом.
+
+    /// <summary>Шаблон bash-скрипта подмены бандла; плейсхолдеры подставляются Replace-ом.</summary>
+    private const string MacScriptTemplate = """
+        #!/bin/bash
+        # Подмена бандла EHOT Launcher после выхода лаунчера. Весь вывод — в лог обновления.
+        exec >> "__LOG__" 2>&1
+        echo "[$(date '+%Y-%m-%d %H:%M:%S')] жду выхода лаунчера (pid __PID__)"
+        while kill -0 __PID__ 2>/dev/null; do sleep 1; done
+        sleep 1
+
+        echo "[$(date '+%Y-%m-%d %H:%M:%S')] монтирую __DMG__"
+        MOUNT=$(hdiutil attach -readonly -nobrowse -noverify "__DMG__" | awk -F'\t' '{print $NF}' | grep '^/Volumes/' | head -n 1)
+        if [ -z "$MOUNT" ]; then echo "ОШИБКА: hdiutil attach"; exit 1; fi
+
+        SRC=$(ls -d "$MOUNT"/*.app 2>/dev/null | head -n 1)
+        if [ -z "$SRC" ]; then hdiutil detach "$MOUNT" -quiet; echo "ОШИБКА: в образе нет .app"; exit 1; fi
+
+        DEST="__BASE__/__BUNDLE__"
+        mkdir -p "__BASE__"
+        if [ -e "$DEST" ]; then
+          mv "$DEST" "$DEST.old-__PID__" || { hdiutil detach "$MOUNT" -quiet; echo "ОШИБКА: не удалось отодвинуть старый бандл"; exit 1; }
+        fi
+        if ! cp -R "$SRC" "$DEST"; then
+          [ -e "$DEST.old-__PID__" ] && mv "$DEST.old-__PID__" "$DEST"
+          hdiutil detach "$MOUNT" -quiet
+          echo "ОШИБКА: копирование нового бандла"
+          exit 1
+        fi
+
+        # Образ скачан не браузером, но quarantine мог прилипнуть к файлу .dmg:
+        # снимаем, иначе Gatekeeper попросит «правый клик → Открыть» после обновления.
+        xattr -dr com.apple.quarantine "$DEST" 2>/dev/null
+        hdiutil detach "$MOUNT" -quiet
+        rm -rf "$DEST.old-__PID__"
+
+        echo "[$(date '+%Y-%m-%d %H:%M:%S')] запускаю $DEST"
+        open -n "$DEST"
+        """;
+
+    /// <summary>Тело bash-скрипта подмены бандла. Вынесено, чтобы проверять тестами.</summary>
+    public static string BuildMacUpdateScript(int launcherPid, string dmgPath, string bundleName, string installBase, string logPath)
+        => MacScriptTemplate
+            .Replace("__PID__", launcherPid.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal)
+            .Replace("__DMG__", dmgPath, StringComparison.Ordinal)
+            .Replace("__BUNDLE__", bundleName, StringComparison.Ordinal)
+            .Replace("__BASE__", installBase, StringComparison.Ordinal)
+            .Replace("__LOG__", logPath, StringComparison.Ordinal);
+
+    /// <summary>Поднимается от исполняемого файла вверх до каталога «*.app» (бандла).</summary>
+    public static string? ResolveMacBundlePath(string? executablePath)
+    {
+        if (string.IsNullOrWhiteSpace(executablePath))
+        {
+            return null;
+        }
+
+        for (var dir = new DirectoryInfo(Path.GetDirectoryName(executablePath) ?? executablePath);
+             dir is not null;
+             dir = dir.Parent)
+        {
+            if (dir.Name.EndsWith(".app", StringComparison.OrdinalIgnoreCase))
+            {
+                return dir.FullName;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Куда ставить новый бандл: если лаунчер запущен прямо с образа (/Volumes/…) — ставим
+    /// в /Applications; иначе обновляем на месте (там, где бандл лежит сейчас).
+    /// </summary>
+    public static string ResolveMacInstallBase(string bundlePath)
+        => bundlePath.StartsWith("/Volumes/", StringComparison.Ordinal)
+            ? "/Applications"
+            : Path.GetDirectoryName(bundlePath) ?? "/Applications";
+
+    private async Task ApplyMacAsync(UpdatePlan plan, CancellationToken ct)
+    {
+        if (!plan.Asset.Name.EndsWith(".dmg", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException(
+                $"Для macOS-обновления нужен .dmg, а в релизе выбран файл {plan.Asset.Name}.");
+        }
+
+        var executable = options.ExecutablePath ?? Environment.ProcessPath;
+        var bundle = ResolveMacBundlePath(executable)
+                     ?? throw new InvalidOperationException(
+                         "Не удалось найти бандл «.app» текущего лаунчера: вероятно, он запущен не из .app. "
+                         + "Установите обновление вручную из скачанного .dmg.");
+
+        var bundleName = Path.GetFileName(bundle);
+        var installBase = ResolveMacInstallBase(bundle);
+
+        // Права на папку назначения проверяем заранее: иначе скрипт упадёт уже после выхода лаунчера.
+        if (!IsDirectoryWritable(installBase) && installBase != "/Applications")
+        {
+            installBase = "/Applications";
+        }
+
+        if (!IsDirectoryWritable(installBase))
+        {
+            throw new InvalidOperationException(
+                $"Нет прав на запись в {installBase}. Установите обновление вручную: скачанный .dmg лежит в папке обновлений.");
+        }
+
+        var script = Path.Combine(plan.StagingDirectory, "apply-update.sh");
+        var logFile = Path.Combine(plan.StagingDirectory, "apply-update.log");
+        var body = BuildMacUpdateScript(Environment.ProcessId, plan.TargetPath, bundleName, installBase, logFile);
+        await File.WriteAllTextAsync(script, body, ct).ConfigureAwait(false);
+        File.SetUnixFileMode(script,
+            UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute
+            | UnixFileMode.GroupRead | UnixFileMode.GroupExecute
+            | UnixFileMode.OtherRead | UnixFileMode.OtherExecute);
+
+        log.Info("Update", $"macOS: подмена бандла скриптом {script} (бандл {bundle} → {installBase})");
+
+        // Отдельный процесс: переживёт выход лаунчера и сделает подмену с перезапуском.
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("/bin/bash", $"\"{script}\"")
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            WorkingDirectory = plan.StagingDirectory
+        });
+    }
+
+    private static bool IsDirectoryWritable(string path)
+    {
+        try
+        {
+            Directory.CreateDirectory(path);
+            var probe = Path.Combine(path, ".ehot-update-probe");
+            using (File.Create(probe))
+            {
+            }
+
+            File.Delete(probe);
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
     }
 
     /// <summary>
