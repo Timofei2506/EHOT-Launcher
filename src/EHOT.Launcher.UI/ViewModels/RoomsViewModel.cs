@@ -173,6 +173,8 @@ public sealed partial class RoomsViewModel : ViewModelBase, IDisposable
     [RelayCommand]
     private async Task ScanLocalWorldsAsync(CancellationToken ct = default)
     {
+        // Защита только для фонового обновления списка: открытие комнаты не должно
+        // зависеть от того, идёт ли сейчас фоновый скан (на быстрых машинах была гонка).
         if (IsScanningLocal)
         {
             return;
@@ -181,31 +183,41 @@ public sealed partial class RoomsViewModel : ViewModelBase, IDisposable
         IsScanningLocal = true;
         try
         {
-            var worlds = await _lan.DiscoverAsync(TimeSpan.FromSeconds(2.5), ct).ConfigureAwait(true);
-            var rows = worlds.Select(w => new LanWorldRow(w)).ToList();
-
-            if (rows.Count == 0)
-            {
-                var probed = await ProbeLocalServerAsync(ct).ConfigureAwait(true);
-                if (probed is not null)
-                {
-                    rows.Add(new LanWorldRow(new LanWorld("Мир Minecraft на этом ПК", probed, probed.Split(':')[1], true)));
-                }
-            }
-
-            LocalWorlds.Clear();
-            foreach (var row in rows)
-            {
-                LocalWorlds.Add(row);
-            }
-
-            HasLocalWorlds = LocalWorlds.Count > 0;
-            DetectedAddressLabel = HasLocalWorlds ? LocalWorlds[0].Address : string.Empty;
+            await DetectAddressAsync(ct).ConfigureAwait(true);
         }
         finally
         {
             IsScanningLocal = false;
         }
+    }
+
+    /// <summary>
+    /// Находит адрес открытого мира: реклама LAN-миров, а при тишине — TCP-проб локальных портов.
+    /// Вызывается и фоновым сканом, и открытием комнаты напрямую (без защиты от повтора).
+    /// </summary>
+    private async Task<string?> DetectAddressAsync(CancellationToken ct)
+    {
+        var worlds = await _lan.DiscoverAsync(TimeSpan.FromSeconds(2.5), ct).ConfigureAwait(true);
+        var rows = worlds.Select(w => new LanWorldRow(w)).ToList();
+
+        if (rows.Count == 0)
+        {
+            var probed = await ProbeLocalServerAsync(ct).ConfigureAwait(true);
+            if (probed is not null)
+            {
+                rows.Add(new LanWorldRow(new LanWorld("Мир Minecraft на этом ПК", probed, probed.Split(':')[1], true)));
+            }
+        }
+
+        LocalWorlds.Clear();
+        foreach (var row in rows)
+        {
+            LocalWorlds.Add(row);
+        }
+
+        HasLocalWorlds = LocalWorlds.Count > 0;
+        DetectedAddressLabel = HasLocalWorlds ? LocalWorlds[0].Address : string.Empty;
+        return HasLocalWorlds ? LocalWorlds[0].Address : null;
     }
 
     /// <summary>Тихий TCP-проб локальных портов Minecraft: реклама LAN могла не дойти (VPN, фаервол).</summary>
@@ -299,8 +311,7 @@ public sealed partial class RoomsViewModel : ViewModelBase, IDisposable
             }
             else
             {
-                await ScanLocalWorldsAsync(ct).ConfigureAwait(true);
-                address = DetectedAddressLabel.Length > 0 ? DetectedAddressLabel : null;
+                address = await DetectAddressAsync(ct).ConfigureAwait(true);
             }
 
             if (address is null)
