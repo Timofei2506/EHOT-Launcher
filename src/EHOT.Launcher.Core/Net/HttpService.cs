@@ -58,6 +58,8 @@ public sealed record HttpSettings
         "github.com",
         "objects.githubusercontent.com",
         "launchercontent.mojang.com",
+        // Машинный перевод официальных новостей (best-effort, с фолбэком на оригинал).
+        "translate.googleapis.com",
         "ehot.example"
     };
 

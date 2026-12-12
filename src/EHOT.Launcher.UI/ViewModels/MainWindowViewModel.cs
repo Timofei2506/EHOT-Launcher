@@ -18,6 +18,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     private readonly Core.Downloads.IDownloadManager _downloads;
     private readonly PresenceReporter _presence;
     private readonly ISystemReportService _reports;
+    private readonly NotificationCenter _notifications;
 
     public MainWindowViewModel(
         INavigationService navigation,
@@ -27,7 +28,8 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         UpdateViewModel updates,
         Core.Downloads.IDownloadManager downloads,
         PresenceReporter presence,
-        ISystemReportService reports)
+        ISystemReportService reports,
+        NotificationCenter notifications)
     {
         _navigation = navigation;
         _state = state;
@@ -36,7 +38,16 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         _downloads = downloads;
         _presence = presence;
         _reports = reports;
+        _notifications = notifications;
         Updates = updates;
+
+        // Колокольчик: события лаунчера оседают в центре уведомлений, объявления дочитываются с сайта.
+        _notifications.AttachToasts();
+        _notifications.Changed += () => Dispatcher.UIThread.Post(() =>
+        {
+            UnreadCount = _notifications.UnreadCount;
+            HasNotifications = _notifications.Items.Count > 0;
+        });
 
         NavigationItems = new ObservableCollection<NavigationItemViewModel>(
             _navigation.Entries.Select(e => new NavigationItemViewModel(e, () => _ = NavigateAsync(e.Key))));
@@ -80,6 +91,18 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     /// <summary>Баннер автообновления в шапке.</summary>
     public UpdateViewModel Updates { get; }
 
+    /// <summary>Центр уведомлений: всплывающее окно по колокольчику.</summary>
+    public System.Collections.ObjectModel.ObservableCollection<NotificationItem> Notifications => _notifications.Items;
+
+    [ObservableProperty]
+    private bool _isNotificationsOpen;
+
+    [ObservableProperty]
+    private int _unreadCount;
+
+    [ObservableProperty]
+    private bool _hasNotifications;
+
     private async Task InitializeAsync()
     {
         IsBusy = true;
@@ -96,6 +119,9 @@ public sealed partial class MainWindowViewModel : ViewModelBase
             {
                 await Updates.CheckCommand.ExecuteAsync(null).ConfigureAwait(true);
             }
+
+            // Объявления команды EHOT — фоном: колокольчик загорится, когда придут.
+            _ = _notifications.FetchAnnouncementsAsync();
 
             // Отчёт о ПК — в самом конце старта и в фоне: экран уже показан, на скорость не влияет.
             _ = SendSystemReportAsync();
@@ -204,9 +230,19 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     [RelayCommand]
     private void OpenProfile() => _ = NavigateAsync("profile");
 
+    /// <summary>Колокольчик: всплывающая панель со всеми уведомлениями; открытие помечает их прочитанными.</summary>
     [RelayCommand]
     private void OpenNotifications()
-        => _toasts.Show("Уведомления", "Новых системных уведомлений нет.", ToastKind.Info);
+    {
+        IsNotificationsOpen = !IsNotificationsOpen;
+        if (IsNotificationsOpen)
+        {
+            _notifications.MarkAllRead();
+        }
+    }
+
+    [RelayCommand]
+    private void CloseNotifications() => IsNotificationsOpen = false;
 
     [RelayCommand]
     private void OpenDownloads() => _ = NavigateAsync("downloads");

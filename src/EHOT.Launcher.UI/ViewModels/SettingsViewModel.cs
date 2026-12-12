@@ -361,6 +361,7 @@ public sealed partial class SettingsViewModel : ViewModelBase
         "соблюдением их условий использования.";
 
     public static string Credits =>
+        "Владелец и разработка: MfiSerli. " +
         "Иконки — собственные SVG-контуры EHOT. Шрифт Inter (SIL Open Font License). " +
         "Спасибо сообществу Fabric, NeoForge, Modrinth за открытые форматы и API.";
 

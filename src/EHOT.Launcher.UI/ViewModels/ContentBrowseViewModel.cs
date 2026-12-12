@@ -231,9 +231,11 @@ public partial class ContentBrowseViewModel : ViewModelBase, INavigationAware
     public bool ShowEmptyState => Items.Count == 0 && !IsBusy;
 
     /// <summary>Что именно ищем: версия и загрузчик текущего профиля.</summary>
-    public string ProfileContextLabel => _state.CurrentProfile is { } profile
-        ? $"{profile.MinecraftVersion} · {LoaderLabel(profile.Loader)}"
-        : "Профиль не выбран — покажем всё";
+    public string ProfileContextLabel => Type == ContentType.Shader
+        ? "Любая версия Minecraft"
+        : _state.CurrentProfile is { } profile
+            ? $"{profile.MinecraftVersion} · {LoaderLabel(profile.Loader)}"
+            : "Профиль не выбран — покажем всё";
 
     private static string LoaderLabel(LoaderKind loader) => loader switch
     {
@@ -269,7 +271,11 @@ public partial class ContentBrowseViewModel : ViewModelBase, INavigationAware
                 Text = string.IsNullOrWhiteSpace(Query) ? null : Query.Trim(),
                 Type = Type,
                 Sort = sort,
-                MinecraftVersion = MinecraftVersion ?? _state.CurrentProfile?.MinecraftVersion,
+                // Шейдеры ищем без фильтра по версии: пак совместим с любой версией Minecraft,
+                // фильтр лишь прятал бы половину каталога.
+                MinecraftVersion = Type == ContentType.Shader
+                    ? MinecraftVersion
+                    : MinecraftVersion ?? _state.CurrentProfile?.MinecraftVersion,
                 Offset = _offset,
                 Limit = 24
             }, ct).ConfigureAwait(true);
@@ -347,11 +353,13 @@ public partial class ContentBrowseViewModel : ViewModelBase, INavigationAware
         IsBusy = true;
         try
         {
-            var versions = await _providers.Primary.GetVersionsAsync(
-                project.Id,
-                MinecraftVersion ?? _state.CurrentProfile?.MinecraftVersion,
-                _state.CurrentProfile?.Loader,
-                CancellationToken.None).ConfigureAwait(true);
+            var versions = Type == ContentType.Shader
+                ? await _providers.Primary.GetVersionsAsync(project.Id, null, null, CancellationToken.None).ConfigureAwait(true)
+                : await _providers.Primary.GetVersionsAsync(
+                    project.Id,
+                    MinecraftVersion ?? _state.CurrentProfile?.MinecraftVersion,
+                    _state.CurrentProfile?.Loader,
+                    CancellationToken.None).ConfigureAwait(true);
 
             foreach (var version in versions)
             {
@@ -666,7 +674,7 @@ public sealed class ShadersViewModel : ContentBrowseViewModel
         IInstalledContentRepository installed, IToastService toasts,
         OptimizationAdvisor advisor)
         : base(providers, resolver, installer, modpacks, gameInstaller, state, profiles, installed, toasts, advisor,
-            ContentType.Shader, "Шейдеры", "Шейдеры: требуют Iris (+ Fabric) в профиле")
+            ContentType.Shader, "Шейдеры", "Шейдеры: ставятся в любую версию Minecraft, в игре нужен Iris")
     {
     }
 }

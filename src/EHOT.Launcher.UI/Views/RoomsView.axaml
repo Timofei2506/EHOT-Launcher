@@ -87,6 +87,46 @@
           </StackPanel>
         </Border>
 
+        <!-- Локальные миры: реклама LAN + локальный порт Minecraft -->
+        <Border Classes="glass-card" CornerRadius="16" Padding="16">
+          <StackPanel Spacing="10">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Text="МИРЫ ЛОКАЛЬНОЙ СЕТИ" Classes="eyebrow" VerticalAlignment="Center" />
+              <Button Grid.Column="1" Classes="icon" Command="{Binding ScanLocalWorldsCommand}" ToolTip.Tip="Найти миры">
+                <Path Data="{StaticResource IconRefresh}" Classes="icon" Width="15" Height="15" />
+              </Button>
+            </Grid>
+
+            <ProgressBar IsIndeterminate="True" Classes="ehot" Height="4" IsVisible="{Binding IsScanningLocal}" />
+
+            <ItemsControl ItemsSource="{Binding LocalWorlds}" IsVisible="{Binding HasLocalWorlds}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:LanWorldRow">
+                  <Border Classes="card" Padding="10" Margin="0,0,0,8">
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" VerticalAlignment="Center">
+                      <Border Width="36" Height="36" CornerRadius="10" Background="{StaticResource SurfaceBrush}" VerticalAlignment="Center">
+                        <Path Data="{StaticResource IconCube}" Classes="icon" Width="16" Height="16"
+                              HorizontalAlignment="Center" VerticalAlignment="Center" />
+                      </Border>
+                      <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Motd}" FontSize="12.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{Binding Address}" Classes="caption" FontSize="9.5" Opacity="0.65" />
+                      </StackPanel>
+                      <Button Grid.Column="2" Classes="primary" Content="Войти" Padding="12,5" FontSize="11"
+                              VerticalAlignment="Center"
+                              Command="{Binding $parent[ItemsControl].((vm:RoomsViewModel)DataContext).JoinLocalWorldCommand}"
+                              CommandParameter="{Binding}" />
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <TextBlock IsVisible="{Binding !HasLocalWorlds}" Classes="caption" FontSize="10" Opacity="0.7" TextWrapping="Wrap"
+                       Text="Здесь появятся миры, открытые «Для сети» на этом ПК или рядом по сети. Если список пуст, а мир открыт — нажмите «Найти миры»." />
+          </StackPanel>
+        </Border>
+
         <!-- Моя комната -->
         <Border Classes="glass-card" CornerRadius="16" Padding="16">
           <StackPanel Spacing="10">
@@ -110,18 +150,43 @@
               </Grid>
             </StackPanel>
 
-            <!-- Открыть -->
+            <!-- Открыть: адрес лаунчер определяет сам, пользователь вводит только название -->
             <StackPanel Spacing="8" IsVisible="{Binding !HasMyRoom}">
-              <TextBox Text="{Binding RoomNameInput, Mode=TwoWay}" PlaceholderText="Название (необязательно)" FontSize="12" />
-              <TextBox Text="{Binding RoomAddressInput, Mode=TwoWay}" PlaceholderText="Адрес: имя.gl.joinmc.link:25565" FontSize="12" />
+              <TextBox Text="{Binding RoomNameInput, Mode=TwoWay}" PlaceholderText="Название комнаты (необязательно)" FontSize="12" />
+
+              <Border CornerRadius="10" Padding="10,8" Background="{StaticResource SurfaceBrush}">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="9">
+                  <ProgressBar Width="14" Height="14" IsIndeterminate="True" Classes="ehot" VerticalAlignment="Center"
+                               IsVisible="{Binding IsScanningLocal}" />
+                  <Path Grid.Column="0" Data="{StaticResource IconCheck}" Classes="icon" Width="13" Height="13"
+                        VerticalAlignment="Center" IsVisible="{Binding !IsScanningLocal}" Opacity="0.8" />
+                  <TextBlock Grid.Column="1" FontSize="10.5" TextWrapping="Wrap" Foreground="{StaticResource TextSecondaryBrush}"
+                             Text="{Binding DetectedAddressLabel, FallbackValue='Ищем открытый мир…'}" />
+                </Grid>
+              </Border>
+
               <Border IsVisible="{Binding RoomsError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                       Padding="10,8" CornerRadius="10" Background="#1AFBBF24">
                 <TextBlock Text="{Binding RoomsError}" FontSize="10.5" TextWrapping="Wrap" Foreground="{StaticResource WarningBrush}" />
               </Border>
+
               <Button Classes="primary" Command="{Binding OpenRoomCommand}" HorizontalContentAlignment="Center"
                       IsEnabled="{Binding !IsRoomsBusy}" Content="Открыть комнату" />
+
+              <Button Classes="ghost" HorizontalContentAlignment="Left" Padding="0,2"
+                      Command="{Binding ToggleAddressOverrideCommand}">
+                <StackPanel>
+                  <TextBlock FontSize="10" Opacity="0.75" TextWrapping="Wrap" IsVisible="{Binding !ShowAddressOverride}"
+                             Text="У меня свой внешний адрес (туннель) — указать вручную" />
+                  <TextBlock FontSize="10" Opacity="0.75" TextWrapping="Wrap" IsVisible="{Binding ShowAddressOverride}"
+                             Text="Скрыть ручной ввод адреса" />
+                </StackPanel>
+              </Button>
+              <TextBox IsVisible="{Binding ShowAddressOverride}" Text="{Binding RoomAddressOverride, Mode=TwoWay}"
+                       PlaceholderText="Внешний адрес: имя.gl.joinmc.link:25565" FontSize="12" />
+
               <TextBlock Classes="caption" TextWrapping="Wrap" FontSize="10" Opacity="0.85"
-                         Text="Бесплатно: агент playit.gg на этом ПК → локальный порт мира (открыть мир «Для сети», обычно 25565) → выдаст адрес вида имя.gl.joinmc.link:порт. Вставьте его выше: друзья войдут кнопкой «Войти» (Minecraft 1.20+), карта не нужна." />
+                         Text="Адрес лаунчер находит сам: реклама мира «Для сети» или локальный порт Minecraft. Друзья в одной сети с вами войдут кнопкой «Войти» (Minecraft 1.20+). Для друзей из интернета нужен внешний адрес (туннель) — включите поле выше." />
             </StackPanel>
           </StackPanel>
         </Border>

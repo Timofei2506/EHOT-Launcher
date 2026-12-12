@@ -12,8 +12,42 @@ namespace EHOT.Launcher.UI.Services;
 /// и публикует присутствие «в игре на &lt;адрес&gt;». Общая логика для вкладок «Чаты»/«Комнаты»
 /// и оверлея профиля игрока.
 /// </summary>
-public sealed class RoomJoinService(IAppState state, IAccountSessionProvider sessions, IGameLauncher launcher, IToastService toasts, GameSessionBus bus)
+/// <summary>Проверка доступности адреса комнаты перед запуском Minecraft.</summary>
+public interface IRoomReachability
 {
+    Task<bool> IsReachableAsync(string address, CancellationToken ct = default);
+}
+
+/// <summary>По умолчанию: TCP-подключение к адресу комнаты (4 секунды на всё, включая DNS).</summary>
+public sealed class TcpRoomReachability : IRoomReachability
+{
+    public async Task<bool> IsReachableAsync(string address, CancellationToken ct = default)
+    {
+        var parts = address.Split(':');
+        if (parts.Length != 2 || !int.TryParse(parts[1], out var port))
+        {
+            return false;
+        }
+
+        try
+        {
+            using var tcp = new System.Net.Sockets.TcpClient();
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            timeout.CancelAfter(TimeSpan.FromSeconds(4));
+            await tcp.ConnectAsync(parts[0], port, timeout.Token).ConfigureAwait(false);
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+}
+
+public sealed class RoomJoinService(IAppState state, IAccountSessionProvider sessions, IGameLauncher launcher, IToastService toasts, GameSessionBus bus, IRoomReachability? reachability = null)
+{
+    private readonly IRoomReachability _reachability = reachability ?? new TcpRoomReachability();
+
     public async Task JoinAsync(string address, string hostNick, CancellationToken ct = default)
     {
         var profile = state.CurrentProfile
@@ -46,6 +80,16 @@ public sealed class RoomJoinService(IAppState state, IAccountSessionProvider ses
             return;
         }
 
+        // Раньше при мёртвом адресе Minecraft просто стартовал в меню — «ничего не меняется».
+        // Теперь честно проверяем доступность комнаты до запуска и объясняем, что не так.
+        if (!await _reachability.IsReachableAsync(address, ct).ConfigureAwait(true))
+        {
+            toasts.Error("Комната не отвечает",
+                $"Адрес {address} недоступен: хозяин закрыл мир или туннель не запущен. "
+                + "Попросите хозяина открыть комнату заново — и входите ещё раз.");
+            return;
+        }
+
         var target = profile with { ExtraGameArgs = [.. profile.ExtraGameArgs, "--quickPlayMultiplayer", address] };
         var result = await launcher.LaunchAsync(target, account, session.Value!.AccessToken, ct: ct).ConfigureAwait(true);
         if (!result.IsSuccess)
@@ -57,4 +101,5 @@ public sealed class RoomJoinService(IAppState state, IAccountSessionProvider ses
         bus.PublishGameStarted($"{profile.Loader} {profile.MinecraftVersion}", address);
         toasts.Success("Подключаюсь", $"Minecraft запускается и войдёт к {hostNick}.");
     }
+
 }

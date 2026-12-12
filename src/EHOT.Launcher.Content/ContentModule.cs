@@ -25,6 +25,7 @@ public static class ContentModule
         services.AddSingleton<IModAutoUpdateService, ModAutoUpdateService>();
         services.AddSingleton<IInstalledContentRepository, InstalledContentRepository>();
         services.AddSingleton<IMinecraftNewsService, MinecraftNewsService>();
+        services.AddSingleton<ITranslationService, TranslationService>();
         services.AddSingleton<Optimization.OptimizationAdvisor>();
         return services;
     }

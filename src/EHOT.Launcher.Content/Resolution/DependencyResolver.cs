@@ -194,6 +194,13 @@ public sealed class DependencyResolver : IDependencyResolver
 
     public static bool IsCompatible(ContentVersion version, string minecraftVersion, LoaderKind loader)
     {
+        // Шейдер-паки — это GLSL-ресурсы для Iris/OptiFine: они не привязаны ни к версии игры,
+        // ни к загрузчику, поэтому ставятся в любой профиль (пользователь просил «в каждую версию»).
+        if (version.Type == ContentType.Shader)
+        {
+            return true;
+        }
+
         if (version.GameVersions.Count > 0 && !version.GameVersions.Contains(minecraftVersion, StringComparer.OrdinalIgnoreCase))
         {
             return false;

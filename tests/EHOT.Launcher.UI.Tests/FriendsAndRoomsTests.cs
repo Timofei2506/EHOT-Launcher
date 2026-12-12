@@ -11,6 +11,7 @@ using EHOT.Launcher.Core.Platform;
 using EHOT.Launcher.Core.Models;
 using EHOT.Launcher.Core.Results;
 using EHOT.Launcher.Game.Launch;
+using EHOT.Launcher.Network;
 using EHOT.Launcher.UI.Services;
 using EHOT.Launcher.UI.ViewModels;
 using EHOT.Launcher.UI.Views;
@@ -129,15 +130,15 @@ public sealed class FriendsAndRoomsTests
         Assert.NotNull(FindText(window, "Комнаты"));
         Assert.NotNull(FindText(window, "luna-test.gl.joinmc.link:25565"));
 
-        // Мусорный адрес отклоняется до сети
+        // Без открытого мира комната не открывается: адрес больше не вводят руками,
+        // лаунчер находит его сам — и честно говорит, что мира нет.
         viewModel.RoomNameInput = "Вечерний мир";
-        viewModel.RoomAddressInput = "bad address!!";
         await viewModel.OpenRoomCommand.ExecuteAsync(null);
         Assert.False(viewModel.HasMyRoom);
         Assert.NotEqual(string.Empty, viewModel.RoomsError);
 
-        // Открываем свою комнату
-        viewModel.RoomAddressInput = "timofei.gl.joinmc.link:25565";
+        // Появилась реклама LAN-мира — адрес подставляется сам, пользователь вводил только название
+        fixture.Lan.Worlds.Add(new LanWorld("Вечерний мир", "timofei.gl.joinmc.link:25565", "25565", true));
         await viewModel.OpenRoomCommand.ExecuteAsync(null);
         Assert.True(viewModel.HasMyRoom);
         Assert.Equal("timofei.gl.joinmc.link:25565", viewModel.MyRoomAddress);
@@ -166,7 +167,21 @@ public sealed class FriendsAndRoomsTests
 
     private sealed record ChatsFixture(ChatsViewModel ViewModel, FakeGameLauncher Launcher, FakeClipboard Clipboard);
 
-    private sealed record RoomsFixture(RoomsViewModel ViewModel, FakeGameLauncher Launcher, FakeClipboard Clipboard);
+    private sealed record RoomsFixture(RoomsViewModel ViewModel, FakeGameLauncher Launcher, FakeClipboard Clipboard, FakeLanDiscovery Lan);
+
+    /// <summary>Реклама LAN-миров под управлением теста: сначала пусто, потом «мир открылся».</summary>
+    private sealed class FakeLanDiscovery : ILanDiscoveryService
+    {
+        public List<LanWorld> Worlds { get; } = [];
+
+        public Task<IReadOnlyList<LanWorld>> DiscoverAsync(TimeSpan window, CancellationToken ct = default)
+            => Task.FromResult<IReadOnlyList<LanWorld>>([.. Worlds]);
+    }
+
+    private sealed class AlwaysReachable : IRoomReachability
+    {
+        public Task<bool> IsReachableAsync(string address, CancellationToken ct = default) => Task.FromResult(true);
+    }
 
     private static ChatsFixture CreateChatsFixture(FakeEhotAccountService service)
     {
@@ -191,9 +206,10 @@ public sealed class FriendsAndRoomsTests
         var bus = new GameSessionBus();
         var rooms = new FriendRoomsState(service, toasts, log);
         var auth = new EhotAuthViewModel(service, toasts, new PresenceReporter(service, log, bus));
-        var join = new RoomJoinService(new FakeAppState(), new FakeAccountSessionProvider(), launcher, toasts, bus);
-        var viewModel = new RoomsViewModel(service, toasts, log, clipboard, new FakeAppState(), rooms, join, bus, auth);
-        return new RoomsFixture(viewModel, launcher, clipboard);
+        var join = new RoomJoinService(new FakeAppState(), new FakeAccountSessionProvider(), launcher, toasts, bus, new AlwaysReachable());
+        var lan = new FakeLanDiscovery();
+        var viewModel = new RoomsViewModel(service, toasts, log, clipboard, new FakeAppState(), rooms, join, bus, lan, auth);
+        return new RoomsFixture(viewModel, launcher, clipboard, lan);
     }
 
     private static List<TextBlock> FindAllText(Window window) =>

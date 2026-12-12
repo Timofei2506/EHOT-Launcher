@@ -46,6 +46,10 @@ public sealed partial class BuildsViewModel : ViewModelBase, INavigationAware
     [ObservableProperty]
     private bool _hasItems;
 
+    /// <summary>Поиск по названию, версии и загрузчику — список пересобирается на каждом символе.</summary>
+    [ObservableProperty]
+    private string _searchText = string.Empty;
+
     [ObservableProperty]
     private string? _currentProfileId;
 
@@ -148,10 +152,16 @@ public sealed partial class BuildsViewModel : ViewModelBase, INavigationAware
         }
     }
 
+    partial void OnSearchTextChanged(string value) => ReloadFromState();
+
+    [RelayCommand]
+    private void SearchTextClear() => SearchText = string.Empty;
+
     private void ReloadFromState()
     {
         CurrentProfileId = _state.CurrentProfile?.Id;
         var accounts = _state.Accounts;
+        var query = SearchText.Trim();
 
         Items.Clear();
         foreach (var profile in _state.Profiles
@@ -159,6 +169,13 @@ public sealed partial class BuildsViewModel : ViewModelBase, INavigationAware
                      .ThenByDescending(p => p.LastLaunchedAt ?? DateTimeOffset.MinValue)
                      .ThenBy(p => p.Name, StringComparer.OrdinalIgnoreCase))
         {
+            if (query.Length > 0
+                && !profile.Name.Contains(query, StringComparison.OrdinalIgnoreCase)
+                && !profile.DisplayVersion.Contains(query, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
             var accountName = accounts.FirstOrDefault(a => a.Id == profile.AccountId)?.Username;
             Items.Add(new BuildCardViewModel(profile, accountName, profile.Id == CurrentProfileId));
         }
@@ -325,7 +342,16 @@ public sealed class BuildCardViewModel
         LastLaunchLabel = profile.LastLaunchedAt is { } launched
             ? $"Запускалась {launched.ToLocalTime():dd.MM.yyyy HH:mm}"
             : "Ещё не запускалась";
+        LastLaunchShort = profile.LastLaunchedAt is { } at
+            ? at.ToLocalTime().ToString("dd.MM.yyyy HH:mm")
+            : "—";
         Initial = string.IsNullOrEmpty(profile.Name) ? "?" : profile.Name[..1].ToUpperInvariant();
+        MemoryLabel = profile.AllocatedMemoryMb >= 1024
+            ? $"{profile.AllocatedMemoryMb / 1024.0:0.##} ГБ"
+            : $"{profile.AllocatedMemoryMb} МБ";
+        var loaderPart = profile.DisplayVersion.Split('·')[0].Trim();
+        LoaderLabel = loaderPart.Length > 0 ? loaderPart : "Vanilla";
+        HasAccount = accountName is not null;
     }
 
     public string Id { get; }
@@ -338,5 +364,15 @@ public sealed class BuildCardViewModel
     public string AccountName { get; }
     public bool IsCurrent { get; }
     public string LastLaunchLabel { get; }
+    public string LastLaunchShort { get; }
     public string Initial { get; }
+
+    /// <summary>Память в человекочитаемом виде: «4 ГБ» вместо «4096 МБ».</summary>
+    public string MemoryLabel { get; }
+
+    /// <summary>Загрузчик первой частью строки версии: чип на карточке.</summary>
+    public string LoaderLabel { get; }
+
+    public bool HasAccount { get; }
+    public bool HasLastLaunch => LastLaunchShort != "—";
 }

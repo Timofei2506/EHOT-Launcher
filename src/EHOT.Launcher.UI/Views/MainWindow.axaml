@@ -1,6 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:EHOT.Launcher.UI.ViewModels"
+        xmlns:svc="using:EHOT.Launcher.UI.Services"
         xmlns:conv2="using:EHOT.Launcher.UI.Converters"
         xmlns:conv="using:EHOT.Launcher.UI.Converters"
         xmlns:services="using:EHOT.Launcher.UI.Services"
@@ -153,13 +154,73 @@
                      TextWrapping="Wrap" VerticalAlignment="Center" />
           <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
             <Button Classes="icon" Command="{Binding OpenNotificationsCommand}" ToolTip.Tip="Уведомления">
-              <Path Data="{StaticResource IconBell}" Classes="icon" />
+              <Grid>
+                <Path Data="{StaticResource IconBell}" Classes="icon" />
+                <!-- Точка-счётчик непрочитанных: видно, что колокольчику есть что показать -->
+                <Border CornerRadius="7" MinWidth="14" Height="14" Padding="3,0"
+                        HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-6,-6,0"
+                        Background="{StaticResource AccentBrush}"
+                        IsVisible="{Binding UnreadCount, Converter={x:Static ObjectConverters.IsNotNull}}">
+                  <TextBlock Text="{Binding UnreadCount}" FontSize="9" FontWeight="Bold" Foreground="White"
+                             HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Border>
+              </Grid>
             </Button>
             <Button Classes="icon" Command="{Binding OpenDownloadsCommand}" ToolTip.Tip="Очередь загрузок">
               <Path Data="{StaticResource IconDownload}" Classes="icon" />
             </Button>
           </StackPanel>
         </Grid>
+
+        <!-- ══════════ Центр уведомлений: всплывает по колокольчику ══════════ -->
+        <Border Grid.Row="1" ZIndex="70" HorizontalAlignment="Right" VerticalAlignment="Top"
+                Margin="0,4,24,0" Width="400" MaxHeight="520"
+                IsVisible="{Binding IsNotificationsOpen}"
+                Classes="card glass-card" CornerRadius="16" Padding="0" ClipToBounds="True">
+          <Grid RowDefinitions="Auto,*">
+            <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10"
+                  Margin="16,12,12,10" >
+              <TextBlock Text="Уведомления" FontSize="14" FontWeight="SemiBold"
+                         Foreground="{StaticResource TextBrush}" VerticalAlignment="Center" />
+              <Button Grid.Column="2" Classes="icon" Command="{Binding CloseNotificationsCommand}" ToolTip.Tip="Закрыть">
+                <Path Data="{StaticResource IconClose}" Classes="icon" Width="13" Height="13" />
+              </Button>
+            </Grid>
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto"
+                          BorderBrush="{StaticResource GlassBorderBrush}" BorderThickness="0,1,0,0">
+              <Grid>
+                <ItemsControl ItemsSource="{Binding Notifications}" Margin="10,10,10,12">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="svc:NotificationItem">
+                      <Border CornerRadius="12" Padding="12,10" Margin="0,0,0,8" Background="{StaticResource SurfaceBrush}">
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                          <Ellipse Width="8" Height="8" VerticalAlignment="Top" Margin="0,5,0,0"
+                                   Fill="{Binding Accent}" />
+                          <StackPanel Grid.Column="1" Spacing="3">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                              <TextBlock Text="{Binding Title}" FontSize="12.5" FontWeight="SemiBold"
+                                         Foreground="{StaticResource TextBrush}" TextWrapping="Wrap" />
+                              <TextBlock Grid.Column="1" Text="{Binding TimeLabel}" Classes="caption" FontSize="9.5"
+                                         VerticalAlignment="Center" Opacity="0.6" />
+                            </Grid>
+                            <TextBlock Text="{Binding Text}" FontSize="11.5" TextWrapping="Wrap"
+                                       Foreground="{StaticResource TextSecondaryBrush}" />
+                          </StackPanel>
+                        </Grid>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <StackPanel IsVisible="{Binding !HasNotifications}" HorizontalAlignment="Center"
+                            VerticalAlignment="Center" Spacing="8" Margin="0,26">
+                  <Path Data="{StaticResource IconBell}" Classes="icon" Width="26" Height="26" Opacity="0.4"
+                        HorizontalAlignment="Center" />
+                  <TextBlock Text="Пока тихо: новых уведомлений нет" Classes="caption" HorizontalAlignment="Center" />
+                </StackPanel>
+              </Grid>
+            </ScrollViewer>
+          </Grid>
+        </Border>
 
         <Grid Grid.Row="1" RowDefinitions="Auto,*">
           <!-- Обновление лаунчера: только когда есть что обновлять -->

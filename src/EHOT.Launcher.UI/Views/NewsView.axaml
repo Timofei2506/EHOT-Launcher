@@ -2,7 +2,6 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:EHOT.Launcher.UI.ViewModels"
              xmlns:controls="using:EHOT.Launcher.UI.Controls"
-             xmlns:imgs="using:EHOT.Launcher.UI.Converters"
              x:Class="EHOT.Launcher.UI.Views.NewsView"
              x:DataType="vm:NewsViewModel">
 
@@ -11,7 +10,7 @@
       <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
         <StackPanel Spacing="4">
           <TextBlock Text="Новости Minecraft" Classes="h1" />
-          <TextBlock Text="Официальные публикации Mojang · источник: launchercontent.mojang.com" Classes="body" />
+          <TextBlock Text="Официальные публикации Mojang · перевод на русский — автоматический" Classes="body" />
         </StackPanel>
         <Button Grid.Column="1" Classes="ghost" Command="{Binding RefreshCommand}" VerticalAlignment="Center">
           <StackPanel Orientation="Horizontal" Spacing="8">
@@ -32,19 +31,31 @@
           <ItemsControl ItemsSource="{Binding Items}" IsVisible="{Binding HasItems}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:NewsCardViewModel">
-                <Border Classes="card" Padding="12" Margin="0,0,0,12">
+                <Border Classes="card" Padding="10" Margin="0,0,0,10">
                   <Button Classes="ghost" Padding="0" Background="Transparent" BorderThickness="0" HorizontalAlignment="Stretch"
                           Command="{Binding $parent[ItemsControl].((vm:NewsViewModel)DataContext).OpenArticleCommand}"
                           CommandParameter="{Binding}">
-                    <Grid ColumnDefinitions="112,*,Auto" ColumnSpacing="16">
-                      <Border Width="112" Height="112" CornerRadius="12" Background="{StaticResource SurfaceBrush}" ClipToBounds="True">
-                        <controls:RemoteImage Url="{Binding ImageUrl}" Stretch="UniformToFill" Width="112" Height="112"
-                                              IsVisible="{Binding HasImage}" />
+                    <Grid ColumnDefinitions="168,*,Auto" ColumnSpacing="14">
+                      <Border Width="168" Height="94" CornerRadius="12" Background="{StaticResource SurfaceBrush}" ClipToBounds="True">
+                        <Grid>
+                          <controls:RemoteImage Url="{Binding ImageUrl}" Stretch="UniformToFill" Width="168" Height="94"
+                                                IsVisible="{Binding HasImage}" />
+                          <Path Data="{StaticResource IconCube}" Classes="icon" Width="26" Height="26" Opacity="0.35"
+                                HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !HasImage}" />
+                        </Grid>
                       </Border>
-                      <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="7">
-                        <TextBlock Text="{Binding TypeLabel}" Classes="eyebrow" />
-                        <TextBlock Text="{Binding Title}" Classes="h3" TextWrapping="Wrap" MaxLines="2" />
-                        <TextBlock Text="{Binding Meta}" Classes="caption" />
+                      <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="6">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                          <Border Classes="chip" Padding="7,2">
+                            <TextBlock Text="{Binding TypeLabel}" FontSize="9.5" Foreground="{StaticResource AccentHotBrush}" />
+                          </Border>
+                          <Border Classes="chip" Padding="7,2" IsVisible="{Binding HasVersion}">
+                            <TextBlock Text="{Binding Version}" FontSize="9.5" Foreground="{StaticResource TextSecondaryBrush}" />
+                          </Border>
+                          <TextBlock Text="{Binding DateLabel}" Classes="caption" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <TextBlock Text="{Binding DisplayTitle}" FontSize="14" FontWeight="SemiBold"
+                                   Foreground="{StaticResource TextBrush}" TextWrapping="Wrap" MaxLines="2" />
                       </StackPanel>
                       <Path Grid.Column="2" Data="{StaticResource IconChevronRight}" Classes="icon" VerticalAlignment="Center" />
                     </Grid>
@@ -62,33 +73,77 @@
       </ScrollViewer>
     </Grid>
 
-    <!-- Подробная статья -->
+    <!-- ══════════ Читалка статьи ══════════ -->
     <Border IsVisible="{Binding IsArticleOpen}" Background="#E6111216" ZIndex="20">
-      <Grid RowDefinitions="Auto,*,Auto" Margin="28" MaxWidth="980">
-        <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
-          <StackPanel Spacing="3">
-            <TextBlock Text="{Binding ArticleMeta}" Classes="eyebrow" />
-            <TextBlock Text="{Binding ArticleTitle}" Classes="h1" TextWrapping="Wrap" />
-          </StackPanel>
-          <Button Grid.Column="1" Classes="icon" Command="{Binding CloseArticleCommand}" ToolTip.Tip="Закрыть">
-            <Path Data="{StaticResource IconClose}" Classes="icon" />
-          </Button>
-        </Grid>
-        <ScrollViewer Grid.Row="1" Margin="0,18" VerticalScrollBarVisibility="Auto">
-          <StackPanel Spacing="14">
-            <Border Height="260" CornerRadius="16" Background="{StaticResource SurfaceBrush}" ClipToBounds="True">
+      <Border Classes="card glass-card" CornerRadius="20" MaxWidth="880" Margin="24" Padding="0" ClipToBounds="True"
+              HorizontalAlignment="Center" VerticalAlignment="Stretch">
+        <Grid RowDefinitions="Auto,*,Auto">
+
+          <!-- Обложка -->
+          <Grid Grid.Row="0">
+            <Border Height="280" Background="{StaticResource SurfaceBrush}" ClipToBounds="True">
               <controls:RemoteImage Url="{Binding ArticleImageUrl}" Stretch="UniformToFill" />
             </Border>
-            <TextBox Text="{Binding ArticleBody}" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap"
-                     FontSize="13" Foreground="{StaticResource TextSecondaryBrush}" Background="Transparent"
-                     BorderThickness="0" Padding="0" MinHeight="240" />
-          </StackPanel>
-        </ScrollViewer>
-        <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right">
-          <TextBlock Text="{Binding ArticleLink}" Classes="caption" VerticalAlignment="Center" MaxWidth="480" TextTrimming="CharacterEllipsis" />
-          <Button Classes="primary" Command="{Binding OpenOriginalCommand}" Content="Открыть оригинал" />
-        </StackPanel>
-      </Grid>
+            <Border Height="280" VerticalAlignment="Bottom">
+              <Border.Background>
+                <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
+                  <GradientStop Offset="0.35" Color="#00111216" />
+                  <GradientStop Offset="1" Color="#F0141519" />
+                </LinearGradientBrush>
+              </Border.Background>
+            </Border>
+            <Button Classes="icon" Command="{Binding CloseArticleCommand}" ToolTip.Tip="Закрыть"
+                    HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,14,14,0">
+              <Path Data="{StaticResource IconClose}" Classes="icon" />
+            </Button>
+            <StackPanel VerticalAlignment="Bottom" Margin="34,0,34,20" Spacing="8">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <Border Classes="chip" Padding="8,3" Background="#33FBBF24">
+                  <TextBlock Text="{Binding SelectedArticle.TypeLabel}" FontSize="10" Foreground="{StaticResource AccentHotBrush}" />
+                </Border>
+                <TextBlock Text="{Binding ArticleMeta}" Classes="caption" VerticalAlignment="Center" />
+              </StackPanel>
+              <TextBlock Text="{Binding ArticleTitle}" FontSize="24" FontWeight="Bold"
+                         Foreground="{StaticResource TextBrush}" TextWrapping="Wrap" MaxLines="3" />
+            </StackPanel>
+          </Grid>
+
+          <!-- Текст статьи -->
+          <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="0">
+            <Grid>
+              <StackPanel MaxWidth="680" HorizontalAlignment="Center" Margin="34,22,34,26" Spacing="10">
+                <TextBlock Text="{Binding TranslationNote}" Classes="caption" FontSize="10.5" Opacity="0.75"
+                           TextWrapping="Wrap" IsVisible="{Binding TranslationNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                <TextBlock Text="{Binding ArticleBody}" FontSize="14" LineHeight="24" TextWrapping="Wrap"
+                           Foreground="{StaticResource TextBrush}" />
+              </StackPanel>
+              <StackPanel IsVisible="{Binding IsArticleLoading}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="10">
+                <ProgressBar IsIndeterminate="True" Classes="ehot" Width="160" Height="5" />
+                <TextBlock Text="Готовим статью…" Classes="caption" HorizontalAlignment="Center" />
+              </StackPanel>
+            </Grid>
+          </ScrollViewer>
+
+          <!-- Нижняя панель -->
+          <Border Grid.Row="2" BorderBrush="{StaticResource GlassBorderBrush}" BorderThickness="0,1,0,0" Padding="20,12">
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+              <Button Classes="ghost" Command="{Binding ToggleLanguageCommand}" VerticalAlignment="Center"
+                      ToolTip.Tip="Переключить язык статьи">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <Path Data="{StaticResource IconLayers}" Classes="icon" Width="14" Height="14" />
+                  <TextBlock FontSize="12" VerticalAlignment="Center" Text="Читать по-английски"
+                             IsVisible="{Binding IsRussian}" />
+                  <TextBlock FontSize="12" VerticalAlignment="Center" Text="Читать по-русски"
+                             IsVisible="{Binding !IsRussian}" />
+                </StackPanel>
+              </Button>
+              <TextBlock Grid.Column="1" Text="{Binding ArticleLink}" Classes="caption" VerticalAlignment="Center"
+                         TextTrimming="CharacterEllipsis" Opacity="0.7" />
+              <Button Grid.Column="2" Classes="primary" Command="{Binding OpenOriginalCommand}" Content="Открыть оригинал" />
+            </Grid>
+          </Border>
+        </Grid>
+      </Border>
     </Border>
   </Grid>
 </UserControl>

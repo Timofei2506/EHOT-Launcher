@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Text;
 using EHOT.Launcher.Core.Diagnostics;
@@ -10,8 +11,10 @@ namespace EHOT.Launcher.Network;
 public sealed record LanWorld(string Motd, string Address, string AdvertisedPort, bool IsOpen);
 
 /// <summary>
-/// Обнаружение LAN-миров Minecraft: клиент и сервер обмениваются UDP-пакетами на порт 4445
-/// формата "[MOTD]...[/MOTD][AD]...[/AD]". Помогает показать «мир открыт для сети» без ручного ввода порта.
+/// Обнаружение LAN-миров Minecraft: хост мира сам рассылает рекламу формата
+/// "[MOTD]...[/MOTD][AD]port[/AD]" на multicast-группу 224.0.2.60:4445 примерно раз в 1,5 секунды.
+/// Значит, правильный клиент — пассивный слушатель, вступивший в multicast-группу:
+/// без JoinMulticastGroup реклама до сокета просто не доходит (раньше миры «не находились»).
 /// </summary>
 public interface ILanDiscoveryService
 {
@@ -21,6 +24,7 @@ public interface ILanDiscoveryService
 public sealed class LanDiscoveryService(ILogService log) : ILanDiscoveryService
 {
     private const int LanPort = 4445;
+    private static readonly IPAddress MulticastGroup = IPAddress.Parse("224.0.2.60");
 
     public async Task<IReadOnlyList<LanWorld>> DiscoverAsync(TimeSpan window, CancellationToken ct = default)
     {
@@ -28,17 +32,26 @@ public sealed class LanDiscoveryService(ILogService log) : ILanDiscoveryService
 
         try
         {
-            using var udp = new UdpClient();
+            using var udp = new UdpClient(AddressFamily.InterNetwork);
             udp.Client.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
             udp.Client.Bind(new IPEndPoint(IPAddress.Any, LanPort));
-            udp.EnableBroadcast = true;
+
+            // Вступаем в multicast-группу каждым подходящим интерфейсом: Wi-Fi, Ethernet, VPN —
+            // на машинах с несколькими сетями реклама мира приходит только через один из них.
+            foreach (var local in LocalAddresses())
+            {
+                try
+                {
+                    udp.JoinMulticastGroup(MulticastGroup, local);
+                }
+                catch (SocketException ex)
+                {
+                    log.Write(LogLevel2.Debug, "Network", $"Multicast join на {local} не удался: {ex.SocketErrorCode}");
+                }
+            }
 
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
             timeout.CancelAfter(window);
-
-            // Отправляем запрос в широковещательный адрес — сервер Minecraft ответит рекламой мира.
-            var probe = Encoding.UTF8.GetBytes("[MOTD]EHOT Probe[/MOTD][AD]25565[/AD]");
-            await udp.SendAsync(probe, new IPEndPoint(IPAddress.Broadcast, LanPort), timeout.Token).ConfigureAwait(false);
 
             while (!timeout.IsCancellationRequested)
             {
@@ -47,7 +60,7 @@ public sealed class LanDiscoveryService(ILogService log) : ILanDiscoveryService
                 var world = Parse(text, result.RemoteEndPoint.Address.ToString());
                 if (world is not null)
                 {
-                    found[world.Motd + world.Address] = world;
+                    found[world.Address] = world;
                 }
             }
         }
@@ -67,6 +80,25 @@ public sealed class LanDiscoveryService(ILogService log) : ILanDiscoveryService
         return found.Values.ToArray();
     }
 
+    private static IEnumerable<IPAddress> LocalAddresses()
+    {
+        foreach (var nic in NetworkInterface.GetAllNetworkInterfaces())
+        {
+            if (nic.OperationalStatus != OperationalStatus.Up)
+            {
+                continue;
+            }
+
+            foreach (var uni in nic.GetIPProperties().UnicastAddresses)
+            {
+                if (uni.Address.AddressFamily == AddressFamily.InterNetwork)
+                {
+                    yield return uni.Address;
+                }
+            }
+        }
+    }
+
     public static LanWorld? Parse(string payload, string fallbackAddress)
     {
         var motdStart = payload.IndexOf("[MOTD]", StringComparison.Ordinal);
@@ -74,7 +106,7 @@ public sealed class LanDiscoveryService(ILogService log) : ILanDiscoveryService
         var adStart = payload.IndexOf("[AD]", StringComparison.Ordinal);
         var adEnd = payload.IndexOf("[/AD]", StringComparison.Ordinal);
 
-        if (motdStart < 0 || motdEnd < 0 || adStart < 0 || adEnd < 0)
+        if (motdStart < 0 || motdEnd < 0 || adStart < 0 || adEnd < 0 || adEnd <= adStart + 4)
         {
             return null;
         }
