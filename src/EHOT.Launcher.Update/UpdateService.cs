@@ -375,6 +375,7 @@ public sealed class GitHubUpdateService(
             ? "/Applications"
             : Path.GetDirectoryName(bundlePath) ?? "/Applications";
 
+    [System.Runtime.Versioning.SupportedOSPlatform("macos")]
     private async Task ApplyMacAsync(UpdatePlan plan, CancellationToken ct)
     {
         if (!plan.Asset.Name.EndsWith(".dmg", StringComparison.OrdinalIgnoreCase))
