@@ -1,0 +1,74 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="EHOT.Launcher.UI.Views.SplashWindow"
+        Title="EHOT Launcher"
+        Width="620" Height="360"
+        WindowStartupLocation="CenterScreen"
+        CanResize="False"
+        ShowInTaskbar="False"
+        WindowDecorations="None"
+        Background="#140C08">
+
+  <Window.Styles>
+    <!-- Появление splash: логотип и карточка проявляются и чуть «приезжают» -->
+    <Style Selector="Border.splash-card">
+      <Style.Animations>
+        <Animation Duration="0:0:0.45" Easing="CubicEaseOut" FillMode="Forward" IterationCount="1">
+          <KeyFrame Cue="0%">
+            <Setter Property="Opacity" Value="0" />
+          </KeyFrame>
+          <KeyFrame Cue="100%">
+            <Setter Property="Opacity" Value="1" />
+          </KeyFrame>
+        </Animation>
+      </Style.Animations>
+    </Style>
+  </Window.Styles>
+
+  <Border Classes="splash-card" CornerRadius="22" BorderBrush="#3E2C1D" BorderThickness="1" ClipToBounds="True">
+    <Panel>
+      <!-- Тёплый фон-сцена с маскотом, как в концепте -->
+      <Image Source="avares://EHOT.Launcher/Assets/mascot-raccoon.png" Stretch="UniformToFill" Opacity="0.5" />
+      <Border>
+        <Border.Background>
+          <LinearGradientBrush StartPoint="0%,50%" EndPoint="100%,50%">
+            <GradientStop Color="#F2140C08" Offset="0" />
+            <GradientStop Color="#D9140C08" Offset="0.55" />
+            <GradientStop Color="#40140C08" Offset="1" />
+          </LinearGradientBrush>
+        </Border.Background>
+      </Border>
+
+      <Grid ColumnDefinitions="*,Auto" Margin="34,0,26,0">
+        <!-- Левая колонка: бренд, стадия, прогресс -->
+        <StackPanel VerticalAlignment="Center" Spacing="14" MaxWidth="360">
+          <StackPanel Orientation="Horizontal" Spacing="12">
+            <Image Source="avares://EHOT.Launcher/Assets/ehot-logo-orange.png" Width="44" Height="44" />
+            <StackPanel Spacing="2" VerticalAlignment="Center">
+              <TextBlock Text="EHOT Launcher" FontSize="26" FontWeight="Bold" Foreground="#F5F5F5" />
+              <TextBlock x:Name="VersionText" Text="загрузка…" FontSize="11" Foreground="#A99C92" />
+            </StackPanel>
+          </StackPanel>
+
+          <TextBlock Text="Играй. Общайся. Открывай новое." FontSize="13" Foreground="#C9BBAE" />
+
+          <StackPanel Spacing="8" Margin="0,10,0,0">
+            <TextBlock x:Name="StageText" Text="Запуск…" FontSize="12" Foreground="#FF9A45" />
+            <ProgressBar x:Name="BootBar" Minimum="0" Maximum="1" Value="0" Height="6" CornerRadius="3"
+                         Foreground="#F07832" Background="#2A1B12">
+              <ProgressBar.Transitions>
+                <Transitions>
+                  <DoubleTransition Property="Value" Duration="0:0:0.35" Easing="CubicEaseOut" />
+                </Transitions>
+              </ProgressBar.Transitions>
+            </ProgressBar>
+          </StackPanel>
+        </StackPanel>
+
+        <!-- Правая колонка: маскот -->
+        <Image Grid.Column="1" Source="avares://EHOT.Launcher/Assets/mascot-raccoon.png"
+               Width="250" Stretch="Uniform" VerticalAlignment="Center" Opacity="0.96" />
+      </Grid>
+    </Panel>
+  </Border>
+</Window>

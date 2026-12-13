@@ -186,6 +186,52 @@
           </StackPanel>
 
           <!-- ════════ Аккаунт ════════ -->
+          <!-- ══════════ Хранилище: где лежат файлы и сколько весят ══════════ -->
+          <StackPanel Spacing="16" IsVisible="{Binding SelectedSection, Converter={StaticResource Section}, ConverterParameter=storage}">
+            <Border Classes="card" Padding="16">
+              <StackPanel Spacing="12">
+                <Grid ColumnDefinitions="*,Auto">
+                  <StackPanel Spacing="2">
+                    <TextBlock Text="Хранилище" Classes="h2" />
+                    <TextBlock Text="{Binding StorageTotalText, FallbackValue='Сканирую…'}" Classes="caption" FontSize="11"
+                               Foreground="{StaticResource TextSecondaryBrush}" />
+                  </StackPanel>
+                  <Button Grid.Column="1" Classes="ghost" Command="{Binding RefreshStorageCommand}"
+                          IsEnabled="{Binding !IsStorageScanning}" Content="Пересканировать" FontSize="11.5" />
+                </Grid>
+                <ProgressBar IsIndeterminate="True" Height="4" Classes="ehot" IsVisible="{Binding IsStorageScanning}" />
+                <ItemsControl ItemsSource="{Binding StorageRows}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:SettingsViewModel+StorageRow">
+                      <Border Padding="12,10" CornerRadius="12" Background="{StaticResource SurfaceBrush}" Margin="0,4">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                          <StackPanel Spacing="2">
+                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="12.5" />
+                            <TextBlock Text="{Binding Hint}" FontSize="10.5" TextWrapping="Wrap"
+                                       Foreground="{StaticResource TextSecondaryBrush}" />
+                            <TextBlock Text="{Binding Path}" FontSize="9.5" Foreground="{StaticResource TextMutedBrush}"
+                                       TextTrimming="CharacterEllipsis" />
+                          </StackPanel>
+                          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding SizeText}" FontWeight="SemiBold" FontSize="12" MinWidth="64"
+                                       Foreground="{StaticResource AccentHotBrush}" VerticalAlignment="Center" TextAlignment="Right" />
+                            <Button Classes="ghost" FontSize="11" Padding="9,5" Content="Открыть"
+                                    Command="{Binding $parent[ItemsControl].((vm:SettingsViewModel)DataContext).OpenStorageCommand}"
+                                    CommandParameter="{Binding Key}" />
+                            <Button Classes="danger" FontSize="11" Padding="9,5" Content="Очистить"
+                                    IsVisible="{Binding Cleanable}" IsEnabled="{Binding !IsBusy}"
+                                    Command="{Binding $parent[ItemsControl].((vm:SettingsViewModel)DataContext).CleanStorageCommand}"
+                                    CommandParameter="{Binding Key}" />
+                          </StackPanel>
+                        </Grid>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+
           <StackPanel Spacing="16" IsVisible="{Binding SelectedSection, Converter={StaticResource Section}, ConverterParameter=account}">
             <Border CornerRadius="16" Padding="18" Background="{StaticResource GlassCardBrush}" Classes="glass-card" BorderBrush="{StaticResource BorderSoftBrush}" BorderThickness="1">
               <StackPanel Spacing="12">

@@ -377,8 +377,8 @@
     <Setter Property="Height" Value="12" />
     <Setter Property="Stretch" Value="Uniform" />
     <Setter Property="Fill" Value="Transparent" />
-    <Setter Property="Stroke" Value="#B9C2D4" />
-    <Setter Property="StrokeThickness" Value="1.25" />
+    <Setter Property="Stroke" Value="#C9B8A8" />
+    <Setter Property="StrokeThickness" Value="1.4" />
     <Setter Property="StrokeLineCap" Value="Round" />
     <Setter Property="StrokeJoin" Value="Round" />
     <Setter Property="HorizontalAlignment" Value="Center" />
@@ -389,9 +389,10 @@
     <Setter Property="Stroke" Value="#FFFFFF" />
   </Style>
 
-  <!-- Закрытие: красная подложка и белый крестик -->
+  <!-- Закрытие: красная подложка с тёплым свечением и белый крестик -->
   <Style Selector="Button.window.close:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="#D9383F" />
+    <Setter Property="Background" Value="#E5484D" />
+    <Setter Property="BoxShadow" Value="0 6 18 -6 #AAE5484D" />
   </Style>
 
   <Style Selector="Button.window.close:pressed /template/ ContentPresenter#PART_ContentPresenter">

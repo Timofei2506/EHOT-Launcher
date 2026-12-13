@@ -133,7 +133,7 @@
 
       <!-- Sidebar -->
       <Border Grid.Column="0" Background="{StaticResource GlassSidebarBrush}" BorderBrush="{StaticResource GlassBorderSoftBrush}" BorderThickness="0,0,1,0">
-        <Grid RowDefinitions="Auto,*,Auto">
+        <Grid RowDefinitions="Auto,*,Auto,Auto">
 
           <StackPanel Grid.Row="0" Margin="12,14,12,8" Spacing="2">
             <Button Command="{Binding ToggleSearchCommand}" Classes="ghost"
@@ -179,8 +179,21 @@
             </ItemsControl>
           </ScrollViewer>
 
+          <!-- Маскот и версия лаунчера внизу рельса (как в концепте) -->
+          <StackPanel Grid.Row="2" Margin="16,2,16,8" Spacing="5">
+            <Image Source="avares://EHOT.Launcher/Assets/mascot-raccoon.png" Height="82" Stretch="Uniform"
+                   HorizontalAlignment="Left" Opacity="0.95"
+                   ToolTip.Tip="EHOT Launcher 2.0 — играй, общайся, открывай новое" />
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <Path Data="{StaticResource IconFlame}" Classes="icon" Width="12" Height="12"
+                    Stroke="{StaticResource AccentBrush}" VerticalAlignment="Center" />
+              <TextBlock FontSize="10" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center"
+                         Text="{Binding AppVersionText, StringFormat='Версия лаунчера {0}'}" />
+            </StackPanel>
+          </StackPanel>
+
           <!-- Аккаунт внизу рельса -->
-          <Border Grid.Row="2" Margin="12" Padding="10" CornerRadius="14" Background="{StaticResource GlassCardBrush}"
+          <Border Grid.Row="3" Margin="12" Padding="10" CornerRadius="14" Background="{StaticResource GlassCardBrush}"
                   BorderBrush="{StaticResource GlassBorderSoftBrush}" BorderThickness="1">
             <Button Command="{Binding OpenProfileCommand}" Background="Transparent" BorderThickness="0"
                     Padding="0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
@@ -216,6 +229,14 @@
                      Foreground="{StaticResource DangerBrush}" IsVisible="{Binding CurrentPage.HasError}"
                      TextWrapping="Wrap" VerticalAlignment="Center" />
           <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+            <!-- Оффлайн-чип: без сети лаунчер честно показывает режим -->
+            <Border CornerRadius="999" Padding="9,4" Background="#26FFC24B" BorderBrush="#40FFC24B" BorderThickness="1"
+                    IsVisible="{Binding IsOffline}" ToolTip.Tip="Сети нет: лаунчер работает с кэшем, скачанные игры запускаются">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <Ellipse Width="6" Height="6" Fill="{StaticResource WarningBrush}" VerticalAlignment="Center" />
+                <TextBlock Text="Оффлайн" FontSize="10" FontWeight="SemiBold" Foreground="{StaticResource WarningBrush}" />
+              </StackPanel>
+            </Border>
             <Button Classes="icon" Command="{Binding OpenNotificationsCommand}" ToolTip.Tip="Уведомления">
               <Grid>
                 <Path Data="{StaticResource IconBell}" Classes="icon" />

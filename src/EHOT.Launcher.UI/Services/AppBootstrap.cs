@@ -138,6 +138,9 @@ public static class AppBootstrap
         services.AddSingleton<PresenceReporter>();
         services.AddSingleton<ISystemReportService, SystemReportService>();
         services.AddSingleton<NotificationCenter>();
+        services.AddSingleton<IOfflineState, OfflineState>();
+        services.AddSingleton<StorageService>();
+        services.AddSingleton<GameCompanionService>();
         services.AddSingleton<IRoomReachability, TcpRoomReachability>();
         services.AddSingleton<FriendRoomsState>();
         services.AddSingleton<RoomJoinService>();

@@ -24,6 +24,7 @@ public sealed partial class SettingsViewModel : ViewModelBase
     private readonly UpdateViewModel _updates;
     private readonly INavigationService _navigation;
     private readonly ISystemReportService _reports;
+    private readonly StorageService _storage;
 
     public SettingsViewModel(
         IAppState state,
@@ -35,8 +36,10 @@ public sealed partial class SettingsViewModel : ViewModelBase
         IToastService toasts,
         UpdateViewModel updates,
         INavigationService navigation,
-        ISystemReportService reports)
+        ISystemReportService reports,
+        StorageService storage)
     {
+        _storage = storage;
         _navigation = navigation;
         _reports = reports;
         _state = state;
@@ -54,6 +57,7 @@ public sealed partial class SettingsViewModel : ViewModelBase
             new SettingsTab("minecraft", "Minecraft", "IconCube"),
             new SettingsTab("interface", "Интерфейс", "IconLayers"),
             new SettingsTab("download", "Загрузка", "IconDownload"),
+            new SettingsTab("storage", "Хранилище", "IconBox"),
             new SettingsTab("account", "Аккаунт", "IconUser"),
             new SettingsTab("about", "О лаунчере", "IconInfo"),
         ];
@@ -83,6 +87,131 @@ public sealed partial class SettingsViewModel : ViewModelBase
     [ObservableProperty]
     private string _selectedSection = "general";
 
+    // --- Хранилище (2.0): где лежат файлы и сколько весят -------------------
+
+    public ObservableCollection<StorageRow> StorageRows { get; } = [];
+
+    [ObservableProperty]
+    private string _storageTotalText = string.Empty;
+
+    [ObservableProperty]
+    private bool _isStorageScanning;
+
+    [RelayCommand]
+    private async Task RefreshStorageAsync(CancellationToken ct)
+    {
+        if (IsStorageScanning)
+        {
+            return;
+        }
+
+        IsStorageScanning = true;
+        try
+        {
+            var categories = await _storage.ScanAsync(ct).ConfigureAwait(true);
+            StorageRows.Clear();
+            var total = 0L;
+            foreach (var c in categories)
+            {
+                total += c.SizeBytes;
+                StorageRows.Add(new StorageRow
+                {
+                    Key = c.Key,
+                    Title = c.Title,
+                    Path = c.Path,
+                    Hint = c.Hint,
+                    Cleanable = c.Cleanable,
+                    SizeText = StorageService.Format(c.SizeBytes),
+                });
+            }
+
+            StorageTotalText = $"Всего на диске: {StorageService.Format(total)}";
+        }
+        catch (OperationCanceledException)
+        {
+            // отменили — оставляем что есть
+        }
+        catch (Exception ex)
+        {
+            _log.Warn("Storage", $"Скан хранилища: {ex.Message}");
+        }
+        finally
+        {
+            IsStorageScanning = false;
+        }
+    }
+
+    [RelayCommand]
+    private async Task CleanStorageAsync(string? key)
+    {
+        if (string.IsNullOrWhiteSpace(key))
+        {
+            return;
+        }
+
+        var row = StorageRows.FirstOrDefault(r => r.Key == key);
+        if (row is null || !row.Cleanable || row.IsBusy)
+        {
+            return;
+        }
+
+        row.IsBusy = true;
+        try
+        {
+            var freed = await _storage.CleanAsync(key).ConfigureAwait(true);
+            _toasts.Success("Готово", $"Освобождено {StorageService.Format(freed)}: {row.Title}.");
+            await RefreshStorageAsync(CancellationToken.None).ConfigureAwait(true);
+        }
+        catch (Exception ex)
+        {
+            _toasts.Error("Очистка не удалась", ex.Message);
+        }
+        finally
+        {
+            row.IsBusy = false;
+        }
+    }
+
+    [RelayCommand]
+    private void OpenStorage(string? key)
+    {
+        if (string.IsNullOrWhiteSpace(key))
+        {
+            return;
+        }
+
+        var path = _storage.PathOf(key);
+        try
+        {
+            Directory.CreateDirectory(path);
+            Process.Start(new ProcessStartInfo { FileName = path, UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            _toasts.Error("Не открыть папку", ex.Message);
+        }
+    }
+
+    /// <summary>Строка раздела «Хранилище».</summary>
+    public sealed partial class StorageRow : ObservableObject
+    {
+        public string Key { get; init; } = string.Empty;
+
+        public string Title { get; init; } = string.Empty;
+
+        public string Path { get; init; } = string.Empty;
+
+        public string Hint { get; init; } = string.Empty;
+
+        public bool Cleanable { get; init; }
+
+        [ObservableProperty]
+        private string _sizeText = string.Empty;
+
+        [ObservableProperty]
+        private bool _isBusy;
+    }
+
     [RelayCommand]
     private void SelectSection(string? key)
     {
@@ -95,6 +224,12 @@ public sealed partial class SettingsViewModel : ViewModelBase
         foreach (var tab in Tabs)
         {
             tab.IsSelected = string.Equals(tab.Key, key, StringComparison.OrdinalIgnoreCase);
+        }
+
+        // Хранилище сканируем лениво: первый вход во вкладку.
+        if (string.Equals(key, "storage", StringComparison.OrdinalIgnoreCase) && StorageRows.Count == 0)
+        {
+            _ = RefreshStorageAsync(CancellationToken.None);
         }
     }
 

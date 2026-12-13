@@ -413,7 +413,7 @@ public sealed class FriendsAndRoomsTests
         public void EnsureCreated() => Directory.CreateDirectory(_root);
     }
 
-    private sealed class NullLogService : ILogService
+    internal sealed class NullLogService : ILogService
     {
         public IReadOnlyList<LogEntry> Recent { get; } = new List<LogEntry>();
         public event Action<LogEntry>? EntryAdded { add { } remove { } }

@@ -7,9 +7,17 @@
              x:DataType="vm:HomeViewModel">
 
   <Grid>
-    <!-- Фон главного экрана -->
-    <Image Source="avares://EHOT.Launcher/Assets/home-bg.jpg" Stretch="UniformToFill" Opacity="0.46" />
-    <Border Background="#B8111216" />
+    <!-- Фон главного экрана: сцена с маскотом (концепт 2.0) -->
+    <Image Source="avares://EHOT.Launcher/Assets/mascot-raccoon.png" Stretch="UniformToFill" Opacity="0.5" />
+    <Border>
+      <Border.Background>
+        <LinearGradientBrush StartPoint="0%,50%" EndPoint="100%,50%">
+          <GradientStop Color="#EE150D09" Offset="0" />
+          <GradientStop Color="#C9150D09" Offset="0.5" />
+          <GradientStop Color="#33150D09" Offset="1" />
+        </LinearGradientBrush>
+      </Border.Background>
+    </Border>
 
     <Grid RowDefinitions="*,Auto" Margin="8,4,8,0">
       <Grid Grid.Row="0" ColumnDefinitions="*,Auto" ColumnSpacing="28">

@@ -19,6 +19,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     private readonly PresenceReporter _presence;
     private readonly ISystemReportService _reports;
     private readonly NotificationCenter _notifications;
+    private readonly IOfflineState _offline;
 
     public MainWindowViewModel(
         INavigationService navigation,
@@ -29,7 +30,8 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         Core.Downloads.IDownloadManager downloads,
         PresenceReporter presence,
         ISystemReportService reports,
-        NotificationCenter notifications)
+        NotificationCenter notifications,
+        IOfflineState offline)
     {
         _navigation = navigation;
         _state = state;
@@ -39,7 +41,13 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         _presence = presence;
         _reports = reports;
         _notifications = notifications;
+        _offline = offline;
         Updates = updates;
+
+        // Оффлайн-режим: чип в тайтлбаре и честное поведение разделов без сети.
+        _offline.Changed += OnOfflineChanged;
+        _offline.StartPolling();
+        _ = _offline.ProbeAsync();
 
         // Колокольчик: события лаунчера оседают в центре уведомлений, объявления дочитываются с сайта.
         _notifications.AttachToasts();
@@ -62,6 +70,26 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         _state.Changed += OnStateChanged;
         _ = InitializeAsync();
     }
+
+    /// <summary>Нет сети: лаунчер работает с кэшем, игры и скачанный контент запускаются.</summary>
+    public bool IsOffline => _offline.IsOffline;
+
+    /// <summary>Версия лаунчера для сайдбара и сплэша.</summary>
+    public string AppVersionText { get; } =
+        typeof(MainWindowViewModel).Assembly.GetName().Version is { } v
+            ? $"{v.Major}.{v.Minor}.{v.Build}"
+            : "2.0";
+
+    private void OnOfflineChanged()
+        => Dispatcher.UIThread.Post(() =>
+        {
+            OnPropertyChanged(nameof(IsOffline));
+            if (_offline.IsOffline)
+            {
+                _toasts.Show("Оффлайн-режим",
+                    "Сети нет — лаунчер работает с кэшем: уже скачанные версии, миры и комнаты локальной сети доступны.");
+            }
+        });
 
     public ObservableCollection<NavigationItemViewModel> NavigationItems { get; }
 
