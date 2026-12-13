@@ -413,6 +413,11 @@ public sealed partial class SystemSpecsCollector(
             var product = ReadRegistryString(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion", "ProductName");
             var display = ReadRegistryString(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion", "DisplayVersion");
             var build = ReadRegistryString(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion", "CurrentBuild");
+            if (product is not null)
+            {
+                product = NormalizeWindowsProductName(product, build);
+            }
+
             var parts = new[] { product, display, build is null ? null : "сборка " + build }
                 .Where(p => !string.IsNullOrWhiteSpace(p));
             return parts.Any() ? string.Join(" · ", parts) : null;
@@ -438,6 +443,16 @@ public sealed partial class SystemSpecsCollector(
             return null;
         }
     }
+
+    /// <summary>
+    /// ProductName в реестре Windows 11 до сих пор начинается с «Windows 10» (Microsoft его не обновила);
+    /// настоящий признак — сборка >= 22000. Реальный отчёт показывал «Windows 10 Home SL · 23H2 · сборка 22631»,
+    /// хотя 22631 — это Windows 11 23H2.
+    /// </summary>
+    public static string NormalizeWindowsProductName(string productName, string? build)
+        => int.TryParse(build, NumberStyles.Integer, CultureInfo.InvariantCulture, out var number) && number >= 22000
+            ? productName.Replace("Windows 10", "Windows 11", StringComparison.OrdinalIgnoreCase)
+            : productName;
 
     // --- Общие помощники -------------------------------------------------
 

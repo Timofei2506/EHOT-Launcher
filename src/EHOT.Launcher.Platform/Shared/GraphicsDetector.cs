@@ -83,10 +83,21 @@ public sealed partial class GraphicsDetector(IPlatformInfo platform, IProcessRun
 
     private async Task<GraphicsInfo> DetectWindowsAsync(CancellationToken ct)
     {
-        // Реестр: сведения о видеоадаптере лежат в HKLM\HARDWARE\DEVICEMAP\VIDEO и
-        // в ключе DirectX; объём памяти точнее всего в HARDWARE\...\Video\*.
-        var name = ReadRegistryString(@"HARDWARE\DEVICEMAP\VIDEO", "Device Description")
-                   ?? await QueryWmiAsync(ct).ConfigureAwait(false);
+        // Реестр: сведения о видеоадаптерах лежат в HKLM\HARDWARE\DEVICEMAP\VIDEO
+        // ("Device Description", "Device Description 2", … — по значению на адаптер)
+        // и в ключе DirectX; объём памяти точнее всего в HARDWARE\...\Video\*.
+        // Виртуальные адаптеры (Honor Virtual Display, Parsec, RDP) видеокартой не являются:
+        // реальный отчёт с Honor MagicBook принёс "Honor Virtual Display Device" вместо Intel UHD.
+        var name = PickAdapter(ReadRegistryStrings(@"HARDWARE\DEVICEMAP\VIDEO", "Device Description"));
+        if (name is null || IsVirtualAdapter(name))
+        {
+            var fromWmi = PickAdapter(await QueryWmiAsync(ct).ConfigureAwait(false));
+            if (fromWmi is not null && (!IsVirtualAdapter(fromWmi) || name is null))
+            {
+                name = fromWmi;
+            }
+        }
+
         if (string.IsNullOrWhiteSpace(name))
         {
             return GraphicsInfo.Unknown;
@@ -97,24 +108,6 @@ public sealed partial class GraphicsDetector(IPlatformInfo platform, IProcessRun
                    ?? 0;
 
         return Classify(name, vram, "реестр Windows");
-    }
-
-    private static string? ReadRegistryString(string path, string valueName)
-    {
-        if (!OperatingSystem.IsWindows())
-        {
-            return null;
-        }
-
-        try
-        {
-            using var key = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(path);
-            return key?.GetValue(valueName) as string;
-        }
-        catch (Exception ex) when (ex is System.Security.SecurityException or UnauthorizedAccessException)
-        {
-            return null;
-        }
     }
 
     private static long? ReadRegistryQword(string path, string valueName)
@@ -165,17 +158,71 @@ public sealed partial class GraphicsDetector(IPlatformInfo platform, IProcessRun
         }
     }
 
-    private async Task<string?> QueryWmiAsync(CancellationToken ct)
+    private async Task<List<string>> QueryWmiAsync(CancellationToken ct)
     {
         var result = await runner.RunAsync(new ProcessRequest(
             "powershell",
             [
                 "-NoProfile", "-NonInteractive", "-Command",
-                "(Get-CimInstance Win32_VideoController | Select-Object -First 1 -ExpandProperty Name)"
+                "(Get-CimInstance Win32_VideoController | Select-Object -ExpandProperty Name)"
             ]), ct).ConfigureAwait(false);
 
-        return result.Succeeded ? result.StandardOutput.Trim() : null;
+        return result.Succeeded
+            ? [.. result.StandardOutput.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)]
+            : [];
     }
+
+    /// <summary>Все значения реестра, начинающиеся с префикса: "Device Description", "Device Description 2", …</summary>
+    private static List<string> ReadRegistryStrings(string path, string valueNamePrefix)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return [];
+        }
+
+        var names = new List<string>();
+        try
+        {
+            using var key = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(path);
+            if (key is null)
+            {
+                return names;
+            }
+
+            foreach (var valueName in key.GetValueNames())
+            {
+                if (valueName.StartsWith(valueNamePrefix, StringComparison.OrdinalIgnoreCase)
+                    && key.GetValue(valueName) is string text
+                    && !string.IsNullOrWhiteSpace(text))
+                {
+                    names.Add(text);
+                }
+            }
+        }
+        catch (Exception ex) when (ex is System.Security.SecurityException or UnauthorizedAccessException)
+        {
+        }
+
+        return names;
+    }
+
+    /// <summary>
+    /// Программные/виртуальные адаптеры: их создают утилиты «мультискрин» (Honor Virtual Display Device),
+    /// удалённый доступ (RDP, Parsec) и драйвер-заглушка (Microsoft Basic Display). Видеокартой не являются.
+    /// </summary>
+    public static bool IsVirtualAdapter(string name)
+    {
+        string[] markers =
+        [
+            "virtual", "remote", "basic display", "basic render", "parsec",
+            "usb display", "wireless display", "indirect display", "miracast",
+        ];
+        return markers.Any(marker => name.Contains(marker, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>Первый настоящий адаптер; если все виртуальные — первый попавшийся (лучше хоть что-то, чем пусто).</summary>
+    public static string? PickAdapter(IReadOnlyList<string> names)
+        => names.FirstOrDefault(n => !IsVirtualAdapter(n)) ?? (names.Count > 0 ? names[0] : null);
 
     // --- macOS -----------------------------------------------------------
 
