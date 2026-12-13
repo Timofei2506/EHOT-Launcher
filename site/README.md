@@ -17,7 +17,10 @@
 
 ## Публикация на Vercel — сделано
 
-Сайт живой: **https://ehot-launcher-site.vercel.app**
+Сайт живой: **https://launcher.mfiserli.de5.net** (основной домен)
+Старый адрес `https://ehot-launcher-site.vercel.app` — алиас того же Vercel-проекта;
+его нельзя снимать, пока в мире живут лаунчеры 0.8.3–0.8.5: у них URL ленты
+объявлений зашит на vercel.app.
 
 Проект: `ehot-launcher-site` (`prj_tmkDfijS53JE2MrT1nIxkcZrjpVS`), команда
 `tgargach12-7359s-projects`, Root Directory: `site`, сборки нет (статика).

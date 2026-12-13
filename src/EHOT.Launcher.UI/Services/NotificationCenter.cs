@@ -40,7 +40,7 @@ public sealed partial class NotificationItem : ObservableObject
 /// </summary>
 public sealed class NotificationCenter(IToastService toasts, IAppPaths paths, IHttpService http, ILogService log)
 {
-    private const string AnnouncementsUrl = "https://ehot-launcher-site.vercel.app/announcements.json";
+    private const string AnnouncementsUrl = "https://launcher.mfiserli.de5.net/announcements.json";
     private const int MaxItems = 60;
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
