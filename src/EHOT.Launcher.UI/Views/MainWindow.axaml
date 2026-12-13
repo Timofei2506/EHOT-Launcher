@@ -5,6 +5,7 @@
         xmlns:conv2="using:EHOT.Launcher.UI.Converters"
         xmlns:conv="using:EHOT.Launcher.UI.Converters"
         xmlns:services="using:EHOT.Launcher.UI.Services"
+        xmlns:controls="using:EHOT.Launcher.UI.Controls"
         x:Class="EHOT.Launcher.UI.Views.MainWindow"
         x:DataType="vm:MainWindowViewModel"
         Title="EHOT Launcher"
@@ -24,6 +25,68 @@
     <conv:ToastKindBrushConverter x:Key="ToastBrush" />
     <conv:SelectedBackgroundConverter x:Key="SelectedBackground" />
   </Window.Resources>
+
+  <Window.Styles>
+    <!-- ══════════ Тосты: плавное появление ══════════
+         Keyframe-анимация в Avalonia умеет только свойства с аниматором (Opacity — да,
+         RenderTransform — нет), поэтому тост просто проявляется. -->
+    <Style Selector="Border.toast">
+      <Style.Animations>
+        <Animation Duration="0:0:0.30" Easing="CubicEaseOut" FillMode="Forward" IterationCount="1">
+          <KeyFrame Cue="0%">
+            <Setter Property="Opacity" Value="0" />
+          </KeyFrame>
+          <KeyFrame Cue="100%">
+            <Setter Property="Opacity" Value="1" />
+          </KeyFrame>
+        </Animation>
+      </Style.Animations>
+    </Style>
+
+    <!-- ══════════ Центр уведомлений: выпадает из-под колокольчика ══════════
+         Движение (translateY+scale) — через transition: он RenderTransform поддерживает. -->
+    <Style Selector="Border.notif-popup">
+      <Setter Property="Opacity" Value="0" />
+      <Setter Property="RenderTransform" Value="translateY(-10px) scale(0.97)" />
+      <Setter Property="Transitions">
+        <Transitions>
+          <DoubleTransition Property="Opacity" Duration="0:0:0.22" Easing="CubicEaseOut" />
+          <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.22" Easing="CubicEaseOut" />
+        </Transitions>
+      </Setter>
+    </Style>
+    <Style Selector="Border.notif-popup.open">
+      <Setter Property="Opacity" Value="1" />
+      <Setter Property="RenderTransform" Value="translateY(0) scale(1)" />
+    </Style>
+
+    <!-- ══════════ Глобальный поиск: затемнение фона и выезд панели ══════════ -->
+    <Style Selector="Border.search-overlay">
+      <Setter Property="Opacity" Value="0" />
+      <Setter Property="Transitions">
+        <Transitions>
+          <DoubleTransition Property="Opacity" Duration="0:0:0.18" Easing="CubicEaseOut" />
+        </Transitions>
+      </Setter>
+    </Style>
+    <Style Selector="Border.search-overlay.open">
+      <Setter Property="Opacity" Value="1" />
+    </Style>
+    <Style Selector="Border.search-panel">
+      <Setter Property="Opacity" Value="0" />
+      <Setter Property="RenderTransform" Value="translateY(-14px) scale(0.97)" />
+      <Setter Property="Transitions">
+        <Transitions>
+          <DoubleTransition Property="Opacity" Duration="0:0:0.24" Easing="CubicEaseOut" />
+          <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.24" Easing="CubicEaseOut" />
+        </Transitions>
+      </Setter>
+    </Style>
+    <Style Selector="Border.search-overlay.open Border.search-panel">
+      <Setter Property="Opacity" Value="1" />
+      <Setter Property="RenderTransform" Value="translateY(0) scale(1)" />
+    </Style>
+  </Window.Styles>
 
   <Grid Name="RootGrid" RowDefinitions="Auto,*" Classes="window-load">
 
@@ -176,7 +239,8 @@
         <Border Grid.Row="1" ZIndex="70" HorizontalAlignment="Right" VerticalAlignment="Top"
                 Margin="0,4,24,0" Width="400" MaxHeight="520"
                 IsVisible="{Binding IsNotificationsOpen}"
-                Classes="card glass-card" CornerRadius="16" Padding="0" ClipToBounds="True">
+                Classes="card glass-card notif-popup" Classes.open="{Binding IsNotificationsOpen}"
+                CornerRadius="16" Padding="0" ClipToBounds="True">
           <Grid RowDefinitions="Auto,*">
             <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10"
                   Margin="16,12,12,10" >
@@ -237,7 +301,13 @@
                            Text="{Binding Updates.ReleaseNotes}" TextWrapping="Wrap" MaxLines="2"
                            IsVisible="{Binding Updates.ReleaseNotes, Converter={x:Static ObjectConverters.IsNotNull}}" />
                 <ProgressBar Value="{Binding Updates.Progress}" Maximum="1" Height="4" Margin="0,3,0,0"
-                             IsVisible="{Binding Updates.IsDownloading}" Foreground="{StaticResource AccentBrush}" />
+                             IsVisible="{Binding Updates.IsDownloading}" Foreground="{StaticResource AccentBrush}">
+                  <ProgressBar.Transitions>
+                    <Transitions>
+                      <DoubleTransition Property="Value" Duration="0:0:0.35" />
+                    </Transitions>
+                  </ProgressBar.Transitions>
+                </ProgressBar>
               </StackPanel>
               <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
                 <Button Classes="primary" Content="Скачать" Command="{Binding Updates.DownloadCommand}" IsVisible="{Binding Updates.HasUpdate}" />
@@ -249,13 +319,8 @@
             </Grid>
           </Border>
 
-          <ContentControl Grid.Row="1" Content="{Binding CurrentPage}" Margin="24,0,24,20">
-            <ContentControl.Transitions>
-              <Transitions>
-                <DoubleTransition Property="Opacity" Duration="0:0:0.20" />
-              </Transitions>
-            </ContentControl.Transitions>
-          </ContentControl>
+          <!-- Смена страниц: новая плавно проявляется и приподнимается (PageHost) -->
+          <controls:PageHost Grid.Row="1" Content="{Binding CurrentPage}" Margin="24,0,24,20" />
         </Grid>
       </Grid>
     </Grid>
@@ -265,7 +330,7 @@
                   VerticalAlignment="Bottom" Margin="0,0,24,24" IsHitTestVisible="True">
       <ItemsControl.ItemTemplate>
         <DataTemplate x:DataType="services:Toast">
-          <Border Classes="card" Width="340" Margin="0,6,0,0" Padding="14">
+          <Border Classes="card toast" Width="340" Margin="0,6,0,0" Padding="14">
             <Grid ColumnDefinitions="4,*,Auto">
               <Border Background="{Binding Accent}" CornerRadius="2" Width="4" />
               <StackPanel Grid.Column="1" Margin="11,0,0,0" Spacing="2">
@@ -284,8 +349,9 @@
     </ItemsControl>
 
     <!-- ══════════════ Глобальный поиск ══════════════ -->
-    <Border Grid.Row="1" IsVisible="{Binding IsSearchOpen}" Background="#B8111216" ZIndex="20">
-      <Border Classes="card glass-card" Width="620" VerticalAlignment="Top" Margin="0,92,0,0" Padding="16">
+    <Border Grid.Row="1" IsVisible="{Binding IsSearchOpen}" Background="#B8111216" ZIndex="20"
+            Classes="search-overlay" Classes.open="{Binding IsSearchOpen}">
+      <Border Classes="card glass-card search-panel" Width="620" VerticalAlignment="Top" Margin="0,92,0,0" Padding="16">
         <StackPanel Spacing="12">
           <TextBlock Text="Поиск в каталоге Modrinth" Classes="h3" />
           <TextBox Text="{Binding SearchText, Mode=TwoWay}" PlaceholderText="Название мода, сборки, текстуры или шейдера…" AcceptsReturn="False" />

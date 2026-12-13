@@ -32,7 +32,13 @@
                     Background="{TemplateBinding Background}"
                     BorderBrush="{TemplateBinding BorderBrush}"
                     BorderThickness="{TemplateBinding BorderThickness}"
-                    CornerRadius="{TemplateBinding CornerRadius}">
+                    CornerRadius="{TemplateBinding CornerRadius}"
+                    RenderTransform="scale(1)">
+              <Border.Transitions>
+                <Transitions>
+                  <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.12" />
+                </Transitions>
+              </Border.Transitions>
               <ContentPresenter Name="Content"
                                 Content="{TemplateBinding Content}"
                                 ContentTemplate="{TemplateBinding ContentTemplate}"
@@ -47,10 +53,12 @@
           <Setter Property="Background" Value="{StaticResource SurfaceHighBrush}" />
           <Setter Property="BorderBrush" Value="{StaticResource AccentBlueBrush}" />
           <Setter Property="BoxShadow" Value="0 12 32 -8 #40F07832" />
+          <Setter Property="RenderTransform" Value="scale(1.02)" />
         </Style>
         <Style Selector="^:pressed /template/ Border#Root">
           <Setter Property="Background" Value="{StaticResource SecondaryBrush}" />
           <Setter Property="BoxShadow" Value="0 4 12 0 #22000000" />
+          <Setter Property="RenderTransform" Value="scale(0.97)" />
         </Style>
         <Style Selector="^:disabled">
           <Setter Property="Opacity" Value="0.45" />
@@ -243,13 +251,24 @@
       </ControlTheme>
 
   </Styles.Resources>
-  <!-- Карточка контента: подсветка при наведении -->
+  <!-- Карточка контента: подсветка и лёгкий подъём при наведении — ощущение кликабельности -->
+  <Style Selector="Border.content-card">
+    <Setter Property="RenderTransform" Value="translateY(0)" />
+    <Setter Property="Transitions">
+      <Transitions>
+        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.18" />
+        <BrushTransition Property="BorderBrush" Duration="0:0:0.18" />
+      </Transitions>
+    </Setter>
+  </Style>
   <Style Selector="Border.content-card:pointerover">
     <Setter Property="BoxShadow" Value="0 20 48 -16 #66000000" />
     <Setter Property="BorderBrush" Value="{StaticResource AccentBlueBrush}" />
+    <Setter Property="RenderTransform" Value="translateY(-3px)" />
   </Style>
   <Style Selector="Border.content-card:pressed">
     <Setter Property="BoxShadow" Value="0 8 24 -8 #33000000" />
+    <Setter Property="RenderTransform" Value="translateY(-1px) scale(0.995)" />
   </Style>
 
 
@@ -589,5 +608,23 @@
         <DoubleTransition Property="Opacity" Duration="0:0:0.35" />
       </Transitions>
     </Setter>
+  </Style>
+
+  <!-- ══════════════ Карточка «комната ждёт мир»: одноразовое появление ══════════════
+       Намеренно БЕЗ бесконечной анимации: infinite-анимация не останавливается при
+       скрытии элемента и грузит диспетчер (в т.ч. в headless-тестах). Один проигрываемый
+       выезд при появлении карточки даёт «живость» без утечек и фонового CPU. -->
+
+  <Style Selector="Border.pending-card">
+    <Style.Animations>
+      <Animation Duration="0:0:0.28" Easing="CubicEaseOut" FillMode="Forward" IterationCount="1">
+        <KeyFrame Cue="0%">
+          <Setter Property="Opacity" Value="0" />
+        </KeyFrame>
+        <KeyFrame Cue="100%">
+          <Setter Property="Opacity" Value="1" />
+        </KeyFrame>
+      </Animation>
+    </Style.Animations>
   </Style>
 </Styles>

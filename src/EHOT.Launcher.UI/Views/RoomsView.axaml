@@ -150,8 +150,27 @@
               </Grid>
             </StackPanel>
 
+            <!-- Ожидание: комната создана, мир ещё не открыт — лаунчер опубликует её сам -->
+            <Border IsVisible="{Binding IsPendingRoom}" Classes.pending-card="{Binding IsPendingRoom}" CornerRadius="12" Padding="12,10"
+                    Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource GlassBorderBrush}" BorderThickness="1">
+              <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                <Ellipse Width="9" Height="9" VerticalAlignment="Center"
+                         Fill="{StaticResource WarningBrush}" />
+                <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
+                  <TextBlock FontWeight="SemiBold" FontSize="12" TextWrapping="Wrap"
+                             Foreground="{StaticResource TextBrush}"
+                             Text="{Binding PendingRoomName, StringFormat='Комната «{0}» ждёт мир'}" />
+                  <TextBlock FontSize="10.5" TextWrapping="Wrap"
+                             Foreground="{StaticResource TextSecondaryBrush}"
+                             Text="{Binding PendingStatusText}" />
+                </StackPanel>
+                <Button Grid.Column="2" Classes="ghost" FontSize="11" Padding="10,6" VerticalAlignment="Center"
+                        Command="{Binding CancelPendingRoomCommand}" Content="Отменить" />
+              </Grid>
+            </Border>
+
             <!-- Открыть: адрес лаунчер определяет сам, пользователь вводит только название -->
-            <StackPanel Spacing="8" IsVisible="{Binding !HasMyRoom}">
+            <StackPanel Spacing="8" IsVisible="{Binding ShowCreateForm}">
               <TextBox Text="{Binding RoomNameInput, Mode=TwoWay}" PlaceholderText="Название комнаты (необязательно)" FontSize="12" />
 
               <Border CornerRadius="10" Padding="10,8" Background="{StaticResource SurfaceBrush}">

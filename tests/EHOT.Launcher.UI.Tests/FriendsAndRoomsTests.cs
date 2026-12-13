@@ -130,16 +130,12 @@ public sealed class FriendsAndRoomsTests
         Assert.NotNull(FindText(window, "Комнаты"));
         Assert.NotNull(FindText(window, "luna-test.gl.joinmc.link:25565"));
 
-        // Без открытого мира комната не открывается: адрес больше не вводят руками,
-        // лаунчер находит его сам — и честно говорит, что мира нет.
+        // Мир уже открыт для сети: адрес находится сам, комната публикуется сразу.
+        // (Отдельно комнату-ожидание «мира ещё нет» покрывает Rooms_PendingRoomAutoPublishesWhenWorldOpens.)
+        fixture.Lan.Worlds.Add(new LanWorld("Вечерний мир", "timofei.gl.joinmc.link:25565", "25565", true));
         viewModel.RoomNameInput = "Вечерний мир";
         await viewModel.OpenRoomCommand.ExecuteAsync(null);
-        Assert.False(viewModel.HasMyRoom);
-        Assert.NotEqual(string.Empty, viewModel.RoomsError);
-
-        // Появилась реклама LAN-мира — адрес подставляется сам, пользователь вводил только название
-        fixture.Lan.Worlds.Add(new LanWorld("Вечерний мир", "timofei.gl.joinmc.link:25565", "25565", true));
-        await viewModel.OpenRoomCommand.ExecuteAsync(null);
+        Assert.False(viewModel.IsPendingRoom);
         Assert.True(viewModel.HasMyRoom);
         Assert.Equal("timofei.gl.joinmc.link:25565", viewModel.MyRoomAddress);
         Assert.Equal("Вечерний мир", viewModel.MyRoomName);
@@ -162,6 +158,83 @@ public sealed class FriendsAndRoomsTests
         Assert.False(viewModel.HasMyRoom);
 
         SaveScreen(window, "rooms-signed-in.png");
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task Rooms_PendingRoomAutoPublishesWhenWorldOpens()
+    {
+        var service = new FakeEhotAccountService();
+        var fixture = CreateRoomsFixture(service);
+        var viewModel = fixture.ViewModel;
+
+        var window = new Window { Width = 1360, Height = 820, Content = new RoomsView { DataContext = viewModel } };
+        window.Show();
+
+        await viewModel.OnNavigatedToAsync();
+        Pump(window, TimeSpan.FromSeconds(1.5));
+
+        // 1) Мира ещё нет — комната всё равно создаётся, но «ждёт» адрес.
+        //    Пользователь ввёл только название; адрес лаунчер найдёт сам позже.
+        viewModel.RoomNameInput = "Пятничный рейд";
+        await viewModel.OpenRoomCommand.ExecuteAsync(null);
+        Assert.True(viewModel.IsPendingRoom);
+        Assert.False(viewModel.ShowCreateForm);
+        Assert.False(viewModel.HasMyRoom);
+        Assert.Equal(string.Empty, viewModel.RoomsError);
+        Assert.NotNull(FindText(window, "Пятничный рейд")); // карточка ожидания видна
+        Pump(window, TimeSpan.FromSeconds(0.5)); // даём анимации появления доиграть
+        SaveScreen(window, "rooms-pending-waiting.png");
+
+        // 2) Пока мир закрыт, тик ожидания ничего не публикует — комната остаётся ждать.
+        await viewModel.PollPendingRoomAsync();
+        Assert.True(viewModel.IsPendingRoom);
+        Assert.False(viewModel.HasMyRoom);
+
+        // 3) Игрок открыл мир для сети: реклама LAN-мира появляется, и следующий тик
+        //    сам подхватывает адрес и публикует комнату — без повторного нажатия.
+        fixture.Lan.Worlds.Add(new LanWorld("Пятничный рейд", "timofei.gl.joinmc.link:26001", "26001", true));
+        await viewModel.PollPendingRoomAsync();
+        Assert.False(viewModel.IsPendingRoom);
+        Assert.True(viewModel.HasMyRoom);
+        Assert.Equal("Пятничный рейд", viewModel.MyRoomName);
+        Assert.Equal("timofei.gl.joinmc.link:26001", viewModel.MyRoomAddress);
+        Assert.Equal(string.Empty, viewModel.RoomsError);
+
+        // Своя комната не дублируется в списке «у друзей».
+        Assert.Single(viewModel.FriendRooms);
+        Assert.Equal("luna-test.gl.joinmc.link:25565", viewModel.FriendRooms[0].Address);
+
+        SaveScreen(window, "rooms-pending-autopublish.png");
+        viewModel.Dispose();
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task Rooms_PendingRoomCanBeCancelled()
+    {
+        var service = new FakeEhotAccountService();
+        var fixture = CreateRoomsFixture(service);
+        var viewModel = fixture.ViewModel;
+
+        var window = new Window { Width = 1360, Height = 820, Content = new RoomsView { DataContext = viewModel } };
+        window.Show();
+
+        await viewModel.OnNavigatedToAsync();
+        Pump(window, TimeSpan.FromSeconds(1.5));
+
+        // Создаём комнату-ожидание, потом передумываем — «Отменить» убирает её без публикации.
+        viewModel.RoomNameInput = "Отменённая";
+        await viewModel.OpenRoomCommand.ExecuteAsync(null);
+        Assert.True(viewModel.IsPendingRoom);
+
+        viewModel.CancelPendingRoomCommand.Execute(null);
+        Assert.False(viewModel.IsPendingRoom);
+        Assert.True(viewModel.ShowCreateForm);
+        Assert.False(viewModel.HasMyRoom);
+        Assert.Empty(fixture.Lan.Worlds); // мир так и не открывали
+
+        viewModel.Dispose();
         window.Close();
     }
 
@@ -476,6 +549,8 @@ public sealed class FriendsAndRoomsTests
 
         private EhotRoom? _myRoom;
 
+        public List<string> OpenRoomCalls { get; } = [];
+
         public int HeartbeatCount { get; private set; }
 
         public Task<OperationResult<IReadOnlyDictionary<string, int>>> GetUnreadAsync(CancellationToken ct = default)
@@ -498,6 +573,7 @@ public sealed class FriendsAndRoomsTests
 
         public Task<OperationResult<EhotRoom>> OpenRoomAsync(string address, string? name, string? mcVersion, CancellationToken ct = default)
         {
+            OpenRoomCalls.Add($"{address}|{name}|{mcVersion}");
             if (RoomAddress.Normalize(address) is null)
             {
                 return Task.FromResult(OperationResult<EhotRoom>.Fail(ErrorCode.Validation, "Адрес не прошёл валидацию"));

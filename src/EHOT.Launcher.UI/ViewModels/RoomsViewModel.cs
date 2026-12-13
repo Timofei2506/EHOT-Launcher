@@ -33,6 +33,8 @@ public sealed partial class RoomsViewModel : ViewModelBase, IDisposable
     private readonly GameSessionBus _bus;
     private readonly ILanDiscoveryService _lan;
     private readonly DispatcherTimer _heartbeatTimer;
+    private readonly DispatcherTimer _pendingTimer;
+    private bool _isPublishingPending;
 
     public RoomsViewModel(
         IEhotAccountService ehot,
@@ -63,6 +65,12 @@ public sealed partial class RoomsViewModel : ViewModelBase, IDisposable
         // Раз в 15 секунд: держим свою комнату открытой на сервере комнат.
         _heartbeatTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(15) };
         _heartbeatTimer.Tick += async (_, _) => await HeartbeatAsync().ConfigureAwait(true);
+
+        // Комната-ожидание: мир ещё не открыт для сети, но комнату уже можно создать.
+        // Таймер не привязан к вкладке: создал комнату → ушёл в «Играть» → запустил игру →
+        // открыл мир — лаунчер сам найдёт его и опубликует комнату для друзей.
+        _pendingTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(4) };
+        _pendingTimer.Tick += async (_, _) => await PollPendingRoomAsync().ConfigureAwait(true);
     }
 
     /// <summary>Карточка входа в EHOT (общая с профилем и «Чатами»).</summary>
@@ -111,7 +119,24 @@ public sealed partial class RoomsViewModel : ViewModelBase, IDisposable
     [ObservableProperty]
     private string _myRoomAddress = string.Empty;
 
+    /// <summary>Комната создана, но мир ещё не открыт: лаунчер ждёт и опубликует её сам.</summary>
+    [ObservableProperty]
+    private bool _isPendingRoom;
+
+    [ObservableProperty]
+    private string _pendingRoomName = string.Empty;
+
+    [ObservableProperty]
+    private string _pendingStatusText = string.Empty;
+
     public bool IsSignedIn => _ehot.Current is not null;
+
+    /// <summary>Форма создания видна, только когда нет ни живой комнаты, ни ожидающей.</summary>
+    public bool ShowCreateForm => !HasMyRoom && !IsPendingRoom;
+
+    partial void OnIsPendingRoomChanged(bool value) => OnPropertyChanged(nameof(ShowCreateForm));
+
+    partial void OnHasMyRoomChanged(bool value) => OnPropertyChanged(nameof(ShowCreateForm));
 
     public bool HasFriendRooms => _rooms.FriendRooms.Count > 0;
 
@@ -127,6 +152,10 @@ public sealed partial class RoomsViewModel : ViewModelBase, IDisposable
             await _rooms.RefreshAsync(ct).ConfigureAwait(true);
             await LoadMyRoomAsync(ct).ConfigureAwait(true);
             _heartbeatTimer.Start();
+            if (IsPendingRoom)
+            {
+                _pendingTimer.Start();
+            }
         }
 
         OnPropertyChanged(nameof(HasFriendRooms));
@@ -155,6 +184,7 @@ public sealed partial class RoomsViewModel : ViewModelBase, IDisposable
             RoomsError = string.Empty;
             RoomNameInput = string.Empty;
             ClearMyRoom();
+            CancelPendingRoom(silent: true);
         }
     }
 
@@ -300,6 +330,13 @@ public sealed partial class RoomsViewModel : ViewModelBase, IDisposable
     [RelayCommand]
     private async Task OpenRoomAsync(CancellationToken ct)
     {
+        // Комната уже ожидает мир — повторное нажатие означает «проверить сейчас».
+        if (IsPendingRoom)
+        {
+            await PollPendingRoomAsync(ct).ConfigureAwait(true);
+            return;
+        }
+
         IsRoomsBusy = true;
         RoomsError = string.Empty;
         try
@@ -314,20 +351,17 @@ public sealed partial class RoomsViewModel : ViewModelBase, IDisposable
                 address = await DetectAddressAsync(ct).ConfigureAwait(true);
             }
 
+            var name = string.IsNullOrWhiteSpace(RoomNameInput) ? null : RoomNameInput.Trim();
+
             if (address is null)
             {
-                RoomsError = "Не нашли открытый мир. Запустите Minecraft, откройте мир «Для сети» "
-                             + "(или запустите сервер на этом ПК) — и нажмите ещё раз: адрес подставится сам.";
+                // Мир ещё не открыт — не повод отказывать: создаём комнату-ожидание.
+                // Как только игрок откроет мир «Для сети», она сама появится у друзей.
+                StartPendingRoom(name);
                 return;
             }
 
-            var mcVersion = _state.CurrentProfile?.MinecraftVersion
-                ?? _state.Profiles
-                    .OrderByDescending(p => p.LastLaunchedAt ?? DateTimeOffset.MinValue)
-                    .Select(p => (string?)p.MinecraftVersion)
-                    .FirstOrDefault();
-            var name = string.IsNullOrWhiteSpace(RoomNameInput) ? null : RoomNameInput.Trim();
-            var result = await _ehot.OpenRoomAsync(address, name, mcVersion, ct).ConfigureAwait(true);
+            var result = await _ehot.OpenRoomAsync(address, name, CurrentMcVersion(), ct).ConfigureAwait(true);
             if (!result.IsSuccess)
             {
                 RoomsError = result.Message ?? "Комната не открылась.";
@@ -342,6 +376,103 @@ public sealed partial class RoomsViewModel : ViewModelBase, IDisposable
         finally
         {
             IsRoomsBusy = false;
+        }
+    }
+
+    private string? CurrentMcVersion()
+        => _state.CurrentProfile?.MinecraftVersion
+           ?? _state.Profiles
+               .OrderByDescending(p => p.LastLaunchedAt ?? DateTimeOffset.MinValue)
+               .Select(p => (string?)p.MinecraftVersion)
+               .FirstOrDefault();
+
+    // --- Комната-ожидание --------------------------------------------------
+
+    private void StartPendingRoom(string? name)
+    {
+        IsPendingRoom = true;
+        PendingRoomName = string.IsNullOrWhiteSpace(name) ? "Моя комната" : name;
+        UpdatePendingStatus();
+        _pendingTimer.Start();
+        _toasts.Show("Комната ждёт мир",
+            "Запустите Minecraft и откройте мир «Для сети» — комната сама появится у друзей, без повторных кнопок.");
+    }
+
+    private void UpdatePendingStatus()
+    {
+        PendingStatusText = _bus.Current is null
+            ? "Запустите игру и откройте мир «Для сети» — лаунчер найдёт его и опубликует комнату сам."
+            : "Игра запущена. Откройте мир «Для сети» (Esc → «Открыть для сети») — комната оживёт автоматически.";
+    }
+
+    /// <summary>
+    /// Тик комнаты-ожидания: ищем открытый мир и, если нашли, публикуем комнату.
+    /// Провал публикации не теряет комнату: ожидаем дальше и повторим на следующем тике.
+    /// Публичный — тесты дёргают его напрямую вместо ожидания таймера.
+    /// </summary>
+    public async Task PollPendingRoomAsync(CancellationToken ct = default)
+    {
+        if (!IsPendingRoom || _isPublishingPending)
+        {
+            return;
+        }
+
+        if (!IsSignedIn)
+        {
+            CancelPendingRoom(silent: true);
+            return;
+        }
+
+        _isPublishingPending = true;
+        try
+        {
+            UpdatePendingStatus();
+            var address = await DetectAddressAsync(ct).ConfigureAwait(true);
+            if (address is null)
+            {
+                return; // мир ещё не открыт — попробуем на следующем тике
+            }
+
+            var name = string.IsNullOrWhiteSpace(PendingRoomName) ? null : PendingRoomName;
+            var result = await _ehot.OpenRoomAsync(address, name, CurrentMcVersion(), ct).ConfigureAwait(true);
+            if (!result.IsSuccess)
+            {
+                RoomsError = result.Message ?? "Комната не открылась — пробую ещё раз автоматически.";
+                return; // остаёмся в ожидании: следующий тик повторит публикацию
+            }
+
+            _pendingTimer.Stop();
+            IsPendingRoom = false;
+            RoomsError = string.Empty;
+            RoomNameInput = string.Empty;
+            ApplyMyRoom(result.Value!);
+            _toasts.Success("Комната ожила!",
+                $"Мир найден по адресу {address} — друзья уже могут заходить, вход в один клик.");
+        }
+        finally
+        {
+            _isPublishingPending = false;
+        }
+    }
+
+    /// <summary>«Отменить» на карточке ожидания: комната не будет создана.</summary>
+    [RelayCommand]
+    private void CancelPendingRoom() => CancelPendingRoom(silent: false);
+
+    private void CancelPendingRoom(bool silent)
+    {
+        if (!IsPendingRoom)
+        {
+            return;
+        }
+
+        _pendingTimer.Stop();
+        IsPendingRoom = false;
+        PendingRoomName = string.Empty;
+        PendingStatusText = string.Empty;
+        if (!silent)
+        {
+            _toasts.Show("Отменено", "Комната не будет создана.");
         }
     }
 
@@ -440,6 +571,7 @@ public sealed partial class RoomsViewModel : ViewModelBase, IDisposable
         _ehot.Changed -= OnEhotChanged;
         _rooms.Changed -= OnFriendRoomsChanged;
         _heartbeatTimer.Stop();
+        _pendingTimer.Stop();
     }
 }
 
