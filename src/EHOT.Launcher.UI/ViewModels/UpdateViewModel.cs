@@ -170,7 +170,16 @@ public sealed partial class UpdateViewModel : ViewModelBase
             if (Avalonia.Application.Current?.ApplicationLifetime
                 is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime desktop)
             {
-                desktop.Shutdown();
+                // Обновление уже запущено: любое исключение выхода (например, при Dispose
+                // сервисов) не должно превращаться в ложное «Не удалось установить».
+                try
+                {
+                    desktop.Shutdown();
+                }
+                catch (Exception ex)
+                {
+                    _log.Warn("Update", "Выход при установке обновления завершился с исключением: " + ex.Message);
+                }
             }
         }
         catch (PlatformNotSupportedException ex)

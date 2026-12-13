@@ -151,10 +151,30 @@ public sealed class DeepLinkRouter : IDisposable
 
     private void Handle(string argument) => _ = HandleAsync(argument);
 
+    private int _disposed;
+
+    /// <summary>
+    /// Идемпотентно: контейнер DI и обработчик Exit могут вызвать Dispose дважды,
+    /// а Cancel на уже освобождённом CTS кидает ObjectDisposedException (реальный случай:
+    /// отчёт игрока Danilka — ложное «Установка обновления не удалась» при успешном апдейте).
+    /// </summary>
     public void Dispose()
     {
-        _cts.Cancel();
-        _activeListener?.Cancel();
+        if (Interlocked.Exchange(ref _disposed, 1) != 0)
+        {
+            return;
+        }
+
+        try
+        {
+            _cts.Cancel();
+            _activeListener?.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+            // Уже освобождён — выходим и так.
+        }
+
         _cts.Dispose();
         _activeListener?.Dispose();
     }
