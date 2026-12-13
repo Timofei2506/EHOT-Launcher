@@ -14,10 +14,23 @@
       <ResourceDictionary.MergedDictionaries>
         <ResourceInclude Source="avares://EHOT.Launcher/DesignSystem/Tokens.axaml" />
       </ResourceDictionary.MergedDictionaries>
+
+      <!-- Акцент Fluent-контролов (тумблеры, прогресс, чекбоксы) — оранжевый из концепта -->
+      <Color x:Key="SystemAccentColor">#F07832</Color>
+      <Color x:Key="SystemAccentColorLight1">#FF9A45</Color>
+      <Color x:Key="SystemAccentColorLight2">#FFB066</Color>
+      <Color x:Key="SystemAccentColorLight3">#FFC58A</Color>
+      <Color x:Key="SystemAccentColorDark1">#D9611F</Color>
+      <Color x:Key="SystemAccentColorDark2">#B64A15</Color>
+      <Color x:Key="SystemAccentColorDark3">#8F380E</Color>
     </ResourceDictionary>
   </Application.Resources>
 
   <Application.Styles>
+    <!-- Концепт 2.1: Manrope глобально (наследуется от окон и контролов) -->
+    <Style Selector="Window, UserControl">
+      <Setter Property="FontFamily" Value="avares://EHOT.Launcher/Assets/Fonts#Manrope" />
+    </Style>
     <FluentTheme />
     <StyleInclude Source="avares://EHOT.Launcher/DesignSystem/Controls.axaml" />
   </Application.Styles>

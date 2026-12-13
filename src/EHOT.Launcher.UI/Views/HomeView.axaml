@@ -6,6 +6,10 @@
              x:Class="EHOT.Launcher.UI.Views.HomeView"
              x:DataType="vm:HomeViewModel">
 
+  <UserControl.Resources>
+    <conv:StringEqualsConverter x:Key="StringEquals" />
+  </UserControl.Resources>
+
   <Grid>
     <!-- Фон главного экрана: сцена с маскотом (концепт 2.0) -->
     <Image Source="avares://EHOT.Launcher/Assets/mascot-raccoon.png" Stretch="UniformToFill" Opacity="0.5" />
@@ -19,114 +23,167 @@
       </Border.Background>
     </Border>
 
-    <Grid RowDefinitions="*,Auto" Margin="8,4,8,0">
-      <Grid Grid.Row="0" ColumnDefinitions="*,Auto" ColumnSpacing="28">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+      <StackPanel Margin="10,6,10,4" Spacing="14">
 
-        <!-- Левая часть: приветствие и запуск -->
-        <StackPanel Spacing="18" VerticalAlignment="Center" MaxWidth="720">
-          <StackPanel Spacing="4">
-            <TextBlock Text="{Binding Greeting}" FontSize="38" FontWeight="Bold" LetterSpacing="-0.8"
-                       Foreground="{StaticResource TextBrush}" />
-            <TextBlock Text="{Binding Hint}" Classes="body" FontSize="14" />
-          </StackPanel>
-
-          <!-- Выбор версии: кнопка открывает панель со скачанными и новыми -->
-          <Button Command="{Binding OpenVersionPanelCommand}" Classes="ghost" MaxWidth="640" HorizontalAlignment="Stretch"
-                  HorizontalContentAlignment="Stretch" Padding="16,13" CornerRadius="16"
-                  Background="#26FFFFFF" BorderBrush="{StaticResource BorderSoftBrush}" BorderThickness="1"
-                  ToolTip.Tip="Список всех версий: поиск, фильтры и пометки «скачана»">
-            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
-              <Border Width="42" Height="42" CornerRadius="12" Background="#33F07832" VerticalAlignment="Center">
-                <Path Data="{StaticResource IconCube}" Classes="icon" Width="22" Height="22"
-                      Stroke="{StaticResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-              </Border>
-              <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
-                <TextBlock Text="{Binding SelectedVersion.Id, FallbackValue='Выберите версию'}" FontSize="18" FontWeight="Bold" />
-                <TextBlock Text="{Binding VersionBadgeText}" Classes="caption" FontSize="10.5"
-                           Foreground="{Binding VersionBadgeIsInstalled, Converter={x:Static conv:InstalledBadgeBrushConverter.Instance}}" />
+        <!-- ═══ Hero-баннер как в концепте: гигантский курсивный заголовок, енот, пламя ═══ -->
+        <Border CornerRadius="22" ClipToBounds="True" MinHeight="230" Padding="28,24">
+          <Border.Background>
+            <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
+              <GradientStop Color="#3A1E0E" Offset="0" />
+              <GradientStop Color="#241208" Offset="0.55" />
+              <GradientStop Color="#1A0D06" Offset="1" />
+            </LinearGradientBrush>
+          </Border.Background>
+          <Panel>
+            <!-- Пламя справа снизу -->
+            <Path Data="{StaticResource IconFlame}" Width="190" Height="190" Stretch="Uniform"
+                  HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,26,-30" Opacity="0.16"
+                  Fill="{StaticResource AccentGradient}" />
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+              <StackPanel VerticalAlignment="Center" Spacing="10" MaxWidth="560">
+                <TextBlock FontSize="46" FontWeight="ExtraBold" LetterSpacing="-1.5"
+                           Foreground="{StaticResource TextBrush}" LineHeight="46"
+                           RenderTransform="skew(-10deg, 0deg)" RenderTransformOrigin="0%,50%">
+                  <Run Text="EHOT" /><LineBreak /><Run Text="Launcher" />
+                </TextBlock>
+                <TextBlock Text="Играй. Общайся. Открывай новое." FontSize="14.5" FontWeight="SemiBold"
+                           Foreground="{StaticResource TextSecondaryBrush}" />
+                <StackPanel Orientation="Horizontal" Spacing="12">
+                  <Border Classes="chip" Padding="10,5">
+                    <TextBlock FontSize="10.5" Foreground="{StaticResource TextSecondaryBrush}" Text="{Binding ProfileVersion, StringFormat='Профиль: {0}'}" />
+                  </Border>
+                  <Border Classes="chip" Padding="10,5">
+                    <TextBlock Text="{Binding Greeting}" FontSize="10.5" Foreground="{StaticResource TextSecondaryBrush}" />
+                  </Border>
+                </StackPanel>
               </StackPanel>
-              <Path Grid.Column="2" Data="{StaticResource IconChevronDown}" Classes="icon" Width="16" Height="16"
-                    VerticalAlignment="Center" Opacity="0.6" />
+              <Image Grid.Column="1" Source="avares://EHOT.Launcher/Assets/mascot-raccoon.png"
+                     Height="210" Stretch="Uniform" VerticalAlignment="Bottom" HorizontalAlignment="Right" />
+            </Grid>
+          </Panel>
+        </Border>
+
+        <!-- ═══ Панель запуска: версия ⌄ · загрузчик ⌄ · «Играть ▶» ═══ -->
+        <Grid ColumnDefinitions="*,*,Auto" ColumnSpacing="12">
+          <Button Classes="select" Command="{Binding OpenVersionPanelCommand}"
+                  HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                  ToolTip.Tip="Список всех версий: поиск, фильтры и пометки «скачана»">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+              <StackPanel Spacing="2" VerticalAlignment="Center">
+                <TextBlock Text="Версия" FontSize="10" Foreground="{StaticResource TextMutedBrush}" />
+                <TextBlock Text="{Binding SelectedVersion.Id, FallbackValue='Выберите версию'}" FontSize="14" FontWeight="Bold" />
+              </StackPanel>
+              <Path Grid.Column="1" Data="{StaticResource IconChevronDown}" Classes="icon" Width="15" Height="15"
+                    VerticalAlignment="Center" Opacity="0.7" />
             </Grid>
           </Button>
 
-          <!-- Загрузчики -->
-          <ItemsControl ItemsSource="{Binding LoaderOptions}" MaxWidth="640">
-              <ItemsControl.ItemsPanel>
-                <ItemsPanelTemplate>
-                  <WrapPanel Orientation="Horizontal" />
-                </ItemsPanelTemplate>
-              </ItemsControl.ItemsPanel>
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="vm:LoaderOption">
-                  <Button Classes="pill" Margin="0,0,8,8" Padding="14,7"
-                          IsEnabled="{Binding IsAvailable}"
-                          Command="{Binding $parent[ItemsControl].((vm:HomeViewModel)DataContext).SelectLoaderCommand}"
-                          CommandParameter="{Binding}"
-                          ToolTip.Tip="{Binding Hint}">
-                    <TextBlock Text="{Binding Label}" FontSize="12" FontWeight="SemiBold" />
-                  </Button>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-          </ItemsControl>
-
-          <!-- Кнопка запуска -->
-          <Button Classes="primary" Width="420" Height="58" CornerRadius="16" HorizontalAlignment="Left"
-                  Command="{Binding PlayCommand}" IsEnabled="{Binding IsBusy, Converter={x:Static BoolConverters.Not}}">
-            <StackPanel Orientation="Horizontal" Spacing="12" HorizontalAlignment="Center">
-              <Path Data="{StaticResource IconPlay}" Fill="White" Width="18" Height="18" Stretch="Uniform" />
-              <TextBlock Text="{Binding PlayButtonText}" FontSize="19" FontWeight="Bold" LetterSpacing="0.2" />
-            </StackPanel>
+          <Button Grid.Column="1" Classes="select" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                  ToolTip.Tip="Загрузчик: Vanilla, Fabric, NeoForge, Forge, Quilt, Sodium, Оптимизация">
+            <Button.Flyout>
+              <Flyout Placement="Bottom" ShowMode="Transient">
+                <ItemsControl ItemsSource="{Binding LoaderOptions}" MinWidth="220">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:LoaderOption">
+                      <Button Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                              Padding="10,8" Margin="0,1" CornerRadius="10"
+                              IsEnabled="{Binding IsAvailable}"
+                              Command="{Binding $parent[ItemsControl].((vm:HomeViewModel)DataContext).SelectLoaderCommand}"
+                              CommandParameter="{Binding}" ToolTip.Tip="{Binding Hint}">
+                        <Grid ColumnDefinitions="*,Auto">
+                          <TextBlock Text="{Binding Label}" FontSize="12.5" FontWeight="SemiBold" />
+                          <Path Grid.Column="1" Data="{StaticResource IconCheck}" Classes="icon" Width="13" Height="13"
+                                Stroke="{StaticResource AccentBrush}"
+                                IsVisible="{Binding Label, Converter={StaticResource StringEquals}, ConverterParameter={Binding $parent[ItemsControl].((vm:HomeViewModel)DataContext).SelectedLoaderLabel}}" />
+                        </Grid>
+                      </Button>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </Flyout>
+            </Button.Flyout>
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+              <StackPanel Spacing="2" VerticalAlignment="Center">
+                <TextBlock Text="Загрузчик" FontSize="10" Foreground="{StaticResource TextMutedBrush}" />
+                <TextBlock Text="{Binding SelectedLoaderLabel}" FontSize="14" FontWeight="Bold" />
+              </StackPanel>
+              <Path Grid.Column="1" Data="{StaticResource IconChevronDown}" Classes="icon" Width="15" Height="15"
+                    VerticalAlignment="Center" Opacity="0.7" />
+            </Grid>
           </Button>
 
-          <StackPanel Spacing="6" MaxWidth="560">
+          <Button Grid.Column="2" Classes="primary" MinWidth="190" Height="56" CornerRadius="14"
+                  Command="{Binding PlayCommand}" IsEnabled="{Binding IsBusy, Converter={x:Static BoolConverters.Not}}">
+            <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Center">
+              <TextBlock Text="{Binding PlayButtonText}" FontSize="17" FontWeight="Bold" />
+              <Path Data="{StaticResource IconPlay}" Fill="White" Width="15" Height="15" Stretch="Uniform" />
+            </StackPanel>
+          </Button>
+        </Grid>
+
+        <!-- Статус установки -->
+        <StackPanel Spacing="5">
+          <Grid ColumnDefinitions="*,Auto">
             <TextBlock Text="{Binding InstallStatus}" Classes="caption" />
-            <ProgressBar Classes="ehot" Height="6" IsIndeterminate="{Binding IsInstalling}"
-                         Value="{Binding InstallProgress}" Maximum="1" />
-            <TextBlock Text="{Binding LastLaunchLabel}" Classes="caption" FontSize="10.5" />
-          </StackPanel>
+            <TextBlock Grid.Column="1" Text="{Binding LastLaunchLabel}" Classes="caption" FontSize="10.5" />
+          </Grid>
+          <ProgressBar Classes="ehot" Height="5" IsIndeterminate="{Binding IsInstalling}"
+                       Value="{Binding InstallProgress}" Maximum="1" />
         </StackPanel>
 
-        <!-- Правая часть: персонаж -->
-        <Grid Grid.Column="1" Width="300" VerticalAlignment="Center">
-          <Border CornerRadius="22" Background="#26191116" BorderBrush="#33FFFFFF" BorderThickness="1" Padding="18">
-            <StackPanel Spacing="10" HorizontalAlignment="Center">
-              <Panel Width="220" Height="285">
-                <Border CornerRadius="18" Background="#1A111216" IsVisible="{Binding SkinPath, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <!-- ═══ Карточки: скин + приветствие (концепт) ═══ -->
+        <Grid ColumnDefinitions="320,*" ColumnSpacing="12">
+          <Border CornerRadius="18" Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource BorderSoftBrush}"
+                  BorderThickness="1" Padding="16">
+            <StackPanel Spacing="8" HorizontalAlignment="Center">
+              <TextBlock Text="Ваш скин" Classes="eyebrow" HorizontalAlignment="Left" />
+              <Panel Width="180" Height="230">
+                <Border CornerRadius="14" Background="#1A110C" IsVisible="{Binding SkinPath, Converter={x:Static ObjectConverters.IsNotNull}}">
                   <controls:Skin3DView SkinPath="{Binding SkinPath}" Margin="2" />
                 </Border>
                 <StackPanel IsVisible="{Binding SkinPath, Converter={x:Static ObjectConverters.IsNull}}"
-                            HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12">
-                  <Image Source="avares://EHOT.Launcher/Assets/mascot-raccoon.png" Width="150" Height="150" Stretch="Uniform" />
+                            HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="10">
+                  <Image Source="avares://EHOT.Launcher/Assets/mascot-raccoon.png" Width="110" Height="110" Stretch="Uniform" />
                   <TextBlock Text="Скин не загружен" Classes="caption" HorizontalAlignment="Center" />
                 </StackPanel>
               </Panel>
-              <TextBlock Text="{Binding AccountName}" FontSize="20" FontWeight="Bold" HorizontalAlignment="Center"
-                         Foreground="{StaticResource TextBrush}" TextTrimming="CharacterEllipsis" MaxWidth="230" />
+              <TextBlock Text="{Binding AccountName}" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center"
+                         Foreground="{StaticResource TextBrush}" TextTrimming="CharacterEllipsis" MaxWidth="240" />
               <TextBlock Text="{Binding AccountKindLabel}" Classes="caption" HorizontalAlignment="Center" />
             </StackPanel>
           </Border>
-        </Grid>
-      </Grid>
 
-      <!-- Нижняя карточка «что нового» -->
-      <Border Grid.Row="1" Margin="0,10,0,10" CornerRadius="16" Padding="14,12"
-              Background="#CC1B1B22" BorderBrush="{StaticResource GlassBorderBrush}" BorderThickness="1">
-        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
-          <Image Source="avares://EHOT.Launcher/Assets/ehot-logo-orange.png" Width="42" Height="42" Stretch="UniformToFill" />
-          <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
-            <TextBlock Text="{Binding WhatsNewTitle}" Classes="h3" />
-            <TextBlock Text="{Binding WhatsNewSummary}" Classes="caption" MaxLines="1" TextTrimming="CharacterEllipsis" />
-          </StackPanel>
-          <Button Grid.Column="2" Classes="ghost" Command="{Binding OpenNewsCommand}" VerticalAlignment="Center">
-            <StackPanel Orientation="Horizontal" Spacing="8">
-              <TextBlock Text="Подробнее" FontSize="12.5" VerticalAlignment="Center" />
-              <Path Data="{StaticResource IconChevronRight}" Classes="icon" Width="12" Height="12" />
-            </StackPanel>
-          </Button>
+          <Border Grid.Column="1" CornerRadius="18" Padding="18" VerticalAlignment="Stretch"
+                  BorderBrush="{StaticResource BorderSoftBrush}" BorderThickness="1">
+            <Border.Background>
+              <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
+                <GradientStop Color="#33F07832" Offset="0" />
+                <GradientStop Color="#14F07832" Offset="1" />
+              </LinearGradientBrush>
+            </Border.Background>
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
+              <Border Width="46" Height="46" CornerRadius="13" Background="#2EF07832" VerticalAlignment="Center">
+                <Path Data="{StaticResource IconHeart}" Classes="icon" Width="22" Height="22" Stroke="{StaticResource AccentBrush}"
+                      HorizontalAlignment="Center" VerticalAlignment="Center" />
+              </Border>
+              <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
+                <TextBlock Text="{Binding WhatsNewTitle}" Classes="h3" />
+                <TextBlock Text="{Binding WhatsNewSummary}" Classes="caption" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
+              </StackPanel>
+              <Button Grid.Column="2" Classes="ghost" Command="{Binding OpenNewsCommand}" VerticalAlignment="Center">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <TextBlock Text="Подробнее" FontSize="12.5" VerticalAlignment="Center" />
+                  <Path Data="{StaticResource IconChevronRight}" Classes="icon" Width="12" Height="12" />
+                </StackPanel>
+              </Button>
+            </Grid>
+          </Border>
         </Grid>
-      </Border>
-    </Grid>
+
+        <TextBlock Text="{Binding Hint}" Classes="caption" Margin="2,0,0,4" />
+      </StackPanel>
+    </ScrollViewer>
 
     <!-- ═══ Выбор версии: поиск, фильтры, пометки «скачана» ═══ -->
     <Border IsVisible="{Binding IsVersionPanelOpen}" Background="#8A000000" ZIndex="90"

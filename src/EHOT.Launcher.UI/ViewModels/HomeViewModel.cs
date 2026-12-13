@@ -171,6 +171,10 @@ public sealed partial class HomeViewModel : ViewModelBase, INavigationAware
     [ObservableProperty]
     private LoaderKind _selectedLoader = LoaderKind.Vanilla;
 
+    /// <summary>Надпись на кнопке загрузчика (концепт: дропдаун рядом с версией).</summary>
+    [ObservableProperty]
+    private string _selectedLoaderLabel = "Vanilla";
+
     [ObservableProperty]
     private bool _selectedSodium;
 
@@ -576,6 +580,14 @@ public sealed partial class HomeViewModel : ViewModelBase, INavigationAware
         {
             IsOpti = true
         });
+
+        // Подпись на кнопке-дропдауне загрузчика держим в синхроне с текущим выбором.
+        var match = LoaderOptions.FirstOrDefault(o =>
+            o.Loader == SelectedLoader && o.IsSodium == SelectedSodium && o.IsOpti == SelectedOptiPack);
+        if (match is not null)
+        {
+            SelectedLoaderLabel = match.Label;
+        }
     }
 
     private async Task RefreshInstallStatusAsync()
@@ -632,6 +644,7 @@ public sealed partial class HomeViewModel : ViewModelBase, INavigationAware
         SelectedSodium = option.IsSodium;
         SelectedOptiPack = option.IsOpti;
         SelectedLoader = option.Loader;
+        SelectedLoaderLabel = option.Label;
     }
 
     [RelayCommand]

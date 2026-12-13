@@ -127,7 +127,7 @@ public sealed class FriendsAndRoomsTests
         Assert.Single(viewModel.FriendRooms);
         Assert.Equal("luna-test.gl.joinmc.link:25565", viewModel.FriendRooms[0].Address);
         Assert.False(viewModel.HasMyRoom);
-        Assert.NotNull(FindText(window, "Комнаты"));
+        Assert.NotNull(FindText(window, "Играй вместе"));
         Assert.NotNull(FindText(window, "luna-test.gl.joinmc.link:25565"));
 
         // Мир уже открыт для сети: адрес находится сам, комната публикуется сразу.

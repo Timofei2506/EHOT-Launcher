@@ -17,21 +17,46 @@
               BorderThickness="1" CornerRadius="14" Padding="5"
               HorizontalAlignment="Left" VerticalAlignment="Center">
         <StackPanel Orientation="Horizontal" Spacing="4">
-          <Button Classes="cat-tab" Content="Моды"
+          <Button Classes="cat-tab"
                   Classes.active="{Binding SelectedSection, Converter={StaticResource StringEquals}, ConverterParameter=mods}"
-                  Command="{Binding ShowModsCommand}" />
-          <Button Classes="cat-tab" Content="Модпаки"
+                  Command="{Binding ShowModsCommand}">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Path Data="{StaticResource IconPuzzle}" Classes="icon" Width="14" Height="14" VerticalAlignment="Center" />
+              <TextBlock Text="Моды" FontSize="12.5" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <Button Classes="cat-tab"
                   Classes.active="{Binding SelectedSection, Converter={StaticResource StringEquals}, ConverterParameter=modpacks}"
-                  Command="{Binding ShowModpacksCommand}" />
-          <Button Classes="cat-tab" Content="Ресурспаки"
+                  Command="{Binding ShowModpacksCommand}">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Path Data="{StaticResource IconBox}" Classes="icon" Width="14" Height="14" VerticalAlignment="Center" />
+              <TextBlock Text="Модпаки" FontSize="12.5" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <Button Classes="cat-tab"
                   Classes.active="{Binding SelectedSection, Converter={StaticResource StringEquals}, ConverterParameter=resourcepacks}"
-                  Command="{Binding ShowResourcePacksCommand}" />
-          <Button Classes="cat-tab" Content="Шейдеры"
+                  Command="{Binding ShowResourcePacksCommand}">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Path Data="{StaticResource IconBrush}" Classes="icon" Width="14" Height="14" VerticalAlignment="Center" />
+              <TextBlock Text="Ресурспаки" FontSize="12.5" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <Button Classes="cat-tab"
                   Classes.active="{Binding SelectedSection, Converter={StaticResource StringEquals}, ConverterParameter=shaders}"
-                  Command="{Binding ShowShadersCommand}" />
-          <Button Classes="cat-tab" Content="Датапаки"
+                  Command="{Binding ShowShadersCommand}">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Path Data="{StaticResource IconSparkle}" Classes="icon" Width="14" Height="14" VerticalAlignment="Center" />
+              <TextBlock Text="Шейдеры" FontSize="12.5" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <Button Classes="cat-tab"
                   Classes.active="{Binding SelectedSection, Converter={StaticResource StringEquals}, ConverterParameter=datapacks}"
-                  Command="{Binding ShowDataPacksCommand}" />
+                  Command="{Binding ShowDataPacksCommand}">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Path Data="{StaticResource IconLayers}" Classes="icon" Width="14" Height="14" VerticalAlignment="Center" />
+              <TextBlock Text="Датапаки" FontSize="12.5" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
         </StackPanel>
       </Border>
 

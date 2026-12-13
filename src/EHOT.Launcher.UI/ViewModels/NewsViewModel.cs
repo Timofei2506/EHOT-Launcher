@@ -30,6 +30,13 @@ public sealed partial class NewsViewModel : ViewModelBase
     }
 
     public ObservableCollection<NewsCardViewModel> Items { get; } = [];
+
+    /// <summary>Первая новость — крупная карточка с обложкой (концепт).</summary>
+    [ObservableProperty]
+    private NewsCardViewModel? _featuredItem;
+
+    /// <summary>Остальные новости — плитки правого рельса (концепт).</summary>
+    public ObservableCollection<NewsCardViewModel> RestItems { get; } = [];
     public ObservableCollection<string> Tabs { get; } = ["Все", "Обновления", "Снапшоты"];
 
     [ObservableProperty]
@@ -147,6 +154,12 @@ public sealed partial class NewsViewModel : ViewModelBase
         }
 
         HasItems = Items.Count > 0;
+        FeaturedItem = Items.FirstOrDefault();
+        RestItems.Clear();
+        foreach (var item in Items.Skip(1))
+        {
+            RestItems.Add(item);
+        }
     }
 
     [RelayCommand]

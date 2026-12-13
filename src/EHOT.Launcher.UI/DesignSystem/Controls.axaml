@@ -302,22 +302,31 @@
   <Style Selector="Button.cat-tab">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderThickness" Value="0" />
-    <Setter Property="CornerRadius" Value="10" />
-    <Setter Property="Padding" Value="16,8" />
+    <Setter Property="CornerRadius" Value="999" />
+    <Setter Property="Padding" Value="15,9" />
     <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
     <Setter Property="FontSize" Value="13" />
     <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="Transitions">
+      <Transitions>
+        <BrushTransition Property="Background" Duration="0:0:0.16" />
+        <BrushTransition Property="Foreground" Duration="0:0:0.16" />
+      </Transitions>
+    </Setter>
   </Style>
 
   <Style Selector="Button.cat-tab:pointerover">
     <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
-    <Setter Property="Background" Value="#0DFFFFFF" />
+    <Setter Property="Background" Value="#14FFFFFF" />
   </Style>
 
   <Style Selector="Button.cat-tab.active">
     <Setter Property="Background" Value="{StaticResource AccentGradient}" />
     <Setter Property="Foreground" Value="#FFFFFF" />
+  </Style>
+  <Style Selector="Button.cat-tab.active /template/ Border#Root">
+    <Setter Property="BoxShadow" Value="0 10 26 -10 #88F2571F" />
   </Style>
 
   <!-- ══════════════ Кнопки: классовые варианты ══════════════
@@ -401,8 +410,29 @@
 
   <!-- Кнопка «таблетка» для второстепенных действий в списках -->
   <Style Selector="Button.pill">
-    <Setter Property="Theme" Value="{StaticResource EhotPillButton}" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="999" />
+    <Setter Property="Padding" Value="14,8" />
+    <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+    <Setter Property="FontSize" Value="12.5" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Cursor" Value="Hand" />
   </Style>
+
+  <Style Selector="Button.pill:pointerover">
+    <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+    <Setter Property="Background" Value="#14FFFFFF" />
+  </Style>
+
+  <Style Selector="Button.pill.active">
+    <Setter Property="Background" Value="{StaticResource AccentGradient}" />
+    <Setter Property="Foreground" Value="#FFFFFF" />
+  </Style>
+  <Style Selector="Button.pill.active /template/ Border#Root">
+    <Setter Property="BoxShadow" Value="0 10 26 -10 #88F2571F" />
+  </Style>
+
 
   <!-- ══════════════ Поля ввода ══════════════
        Fluent рисует фон/рамку вокруг ContentPresenter (Border#PART_BorderElement),
@@ -627,5 +657,53 @@
         </KeyFrame>
       </Animation>
     </Style.Animations>
+  </Style>
+
+  <!-- Квадратная оранжевая кнопка действия (скачать/войти) как в концепте -->
+  <Style Selector="Button.sq">
+    <Setter Property="Background" Value="{StaticResource AccentGradient}" />
+    <Setter Property="Foreground" Value="#FFFFFF" />
+    <Setter Property="Width" Value="34" />
+    <Setter Property="Height" Value="34" />
+    <Setter Property="CornerRadius" Value="10" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+  <Style Selector="Button.sq /template/ Border#Root">
+    <Setter Property="BoxShadow" Value="0 8 20 -8 #77F2571F" />
+  </Style>
+  <Style Selector="Button.sq:pointerover /template/ Border#Root">
+    <Setter Property="BoxShadow" Value="0 12 26 -8 #99F2571F" />
+  </Style>
+  <Style Selector="Button.sq:pressed">
+    <Setter Property="Opacity" Value="0.88" />
+  </Style>
+
+  <!-- Select-кнопка (версия/загрузчик/сортировка) как поля в концепте -->
+  <Style Selector="Button.select">
+    <Setter Property="Background" Value="{StaticResource SurfaceBrush}" />
+    <Setter Property="BorderBrush" Value="{StaticResource BorderSoftBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="12" />
+    <Setter Property="Padding" Value="14,10" />
+    <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+    <Setter Property="FontSize" Value="13" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+  <Style Selector="Button.select:pointerover">
+    <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+  </Style>
+
+  <!-- Поле поиска как в концепте: тёмное, скруглённое -->
+  <Style Selector="TextBox.search">
+    <Setter Property="Background" Value="{StaticResource SurfaceBrush}" />
+    <Setter Property="BorderBrush" Value="{StaticResource BorderSoftBrush}" />
+    <Setter Property="CornerRadius" Value="12" />
+    <Setter Property="Padding" Value="12,9" />
+    <Setter Property="FontSize" Value="12.5" />
   </Style>
 </Styles>

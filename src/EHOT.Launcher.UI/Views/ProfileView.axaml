@@ -18,6 +18,97 @@
     <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
       <StackPanel Spacing="16">
 
+        <!-- ══════ Шапка профиля (концепт): имя с короной, бейдж, стат-плитки ══════ -->
+        <Border CornerRadius="18" Padding="20" ClipToBounds="True"
+                BorderBrush="{StaticResource BorderSoftBrush}" BorderThickness="1">
+          <Border.Background>
+            <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
+              <GradientStop Color="#33F07832" Offset="0" />
+              <GradientStop Color="#14F07832" Offset="0.6" />
+              <GradientStop Color="#0D150D09" Offset="1" />
+            </LinearGradientBrush>
+          </Border.Background>
+          <StackPanel Spacing="16">
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
+              <Border Width="62" Height="62" CornerRadius="16" Background="#2A1A10" ClipToBounds="True"
+                      BorderBrush="#4A2E1A" BorderThickness="1" VerticalAlignment="Center">
+                <Panel>
+                  <Image Source="avares://EHOT.Launcher/Assets/mascot-raccoon.png" Stretch="UniformToFill" Margin="-6,-3,-6,0"
+                         IsVisible="{Binding SelectedSkinPath, Converter={x:Static ObjectConverters.IsNull}}" />
+                  <Image Width="62" Height="62" Stretch="Uniform" RenderOptions.BitmapInterpolationMode="None"
+                         IsVisible="{Binding SelectedSkinPath, Converter={x:Static ObjectConverters.IsNotNull}}"
+                         Source="{Binding SelectedSkinPath, Converter={x:Static imgs:SkinFaceConverter.Instance}}" />
+                </Panel>
+              </Border>
+              <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <Path Data="{StaticResource IconCrown}" Width="17" Height="17" Stretch="Uniform"
+                        Fill="{StaticResource AccentGradient}" VerticalAlignment="Center" />
+                  <TextBlock FontSize="21" FontWeight="ExtraBold" Foreground="{StaticResource TextBrush}" VerticalAlignment="Center">
+                    <Run Text="{Binding HeroName}" />
+                  </TextBlock>
+                  <Border Classes="chip" Padding="9,3" Background="#2EF07832" VerticalAlignment="Center"
+                          IsVisible="{Binding ProfileVerified}">
+                    <TextBlock Text="Премиум · Mojang" FontSize="9.5" FontWeight="SemiBold" Foreground="{StaticResource AccentHotBrush}" />
+                  </Border>
+                </StackPanel>
+                <TextBlock Text="{Binding ProfileStatusLine, FallbackValue='Локальный профиль EHOT'}" Classes="caption" />
+                <TextBlock Text="{Binding ProfileSince}" Classes="caption" FontSize="10" Opacity="0.75" />
+              </StackPanel>
+              <Button Grid.Column="2" Classes="ghost" Content="Редактировать" VerticalAlignment="Center" FontSize="12"
+                      Command="{Binding PickSkinFileCommand}" ToolTip.Tip="Сменить скин и оформление профиля" />
+            </Grid>
+
+            <!-- Стат-плитки -->
+            <UniformGrid Columns="4" >
+              <Border Margin="0,0,10,0" CornerRadius="14" Padding="13,11" Background="#1F140D"
+                      BorderBrush="{StaticResource BorderSoftBrush}" BorderThickness="1">
+                <StackPanel Spacing="5">
+                  <StackPanel Orientation="Horizontal" Spacing="7">
+                    <Path Data="{StaticResource IconCrown}" Width="13" Height="13" Stretch="Uniform"
+                          Fill="{StaticResource AccentBrush}" VerticalAlignment="Center" />
+                    <TextBlock Text="Премиум" FontSize="10" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" />
+                  </StackPanel>
+                  <TextBlock Text="{Binding StatPremium}" FontSize="13.5" FontWeight="Bold" Foreground="{StaticResource TextBrush}" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+              </Border>
+              <Border Margin="0,0,10,0" CornerRadius="14" Padding="13,11" Background="#1F140D"
+                      BorderBrush="{StaticResource BorderSoftBrush}" BorderThickness="1">
+                <StackPanel Spacing="5">
+                  <StackPanel Orientation="Horizontal" Spacing="7">
+                    <Path Data="{StaticResource IconPlay}" Classes="icon" Width="13" Height="13"
+                          Stroke="{StaticResource AccentBrush}" VerticalAlignment="Center" />
+                    <TextBlock Text="Профилей" FontSize="10" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" />
+                  </StackPanel>
+                  <TextBlock Text="{Binding StatLaunches}" FontSize="13.5" FontWeight="Bold" Foreground="{StaticResource TextBrush}" />
+                </StackPanel>
+              </Border>
+              <Border Margin="0,0,10,0" CornerRadius="14" Padding="13,11" Background="#1F140D"
+                      BorderBrush="{StaticResource BorderSoftBrush}" BorderThickness="1">
+                <StackPanel Spacing="5">
+                  <StackPanel Orientation="Horizontal" Spacing="7">
+                    <Path Data="{StaticResource IconCube}" Classes="icon" Width="13" Height="13"
+                          Stroke="{StaticResource AccentBrush}" VerticalAlignment="Center" />
+                    <TextBlock Text="В игре" FontSize="10" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" />
+                  </StackPanel>
+                  <TextBlock Text="{Binding StatInGame}" FontSize="13.5" FontWeight="Bold" Foreground="{StaticResource TextBrush}" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+              </Border>
+              <Border CornerRadius="14" Padding="13,11" Background="#1F140D"
+                      BorderBrush="{StaticResource BorderSoftBrush}" BorderThickness="1">
+                <StackPanel Spacing="5">
+                  <StackPanel Orientation="Horizontal" Spacing="7">
+                    <Path Data="{StaticResource IconHeart}" Classes="icon" Width="13" Height="13"
+                          Stroke="{StaticResource AccentBrush}" VerticalAlignment="Center" />
+                    <TextBlock Text="Любимая версия" FontSize="10" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" />
+                  </StackPanel>
+                  <TextBlock Text="{Binding StatFavoriteVersion}" FontSize="13.5" FontWeight="Bold" Foreground="{StaticResource TextBrush}" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+              </Border>
+            </UniformGrid>
+          </StackPanel>
+        </Border>
+
         <!-- ══════ Способ входа ══════ -->
         <Grid ColumnDefinitions="*,*" ColumnSpacing="16">
 

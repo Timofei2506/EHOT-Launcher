@@ -208,23 +208,21 @@
                                    TextTrimming="CharacterEllipsis" MaxLines="1" VerticalAlignment="Center" />
                       </Grid>
 
-                      <!-- Действия: установить / открыть карточку -->
+                      <!-- Действия (концепт): оранжевая квадратная «скачать» + карточка проекта -->
                       <Grid Grid.Row="3" ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="0,2,0,0">
-                        <Button Grid.Column="0" Classes="primary" FontSize="12" Padding="10,8"
+                        <Button Grid.Column="1" Classes="sq"
                                 Command="{Binding $parent[ItemsControl].((vm:ContentBrowseViewModel)DataContext).InstallFromCardCommand}"
                                 CommandParameter="{Binding Project}"
                                 ToolTip.Tip="Установить свежую совместимую версию в профиль">
-                          <StackPanel Orientation="Horizontal" Spacing="7" HorizontalAlignment="Center">
-                            <Path Data="{StaticResource IconDownload}" Classes="icon" Width="13" Height="13"
-                                  Stroke="White" VerticalAlignment="Center" />
-                            <TextBlock Text="Установить" FontSize="12" VerticalAlignment="Center" />
-                          </StackPanel>
+                          <Path Data="{StaticResource IconDownload}" Classes="icon" Width="15" Height="15"
+                                Stroke="White" HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Button>
-                        <Button Grid.Column="1" Classes="ghost" Padding="10,8" Width="38"
+                        <Button Grid.Column="0" Classes="ghost" FontSize="12" Padding="10,8" CornerRadius="10"
+                                HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
                                 Command="{Binding $parent[ItemsControl].((vm:ContentBrowseViewModel)DataContext).OpenProjectCommand}"
                                 CommandParameter="{Binding Project}"
-                                ToolTip.Tip="Описание и выбор версии">
-                          <Path Data="{StaticResource IconChevronRight}" Classes="icon" Width="14" Height="14" />
+                                ToolTip.Tip="Описание, скриншоты и выбор версии">
+                          <TextBlock Text="Подробнее" FontSize="12" VerticalAlignment="Center" />
                         </Button>
                       </Grid>
                     </Grid>

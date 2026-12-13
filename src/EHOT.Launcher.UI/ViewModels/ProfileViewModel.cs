@@ -139,6 +139,7 @@ public sealed partial class ProfileViewModel : ViewModelBase
         await ReloadAsync(ct).ConfigureAwait(true);
         await _ehot.LoadSessionAsync(ct).ConfigureAwait(true);
         RefreshProfileState();
+        RefreshStats();
         if (IsSignedIn)
         {
             await DownloadProfileSkinAsync(ct).ConfigureAwait(true);
@@ -157,6 +158,7 @@ public sealed partial class ProfileViewModel : ViewModelBase
         }
 
         SelectedAccount ??= _state.CurrentAccount ?? Accounts.FirstOrDefault();
+        RefreshStats();
     }
 
     [RelayCommand]
@@ -444,7 +446,57 @@ public sealed partial class ProfileViewModel : ViewModelBase
 
     public bool IsSignedIn => _ehot.Current is not null;
 
-    private void OnEhotChanged() => RefreshProfileState();
+    /// <summary>Плитка «Запусков»: сколько профилей и последний запуск (концепт).</summary>
+    [ObservableProperty]
+    private string _statLaunches = "0";
+
+    /// <summary>Плитка «В игре»: версия последнего запущенного профиля.</summary>
+    [ObservableProperty]
+    private string _statInGame = "—";
+
+    /// <summary>Плитка «Любимая версия»: чаще всего запускаемая версия.</summary>
+    [ObservableProperty]
+    private string _statFavoriteVersion = "—";
+
+    /// <summary>Плитка «Премиум»: статус привязки Mojang-лицензии.</summary>
+    [ObservableProperty]
+    private string _statPremium = "Базовый";
+
+    /// <summary>Имя в шапке профиля: EHOT-ник, иначе активный аккаунт, иначе «Игрок».</summary>
+    [ObservableProperty]
+    private string _heroName = "Игрок";
+
+    private void OnEhotChanged()
+    {
+        RefreshProfileState();
+        RefreshStats();
+    }
+
+    private void RefreshStats()
+    {
+        var profiles = _state.Profiles;
+        StatLaunches = profiles.Count.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+        var last = profiles
+            .Where(p => p.LastLaunchedAt is not null)
+            .OrderByDescending(p => p.LastLaunchedAt)
+            .FirstOrDefault();
+        StatInGame = last?.DisplayVersion ?? "—";
+
+        var fav = profiles
+            .GroupBy(p => p.DisplayVersion)
+            .OrderByDescending(g => g.Count())
+            .FirstOrDefault();
+        StatFavoriteVersion = fav?.Key ?? "—";
+
+        StatPremium = _ehot.Current?.VerifiedMojang == true ? "Mojang · лицензия" : "Базовый";
+
+        HeroName = !string.IsNullOrWhiteSpace(ProfileNick)
+            ? ProfileNick
+            : !string.IsNullOrWhiteSpace(_state.CurrentAccount?.Username)
+                ? _state.CurrentAccount!.Username
+                : "Игрок";
+    }
 
     private void RefreshProfileState()
     {

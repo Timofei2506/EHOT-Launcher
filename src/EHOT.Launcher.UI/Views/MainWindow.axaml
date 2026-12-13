@@ -135,19 +135,21 @@
       <Border Grid.Column="0" Background="{StaticResource GlassSidebarBrush}" BorderBrush="{StaticResource GlassBorderSoftBrush}" BorderThickness="0,0,1,0">
         <Grid RowDefinitions="Auto,*,Auto,Auto">
 
-          <StackPanel Grid.Row="0" Margin="12,14,12,8" Spacing="2">
-            <Button Command="{Binding ToggleSearchCommand}" Classes="ghost"
-                    HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="11,8" Background="{StaticResource GlassCardBrush}">
-              <Grid ColumnDefinitions="Auto,*,Auto">
-                <Path Data="{StaticResource IconSearch}" Classes="icon" Width="15" Height="15" />
-                <TextBlock Grid.Column="1" Text="Поиск в каталоге" Margin="9,0,0,0"
-                           Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" VerticalAlignment="Center" />
-                <Border Grid.Column="2" Classes="chip" Padding="6,1">
-                  <TextBlock Text="⌘K" FontSize="9.5" Foreground="{StaticResource TextSecondaryBrush}" />
-                </Border>
-              </Grid>
+          <!-- Шапка рельса как в концепте: аватар-енот + «EHOT / Launcher» в две строки -->
+          <Grid Grid.Row="0" Margin="14,14,12,10" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+            <Border Width="44" Height="44" CornerRadius="13" ClipToBounds="True"
+                    Background="#2A1A10" BorderBrush="#4A2E1A" BorderThickness="1" VerticalAlignment="Center">
+              <Image Source="avares://EHOT.Launcher/Assets/mascot-raccoon.png" Stretch="UniformToFill" Margin="-4,-2,-4,0" />
+            </Border>
+            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="0">
+              <TextBlock Text="EHOT" FontSize="16.5" FontWeight="ExtraBold" Foreground="{StaticResource TextBrush}" LineHeight="19" />
+              <TextBlock Text="Launcher" FontSize="16.5" FontWeight="ExtraBold" Foreground="{StaticResource TextBrush}" LineHeight="19" />
+            </StackPanel>
+            <Button Grid.Column="2" Command="{Binding ToggleSearchCommand}" Classes="icon" Padding="6"
+                    ToolTip.Tip="Поиск в каталоге (⌘K)" VerticalAlignment="Center" Background="Transparent" BorderThickness="0">
+              <Path Data="{StaticResource IconSearch}" Classes="icon" Width="15" Height="15" />
             </Button>
-          </StackPanel>
+          </Grid>
 
           <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Margin="10,6,10,0">
             <ItemsControl ItemsSource="{Binding NavigationItems}">
@@ -155,13 +157,13 @@
                 <DataTemplate x:DataType="vm:NavigationItemViewModel">
                   <Button Command="{Binding SelectCommand}" Classes="nav" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
                           Padding="0" Margin="0,2" Background="Transparent" BorderThickness="0">
-                    <Border CornerRadius="12" Padding="12,10"
+                    <Border CornerRadius="999" Padding="12,10"
                             Background="{Binding IsSelected, Converter={StaticResource SelectedBackground}}"
                             BorderBrush="{Binding IsSelected, Converter={StaticResource SelectedBackground}, ConverterParameter=border}"
                             BorderThickness="1">
                       <Grid ColumnDefinitions="Auto,*,Auto">
                         <Path Data="{Binding IconKey, Converter={StaticResource IconKey}}" Classes="icon"
-                              Width="17" Height="17"
+                              Width="18" Height="18"
                               Stroke="{Binding IsSelected, Converter={StaticResource SelectedBackground}, ConverterParameter=text}"
                               VerticalAlignment="Center" />
                         <StackPanel Grid.Column="1" Margin="11,0,0,0" Spacing="1" VerticalAlignment="Center">
@@ -169,7 +171,7 @@
                                      Foreground="{Binding IsSelected, Converter={StaticResource SelectedBackground}, ConverterParameter=text}" />
                         </StackPanel>
                         <Border Grid.Column="2" Width="6" Height="6" CornerRadius="3"
-                                Background="{StaticResource AccentBrush}" VerticalAlignment="Center"
+                                Background="#FFFFFF" VerticalAlignment="Center"
                                 IsVisible="{Binding IsSelected}" />
                       </Grid>
                     </Border>
