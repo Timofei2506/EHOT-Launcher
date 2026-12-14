@@ -383,6 +383,59 @@ public sealed partial class ChatsViewModel : ViewModelBase, IDisposable
         }
     }
 
+    /// <summary>Приглашение отправляется через личный чат только при реально опубликованной комнате.</summary>
+    [RelayCommand]
+    private async Task InviteToRoomAsync(CancellationToken ct)
+    {
+        var friend = SelectedFriend;
+        if (friend is null || IsChatBusy) return;
+        IsChatBusy = true;
+        try
+        {
+            var rooms = await _ehot.GetRoomsAsync(ct).ConfigureAwait(true);
+            if (!rooms.IsSuccess)
+            {
+                _toasts.Error("Не удалось проверить комнату", rooms.Message ?? "Проверьте соединение.");
+                return;
+            }
+            if (rooms.Value?.Any(r => r.Mine) != true)
+            {
+                _toasts.Warning("Комната не открыта", "Сначала создайте комнату и откройте мир для сети в разделе «Комнаты».");
+                return;
+            }
+            var result = await _ehot.SendMessageAsync(friend.Nick, EhotMessageRow.InviteText, ct).ConfigureAwait(true);
+            if (!result.IsSuccess)
+            {
+                _toasts.Error("Приглашение не отправлено", result.Message ?? "Проверьте соединение.");
+                return;
+            }
+            _toasts.Success("Приглашение отправлено", friend.Nick);
+            if (ReferenceEquals(friend, SelectedFriend)) await ReloadChatAsync(ct).ConfigureAwait(true);
+        }
+        finally { IsChatBusy = false; }
+    }
+
+    /// <summary>Адрес берётся из свежего списка комнат, а не из текста сообщения.</summary>
+    [RelayCommand]
+    private async Task JoinInvitationAsync(CancellationToken ct)
+    {
+        var friend = SelectedFriend;
+        if (friend is null) return;
+        var result = await _ehot.GetRoomsAsync(ct).ConfigureAwait(true);
+        if (!result.IsSuccess)
+        {
+            _toasts.Error("Не удалось проверить комнату", result.Message ?? "Проверьте соединение.");
+            return;
+        }
+        var room = result.Value?.FirstOrDefault(r => !r.Mine && string.Equals(r.HostNick, friend.Nick, StringComparison.OrdinalIgnoreCase));
+        if (room is null || RoomAddress.Normalize(room.Address) is not { } address)
+        {
+            _toasts.Warning("Комната недоступна", "Друг закрыл комнату или она ещё не опубликована.");
+            return;
+        }
+        await _join.JoinAsync(address, room.HostNick, ct).ConfigureAwait(true);
+    }
+
     // ---------- загрузка данных ----------
 
     private async Task RefreshAllAsync(CancellationToken ct)

@@ -66,7 +66,7 @@ public sealed class ModrinthProvider(IHttpService http, ILogService log) : ICont
         if (response is null)
         {
             log.Warn("Modrinth", "Поиск не удался (пустой ответ).");
-            return new ContentSearchPage([], 0, query.Offset, query.Limit);
+            throw new HttpRequestException("Modrinth не ответил на запрос. Проверьте подключение и попробуйте ещё раз.");
         }
 
         var items = response.Hits.Select(h => MapHit(h, query.Type)).ToArray();

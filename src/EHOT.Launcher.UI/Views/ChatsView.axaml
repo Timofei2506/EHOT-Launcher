@@ -9,19 +9,25 @@
     <conv:SelectedBackgroundConverter x:Key="SelectedBackground" />
   </UserControl.Resources>
 
+  <UserControl.Styles>
+    <Style Selector="Button.chat-friend.selected /template/ ContentPresenter"><Setter Property="Background" Value="#53291F"/></Style>
+  </UserControl.Styles>
+
   <Panel>
-    <Grid RowDefinitions="Auto,*" RowSpacing="16">
+    <Image Source="avares://EHOT.Launcher/Assets/chats-background.png" Stretch="UniformToFill" Opacity="0.26" IsHitTestVisible="False" />
+    <Grid RowDefinitions="Auto,*" RowSpacing="16" Margin="8,4">
       <StackPanel Grid.Row="0" Spacing="4">
         <TextBlock Text="Чаты" Classes="h1" />
-        <TextBlock Text="Друзья в EHOT: личные сообщения, серии 🔥 и быстрый вход к другу" Classes="body" TextWrapping="Wrap" />
+        <TextBlock Text="Твои друзья, сообщения и совместные приключения" Foreground="#C99D94" FontSize="13" TextWrapping="Wrap" />
       </StackPanel>
 
       <!-- ══════════ Вход в EHOT (если не вошёл) ══════════ -->
       <Grid Grid.Row="1" IsVisible="{Binding !IsSignedIn}">
-        <Border Classes="glass-card" CornerRadius="18" Padding="26" MaxWidth="440"
-                HorizontalAlignment="Center" VerticalAlignment="Center">
+        <Border Background="#ED211015" BorderBrush="#793021" BorderThickness="1" CornerRadius="16" Padding="30" Width="440"
+                HorizontalAlignment="Left" VerticalAlignment="Center" Margin="25,0">
           <StackPanel Spacing="14">
-            <TextBlock Text="EHOT ID" Classes="eyebrow" />
+            <Border Background="#71311C" CornerRadius="9" Padding="10,5" HorizontalAlignment="Left"><TextBlock Text="EHOT ID" Foreground="#FFAD65" FontWeight="Bold"/></Border>
+            <TextBlock Text="Вместе интереснее" FontSize="25" FontWeight="ExtraBold" Foreground="White"/>
             <TextBlock Text="Вход в экосистему" Classes="h2" />
             <TextBlock Text="Ник: 3–16 символов, латиница, цифры, подчёркивание. Пароль — минимум 6 символов. Аккаунт отдельный от Microsoft: он живёт на серверах EHOT и работает в любом режиме игры."
                        Classes="caption" TextWrapping="Wrap" />
@@ -44,7 +50,7 @@
       <Grid Grid.Row="1" ColumnDefinitions="330,*" ColumnSpacing="14" IsVisible="{Binding IsSignedIn}">
 
         <!-- Друзья -->
-        <Border Grid.Column="0" Classes="glass-card" CornerRadius="16" Padding="16">
+        <Border Grid.Column="0" Background="#E91D0D13" BorderBrush="#643027" BorderThickness="1" CornerRadius="14" Padding="16">
           <Grid RowDefinitions="Auto,Auto,Auto,*" RowSpacing="10">
             <Grid ColumnDefinitions="*,Auto">
               <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
@@ -104,11 +110,11 @@
                 <ItemsControl ItemsSource="{Binding Friends}" IsVisible="{Binding HasFriends}">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:EhotFriendRow">
-                      <Button Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                      <Button Classes="ghost chat-friend" Classes.selected="{Binding IsSelected}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
                               Padding="8" CornerRadius="12" Margin="0,0,0,6"
                               Command="{Binding $parent[ItemsControl].((vm:ChatsViewModel)DataContext).OpenFriendCommand}"
                               CommandParameter="{Binding}"
-                              Background="{Binding IsSelected, Converter={StaticResource SelectedBackground}}">
+                              Background="#28141A">
                         <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8" VerticalAlignment="Center">
                           <Panel Width="34" Height="34">
                             <Border CornerRadius="17" ClipToBounds="True" IsVisible="{Binding SkinPath, Converter={x:Static ObjectConverters.IsNull}}"
@@ -169,10 +175,10 @@
         </Border>
 
         <!-- Переписка -->
-        <Border Grid.Column="1" Classes="glass-card" CornerRadius="16" Padding="16">
+        <Border Grid.Column="1" Background="#D91B0D12" BorderBrush="#643027" BorderThickness="1" CornerRadius="14" Padding="18">
           <Grid RowDefinitions="Auto,*,Auto" RowSpacing="10">
             <StackPanel Grid.Row="0" Spacing="4">
-              <TextBlock Text="{Binding ChatHeader, FallbackValue='Переписка'}" Classes="h3" />
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10"><TextBlock Text="{Binding ChatHeader, FallbackValue='Переписка'}" Classes="h3" VerticalAlignment="Center"/><Button Grid.Column="1" Classes="primary" Content="Пригласить в комнату" IsVisible="{Binding HasSelectedFriend}" IsEnabled="{Binding !IsChatBusy}" Command="{Binding InviteToRoomCommand}"/></Grid>
               <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" IsVisible="{Binding HasSelectedFriend}" VerticalAlignment="Center">
                 <StackPanel Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
                   <TextBlock Text="Оценить:" Classes="caption" FontSize="10" VerticalAlignment="Center" Margin="0,0,4,0" />
@@ -204,6 +210,7 @@
                                 Background="{Binding Mine, Converter={x:Static conv:MineToBubbleBrushConverter.Instance}}">
                           <StackPanel Spacing="3">
                             <TextBlock Text="{Binding Body}" TextWrapping="Wrap" FontSize="12.5" Foreground="{Binding Mine, Converter={x:Static conv:MineToForegroundConverter.Instance}}" />
+                            <Button Content="Войти в комнату" Classes="primary" IsVisible="{Binding IsRoomInvite}" Command="{Binding $parent[ItemsControl].((vm:ChatsViewModel)DataContext).JoinInvitationCommand}" />
                             <TextBlock Text="{Binding TimeLabel}" FontSize="9" Opacity="0.65" HorizontalAlignment="Right" />
                           </StackPanel>
                         </Border>

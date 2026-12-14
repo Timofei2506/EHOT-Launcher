@@ -6,7 +6,7 @@
 ; ---------------------------------------------------------------------------
 
 #define AppName        "EHOT Launcher"
-#define AppPublisher   "EHOT"
+#define AppPublisher   "MfiSerli"
 #define AppExeName     "EHOT.Launcher.exe"
 #ifndef AppVersion
   #define AppVersion   "0.8.2"
@@ -37,8 +37,8 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir={#OutputDir}
 OutputBaseFilename=EHOT-Launcher-{#AppVersion}-win-x64-setup
-SetupIconFile={#SourcePath}\..\..\src\EHOT.Launcher.UI\Assets\ehot.ico
-WizardStyle=modern
+SetupIconFile={#SourcePath}\installer.ico
+WizardStyle=modern dark
 DisableWelcomePage=no
 WizardImageFile={#SourcePath}\wizard.bmp
 WizardSmallImageFile={#SourcePath}\wizard-small.bmp

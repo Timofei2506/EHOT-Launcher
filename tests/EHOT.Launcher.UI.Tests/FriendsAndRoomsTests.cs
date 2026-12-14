@@ -111,6 +111,33 @@ public sealed class FriendsAndRoomsTests
     }
 
     [AvaloniaFact]
+    public async Task Chats_InvitationsRequirePublishedRoomAndJoinOnlyLiveFriendRoom()
+    {
+        var service = new FakeEhotAccountService();
+        var fixture = CreateChatsFixture(service);
+        var vm = fixture.ViewModel;
+        var window = new Window { Width = 1360, Height = 820, Content = new ChatsView { DataContext = vm } };
+        window.Show();
+        await vm.OnNavigatedToAsync();
+        var friend = vm.Friends.First(f => f.Nick == "LunaVerified");
+        await vm.WriteToFriendCommand.ExecuteAsync(friend);
+        var before = vm.Messages.Count;
+        await vm.InviteToRoomCommand.ExecuteAsync(null);
+        Assert.Equal(before, vm.Messages.Count);
+        await service.OpenRoomAsync("my.example.com:25565", "Мир", "1.20.1");
+        await vm.InviteToRoomCommand.ExecuteAsync(null);
+        Assert.Equal(EhotMessageRow.InviteText, vm.Messages.Last().Body);
+        Assert.False(vm.Messages.Last().IsRoomInvite);
+        service.AddIncomingInvite();
+        await vm.RefreshCommand.ExecuteAsync(null);
+        Assert.True(vm.Messages.Last().IsRoomInvite);
+        await vm.JoinInvitationCommand.ExecuteAsync(null);
+        Assert.Equal(1, fixture.Launcher.LaunchCount);
+        Assert.Contains("luna-test.gl.joinmc.link:25565", fixture.Launcher.LaunchedProfile!.ExtraGameArgs);
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public async Task Rooms_OpenJoinAndClose()
     {
         var service = new FakeEhotAccountService();
@@ -545,6 +572,8 @@ public sealed class FriendsAndRoomsTests
 
         public Task<OperationResult<IReadOnlyList<EhotMessage>>> GetMessagesAsync(string withNick, int limit = 50, long? before = null, CancellationToken ct = default)
             => Task.FromResult(OperationResult<IReadOnlyList<EhotMessage>>.Ok(_messages));
+
+        public void AddIncomingInvite() => _messages.Add(new EhotMessage(_messages.Count + 1, "LunaVerified", "TestPlayer", EhotMessageRow.InviteText, DateTimeOffset.UtcNow, Mine: false));
 
         public Task<OperationResult<EhotMessage>> SendMessageAsync(string to, string body, CancellationToken ct = default)
         {

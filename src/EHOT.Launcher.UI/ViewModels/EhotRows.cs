@@ -180,7 +180,11 @@ public sealed partial class EhotRequestRow : ObservableObject
 }
 
 /// <summary>Сообщение в переписке.</summary>
-public sealed record EhotMessageRow(string Body, string TimeLabel, bool Mine);
+public sealed record EhotMessageRow(string Body, string TimeLabel, bool Mine)
+{
+    public const string InviteText = "🎮 Приглашаю тебя в мою комнату EHOT!";
+    public bool IsRoomInvite => !Mine && Body == InviteText;
+}
 
 /// <summary>Строка «Комнаты»: друг в игре, куда можно зайти в один клик.</summary>
 public sealed partial class EhotRoomRow : ObservableObject

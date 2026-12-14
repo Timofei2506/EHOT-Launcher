@@ -177,9 +177,10 @@
                         VerticalAlignment="Center" Spacing="10" Margin="0,56,0,0">
               <Path Data="{StaticResource IconSearch}" Classes="icon" Width="38" Height="38"
                     Opacity="0.35" HorizontalAlignment="Center" />
-              <TextBlock Text="Ничего не найдено" Classes="h3" HorizontalAlignment="Center" />
-              <TextBlock Text="Попробуйте другое название, тег или сортировку." Classes="caption"
+              <TextBlock Text="{Binding EmptyStateTitle}" Classes="h3" HorizontalAlignment="Center" />
+              <TextBlock Text="{Binding EmptyStateHint}" Classes="caption"
                          HorizontalAlignment="Center" />
+              <Button Content="Повторить" Classes="ghost" HorizontalAlignment="Center" IsVisible="{Binding HasError}" Command="{Binding SearchCommand}"/>
             </StackPanel>
           </Grid>
         </ScrollViewer>

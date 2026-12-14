@@ -19,7 +19,7 @@ permissions:
 
 env:
   # Версия приложения в одном месте: Directory.Build.props → <Version>. Здесь только читаем.
-  APP_VERSION: '2.0.0'
+  APP_VERSION: '2.0.1'
   # Релизы (установщики) публикуются в отдельном публичном репозитории.
   # Из него же лаунчер и сайт берут список версий — без токена.
   UPDATE_REPOSITORY: Timofei2506/EHOT-Launcher-Releases
@@ -276,9 +276,9 @@ jobs:
           if gh release view "$TAG" --repo "$RELEASES_REPO" > /dev/null 2>&1; then
             echo "Релиз $TAG уже есть — обновляю файлы"
             gh release upload "$TAG" artifacts/installers/*.exe artifacts/installers/*.dmg artifacts/installers/*.tar.gz artifacts/installers/*.deb artifacts/installers/SHA256SUMS.txt --repo "$RELEASES_REPO" --clobber
-            gh release edit "$TAG" --repo "$RELEASES_REPO" --title "EHOT Launcher ${APP_VERSION} — новая глава" --notes "$RELEASE_NOTES"
+            gh release edit "$TAG" --repo "$RELEASES_REPO" --title "EHOT Launcher ${APP_VERSION}" --notes "$RELEASE_NOTES"
           else
-            gh release create "$TAG" --repo "$RELEASES_REPO" --title "EHOT Launcher ${APP_VERSION} — новая глава" \
+            gh release create "$TAG" --repo "$RELEASES_REPO" --title "EHOT Launcher ${APP_VERSION}" \
               --notes "$RELEASE_NOTES" \
               artifacts/installers/*.exe artifacts/installers/*.dmg artifacts/installers/*.tar.gz artifacts/installers/*.deb artifacts/installers/SHA256SUMS.txt
           fi

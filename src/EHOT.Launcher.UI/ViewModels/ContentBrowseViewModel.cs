@@ -33,6 +33,7 @@ public partial class ContentBrowseViewModel : ViewModelBase, INavigationAware
     private readonly IToastService _toasts;
     private readonly OptimizationAdvisor _advisor;
     private int _offset;
+    private int _searchGeneration;
     private bool _suppressLiveSearch;
     private readonly DispatcherTimer _liveSearchTimer;
 
@@ -157,11 +158,8 @@ public partial class ContentBrowseViewModel : ViewModelBase, INavigationAware
     [ObservableProperty]
     private bool _showInstalled;
 
-    public string EmptyStateTitle => Items.Count == 0 && !IsBusy
-        ? "Ничего не найдено"
-        : string.Empty;
-
-    public static string EmptyStateHint => "Измените запрос, версию игры или фильтр сортировки.";
+    public string EmptyStateTitle => HasError ? "Не удалось загрузить каталог" : "Ничего не найдено";
+    public string EmptyStateHint => HasError ? "Проверьте соединение с Modrinth и попробуйте снова." : "Попробуйте другое название или измените фильтры.";
 
     public async Task OnNavigatedToAsync(object? parameter, CancellationToken ct = default)
     {
@@ -231,11 +229,9 @@ public partial class ContentBrowseViewModel : ViewModelBase, INavigationAware
     public bool ShowEmptyState => Items.Count == 0 && !IsBusy;
 
     /// <summary>Что именно ищем: версия и загрузчик текущего профиля.</summary>
-    public string ProfileContextLabel => Type == ContentType.Shader
-        ? "Любая версия Minecraft"
-        : _state.CurrentProfile is { } profile
-            ? $"{profile.MinecraftVersion} · {LoaderLabel(profile.Loader)}"
-            : "Профиль не выбран — покажем всё";
+    public string ProfileContextLabel => string.IsNullOrWhiteSpace(MinecraftVersion)
+        ? "Все версии Minecraft"
+        : $"Minecraft {MinecraftVersion}";
 
     private static string LoaderLabel(LoaderKind loader) => loader switch
     {
@@ -248,6 +244,10 @@ public partial class ContentBrowseViewModel : ViewModelBase, INavigationAware
 
     private async Task PerformSearchAsync(bool reset, CancellationToken ct = default)
     {
+        var generation = ++_searchGeneration;
+        ErrorMessage = null;
+        OnPropertyChanged(nameof(EmptyStateTitle));
+        OnPropertyChanged(nameof(EmptyStateHint));
         if (reset)
         {
             _offset = 0;
@@ -271,15 +271,13 @@ public partial class ContentBrowseViewModel : ViewModelBase, INavigationAware
                 Text = string.IsNullOrWhiteSpace(Query) ? null : Query.Trim(),
                 Type = Type,
                 Sort = sort,
-                // Шейдеры ищем без фильтра по версии: пак совместим с любой версией Minecraft,
-                // фильтр лишь прятал бы половину каталога.
-                MinecraftVersion = Type == ContentType.Shader
-                    ? MinecraftVersion
-                    : MinecraftVersion ?? _state.CurrentProfile?.MinecraftVersion,
+                // Не скрываем каталог фильтром текущего профиля: совместимость проверяется при установке.
+                MinecraftVersion = MinecraftVersion,
                 Offset = _offset,
                 Limit = 24
             }, ct).ConfigureAwait(true);
 
+            if (generation != _searchGeneration) return;
             foreach (var item in page.Items)
             {
                 Items.Add(new ContentCard(item));
@@ -290,11 +288,16 @@ public partial class ContentBrowseViewModel : ViewModelBase, INavigationAware
         }
         catch (Exception ex)
         {
-            ErrorMessage = "Каталог недоступен: " + ex.Message;
+            if (generation == _searchGeneration)
+            {
+                ErrorMessage = "Каталог недоступен: " + ex.Message;
+                OnPropertyChanged(nameof(EmptyStateTitle));
+                OnPropertyChanged(nameof(EmptyStateHint));
+            }
         }
         finally
         {
-            IsBusy = false;
+            if (generation == _searchGeneration) IsBusy = false;
         }
     }
 
