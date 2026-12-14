@@ -39,6 +39,11 @@ OutputDir={#OutputDir}
 OutputBaseFilename=EHOT-Launcher-{#AppVersion}-win-x64-setup
 SetupIconFile={#SourcePath}\..\..\src\EHOT.Launcher.UI\Assets\ehot.ico
 WizardStyle=modern
+DisableWelcomePage=no
+WizardImageFile={#SourcePath}\wizard.bmp
+WizardSmallImageFile={#SourcePath}\wizard-small.bmp
+WizardImageStretch=yes
+WizardImageBackColor=$10070A
 Compression=lzma2/max
 SolidCompression=yes
 ; Идентификатор приложения для «Приложения и возможности» Windows
@@ -47,6 +52,18 @@ AppMutex=EHOT.Launcher.SingleInstance
 [Languages]
 Name: "russian"; MessagesFile: "compiler:Languages\Russian.isl"
 Name: "english"; MessagesFile: "compiler:Default.isl"
+
+[Messages]
+russian.WelcomeLabel1=Добро пожаловать в EHOT Launcher 2.0
+russian.WelcomeLabel2=Новая глава начинается здесь.%n%nУстановщик поможет подготовить EHOT Launcher к приключениям в Minecraft.%n%nНажмите «Далее», чтобы продолжить.
+russian.FinishedHeadingLabel=Всё готово к приключениям!
+russian.FinishedLabelNoIcons=EHOT Launcher установлен. Запускайте лаунчер и создавайте свои истории.
+russian.FinishedLabel=EHOT Launcher установлен. Запускайте лаунчер и создавайте свои истории.
+english.WelcomeLabel1=Welcome to EHOT Launcher 2.0
+english.WelcomeLabel2=A new chapter starts here.%n%nThis wizard will install EHOT Launcher and get you ready for your Minecraft adventures.%n%nClick Next to continue.
+english.FinishedHeadingLabel=Ready for adventure!
+english.FinishedLabelNoIcons=EHOT Launcher is installed. Launch it and create your own stories.
+english.FinishedLabel=EHOT Launcher is installed. Launch it and create your own stories.
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked

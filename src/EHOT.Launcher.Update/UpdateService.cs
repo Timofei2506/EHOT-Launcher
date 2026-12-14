@@ -495,7 +495,7 @@ public sealed class GitHubUpdateService(
             return false;
         }
 
-        if (release.Sha256 is { Length: 64 } expected)
+        if ((asset.Sha256 ?? release.Sha256) is { Length: 64 } expected)
         {
             await using var stream = File.OpenRead(target);
             var hash = Convert.ToHexString(await SHA256.HashDataAsync(stream, ct).ConfigureAwait(false));
@@ -514,7 +514,7 @@ public sealed class GitHubUpdateService(
         }
 
         var assets = release.Assets
-            .Select(a => new ReleaseAsset(a.Name, new Uri(a.BrowserDownloadUrl), a.Size, a.Id))
+            .Select(a => new ReleaseAsset(a.Name, new Uri(a.BrowserDownloadUrl), a.Size, a.Id, ParseSha256Digest(a.Digest)))
             .ToList();
         // Хэш релиза (если опубликован как ассет *.sha256) подставляется в ReleaseInfo.Sha256
         // вызывающей стороной после скачивания самого файла хэша.
@@ -529,6 +529,15 @@ public sealed class GitHubUpdateService(
             release.Prerelease,
             assets,
             null);
+    }
+
+    /// <summary>Разбор SHA-256, который GitHub возвращает для конкретного файла релиза.</summary>
+    public static string? ParseSha256Digest(string? digest)
+    {
+        const string prefix = "sha256:";
+        if (digest is null || !digest.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) return null;
+        var hash = digest[prefix.Length..];
+        return hash.Length == 64 && hash.All(Uri.IsHexDigit) ? hash : null;
     }
 
     /// <summary>Достаёт версию из тега: v0.1.0-beta.1 → 0.1.0.</summary>
@@ -566,6 +575,7 @@ public sealed class GitHubUpdateService(
         [JsonPropertyName("id")] public long Id { get; init; }
         [JsonPropertyName("name")] public string Name { get; init; } = string.Empty;
         [JsonPropertyName("size")] public long Size { get; init; }
+        [JsonPropertyName("digest")] public string? Digest { get; init; }
         [JsonPropertyName("browser_download_url")] public string BrowserDownloadUrl { get; init; } = string.Empty;
     }
 }

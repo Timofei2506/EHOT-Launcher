@@ -97,7 +97,7 @@ public partial class ContentBrowseViewModel : ViewModelBase, INavigationAware
     /// <summary>Результаты поиска в виде готовых карточек (см. <see cref="ContentCard"/>).</summary>
     public ObservableCollection<ContentCard> Items { get; } = [];
 
-    public ObservableCollection<string> SortOptions { get; } = ["По релевантности", "По загрузкам", "По подпискам", "Новые", "Обновлённые"];
+    public ObservableCollection<string> SortOptions { get; } = ["По релевантности", "Популярные", "По подпискам", "Новые", "Обновлённые"];
 
     public ObservableCollection<ContentVersion> Versions { get; } = [];
 
@@ -125,7 +125,7 @@ public partial class ContentBrowseViewModel : ViewModelBase, INavigationAware
     private string _query = string.Empty;
 
     [ObservableProperty]
-    private int _sortIndex;
+    private int _sortIndex = 1;
 
     [ObservableProperty]
     private string? _minecraftVersion;
@@ -309,11 +309,37 @@ public partial class ContentBrowseViewModel : ViewModelBase, INavigationAware
         await PerformSearchAsync(reset: false).ConfigureAwait(true);
     }
 
+    [ObservableProperty]
+    private string _detailTab = "description";
+
+    [RelayCommand]
+    private void SetDetailTab(string tab) => DetailTab = tab;
+
     [RelayCommand]
     private async Task OpenProjectAsync(ContentProject project)
     {
+        DetailTab = "description";
         SelectedProject = project;
-        await LoadVersionsForSelectionAsync(project).ConfigureAwait(true);
+        // Search hits do not contain gallery or full metadata. Keep the hit visible
+        // immediately and enrich it when the provider responds; do not reopen a closed page.
+        try
+        {
+            var full = await (_providers.Get(project.ProviderId) ?? _providers.Primary)
+                .GetProjectAsync(project.Id).ConfigureAwait(true);
+            if (full is not null && ReferenceEquals(SelectedProject, project))
+            {
+                SelectedProject = full;
+            }
+        }
+        catch (Exception)
+        {
+            // Search result remains useful while offline or if details could not be fetched.
+        }
+
+        if (SelectedProject?.Id == project.Id)
+        {
+            await LoadVersionsForSelectionAsync(project).ConfigureAwait(true);
+        }
     }
 
     /// <summary>Закрыть панель деталей проекта.</summary>
@@ -596,6 +622,11 @@ public sealed class ContentCard(ContentProject project)
     public string Initial => string.IsNullOrWhiteSpace(Project.Title) ? "?" : Project.Title[..1].ToUpperInvariant();
 
     public string DownloadsLabel => FormatCount(Project.Downloads);
+
+    // Поиск выдаёт поддерживаемые версии Minecraft, а не версию конкретного файла.
+    public string VersionLabel => Project.MinecraftVersions.Count > 0
+        ? "Minecraft " + Project.MinecraftVersions[^1]
+        : TypeLabel;
 
     /// <summary>Тип проекта по-русски — чтобы в карточке было видно, мод это или сборка.</summary>
     public string TypeLabel => Project.Type switch

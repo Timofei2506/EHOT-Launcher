@@ -53,13 +53,11 @@ public sealed partial class SettingsViewModel : ViewModelBase
 
         Tabs =
         [
-            new SettingsTab("general", "Основные", "IconSettings") { IsSelected = true },
-            new SettingsTab("minecraft", "Minecraft", "IconCube"),
+            new SettingsTab("general", "Общие", "IconSettings") { IsSelected = true },
             new SettingsTab("interface", "Интерфейс", "IconLayers"),
-            new SettingsTab("download", "Загрузка", "IconDownload"),
-            new SettingsTab("storage", "Хранилище", "IconBox"),
+            new SettingsTab("download", "Загрузки", "IconDownload"),
             new SettingsTab("account", "Аккаунт", "IconUser"),
-            new SettingsTab("about", "О лаунчере", "IconInfo"),
+            new SettingsTab("other", "Другое", "IconInfo"),
         ];
 
         var settings = state.Settings;
@@ -69,6 +67,7 @@ public sealed partial class SettingsViewModel : ViewModelBase
         MaxParallelDownloads = settings.MaxParallelDownloads;
         AutoUpdateContent = settings.AutoUpdateContent;
         CheckLauncherUpdates = settings.CheckLauncherUpdates;
+        AutoInstallLauncherUpdates = settings.AutoInstallLauncherUpdates;
         NotificationsEnabled = settings.NotificationsEnabled;
         ReduceAnimations = settings.ReduceAnimations;
         ControlPlaneUrl = settings.ControlPlaneUrl;
@@ -220,6 +219,7 @@ public sealed partial class SettingsViewModel : ViewModelBase
             return;
         }
 
+        key = key switch { "minecraft" or "about" => "other", "storage" => "download", _ => key };
         SelectedSection = key;
         foreach (var tab in Tabs)
         {
@@ -227,7 +227,7 @@ public sealed partial class SettingsViewModel : ViewModelBase
         }
 
         // Хранилище сканируем лениво: первый вход во вкладку.
-        if (string.Equals(key, "storage", StringComparison.OrdinalIgnoreCase) && StorageRows.Count == 0)
+        if (string.Equals(key, "download", StringComparison.OrdinalIgnoreCase) && StorageRows.Count == 0)
         {
             _ = RefreshStorageAsync(CancellationToken.None);
         }
@@ -260,6 +260,42 @@ public sealed partial class SettingsViewModel : ViewModelBase
 
     [ObservableProperty]
     private bool _checkLauncherUpdates = true;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AutoInstallButtonText))]
+    [NotifyPropertyChangedFor(nameof(AutoInstallDescription))]
+    private bool _autoInstallLauncherUpdates;
+
+    public static bool CanAutoInstallLauncherUpdates => OperatingSystem.IsWindows() || OperatingSystem.IsMacOS();
+    public string AutoInstallButtonText => AutoInstallLauncherUpdates ? "Выключить" : "Включить";
+    public string AutoInstallDescription => !CanAutoInstallLauncherUpdates
+        ? "На Linux автоматическая установка пока недоступна. Обновления устанавливаются вручную."
+        : AutoInstallLauncherUpdates
+            ? "Автообновление включено. При запуске проверенное обновление установится с перезапуском."
+            : "Включи автообновление — проверенные обновления установятся при запуске.";
+
+    [RelayCommand]
+    private async Task ToggleAutoInstallLauncherUpdatesAsync()
+    {
+        if (!CanAutoInstallLauncherUpdates) return;
+        var enabled = !AutoInstallLauncherUpdates;
+        try
+        {
+            await _state.SaveSettingsAsync(_state.Settings with
+            {
+                AutoInstallLauncherUpdates = enabled,
+                CheckLauncherUpdates = enabled || _state.Settings.CheckLauncherUpdates
+            }).ConfigureAwait(true);
+            AutoInstallLauncherUpdates = enabled;
+            if (enabled) CheckLauncherUpdates = true;
+            _toasts.Success("Автообновление", enabled ? "Включено." : "Выключено.");
+        }
+        catch (Exception ex)
+        {
+            _log.Warn("Update", "Не удалось сохранить автообновление: " + ex.Message);
+            _toasts.Error("Автообновление", "Не удалось сохранить настройку.");
+        }
+    }
 
     [ObservableProperty]
     private bool _notificationsEnabled = true;
@@ -396,6 +432,7 @@ public sealed partial class SettingsViewModel : ViewModelBase
             MaxParallelDownloads = MaxParallelDownloads,
             AutoUpdateContent = AutoUpdateContent,
             CheckLauncherUpdates = CheckLauncherUpdates,
+            AutoInstallLauncherUpdates = AutoInstallLauncherUpdates,
             NotificationsEnabled = NotificationsEnabled,
             ReduceAnimations = ReduceAnimations,
             ControlPlaneUrl = ControlPlaneUrl,

@@ -5,7 +5,8 @@ public sealed record ReleaseAsset(
     string Name,
     Uri DownloadUrl,
     long SizeBytes,
-    long Id);
+    long Id,
+    string? Sha256 = null);
 
 /// <summary>Информация о релизе, приведённая к тому, что нужно лаунчеру.</summary>
 public sealed record ReleaseInfo(

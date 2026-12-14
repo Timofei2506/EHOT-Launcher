@@ -1,389 +1,94 @@
-<Window xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:EHOT.Launcher.UI.ViewModels"
-        xmlns:svc="using:EHOT.Launcher.UI.Services"
-        xmlns:conv2="using:EHOT.Launcher.UI.Converters"
         xmlns:conv="using:EHOT.Launcher.UI.Converters"
-        xmlns:services="using:EHOT.Launcher.UI.Services"
         xmlns:controls="using:EHOT.Launcher.UI.Controls"
-        x:Class="EHOT.Launcher.UI.Views.MainWindow"
-        x:DataType="vm:MainWindowViewModel"
-        Title="EHOT Launcher"
-        Width="1320" Height="800"
-        MinWidth="1040" MinHeight="680"
-        Background="{StaticResource BackgroundBrush}"
-        ExtendClientAreaToDecorationsHint="True"
-        ExtendClientAreaTitleBarHeightHint="-1"
-        WindowDecorations="BorderOnly"
-        TransparencyLevelHint="None"
-        Icon="avares://EHOT.Launcher/Assets/ehot.ico"
-        Loaded="OnLoaded">
-
+        xmlns:svc="using:EHOT.Launcher.UI.Services"
+        x:Class="EHOT.Launcher.UI.Views.MainWindow" x:DataType="vm:MainWindowViewModel"
+        Title="EHOT Launcher" Width="1320" Height="800" MinWidth="1040" MinHeight="680"
+        Background="#10070A" ExtendClientAreaToDecorationsHint="True" ExtendClientAreaTitleBarHeightHint="-1"
+        WindowDecorations="BorderOnly" TransparencyLevelHint="None" Icon="avares://EHOT.Launcher/Assets/ehot.ico" Loaded="OnLoaded">
   <Window.Resources>
     <conv:IconKeyConverter x:Key="IconKey" />
-    <conv:BoolToVisibilityConverter x:Key="BoolToVis" />
-    <conv:ToastKindBrushConverter x:Key="ToastBrush" />
     <conv:SelectedBackgroundConverter x:Key="SelectedBackground" />
   </Window.Resources>
-
   <Window.Styles>
-    <!-- ══════════ Тосты: плавное появление ══════════
-         Keyframe-анимация в Avalonia умеет только свойства с аниматором (Opacity — да,
-         RenderTransform — нет), поэтому тост просто проявляется. -->
-    <Style Selector="Border.toast">
-      <Style.Animations>
-        <Animation Duration="0:0:0.30" Easing="CubicEaseOut" FillMode="Forward" IterationCount="1">
-          <KeyFrame Cue="0%">
-            <Setter Property="Opacity" Value="0" />
-          </KeyFrame>
-          <KeyFrame Cue="100%">
-            <Setter Property="Opacity" Value="1" />
-          </KeyFrame>
-        </Animation>
-      </Style.Animations>
-    </Style>
-
-    <!-- ══════════ Центр уведомлений: выпадает из-под колокольчика ══════════
-         Движение (translateY+scale) — через transition: он RenderTransform поддерживает. -->
-    <Style Selector="Border.notif-popup">
-      <Setter Property="Opacity" Value="0" />
-      <Setter Property="RenderTransform" Value="translateY(-10px) scale(0.97)" />
-      <Setter Property="Transitions">
-        <Transitions>
-          <DoubleTransition Property="Opacity" Duration="0:0:0.22" Easing="CubicEaseOut" />
-          <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.22" Easing="CubicEaseOut" />
-        </Transitions>
-      </Setter>
-    </Style>
-    <Style Selector="Border.notif-popup.open">
-      <Setter Property="Opacity" Value="1" />
-      <Setter Property="RenderTransform" Value="translateY(0) scale(1)" />
-    </Style>
-
-    <!-- ══════════ Глобальный поиск: затемнение фона и выезд панели ══════════ -->
-    <Style Selector="Border.search-overlay">
-      <Setter Property="Opacity" Value="0" />
-      <Setter Property="Transitions">
-        <Transitions>
-          <DoubleTransition Property="Opacity" Duration="0:0:0.18" Easing="CubicEaseOut" />
-        </Transitions>
-      </Setter>
-    </Style>
-    <Style Selector="Border.search-overlay.open">
-      <Setter Property="Opacity" Value="1" />
-    </Style>
-    <Style Selector="Border.search-panel">
-      <Setter Property="Opacity" Value="0" />
-      <Setter Property="RenderTransform" Value="translateY(-14px) scale(0.97)" />
-      <Setter Property="Transitions">
-        <Transitions>
-          <DoubleTransition Property="Opacity" Duration="0:0:0.24" Easing="CubicEaseOut" />
-          <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.24" Easing="CubicEaseOut" />
-        </Transitions>
-      </Setter>
-    </Style>
-    <Style Selector="Border.search-overlay.open Border.search-panel">
-      <Setter Property="Opacity" Value="1" />
-      <Setter Property="RenderTransform" Value="translateY(0) scale(1)" />
+    <Style Selector="Button.additional-item"><Setter Property="Background" Value="Transparent"/><Setter Property="BorderThickness" Value="0"/><Setter Property="CornerRadius" Value="6"/><Setter Property="Foreground" Value="#E8C8C5"/><Setter Property="FontSize" Value="12"/><Setter Property="Padding" Value="8,9"/><Setter Property="HorizontalAlignment" Value="Stretch"/><Setter Property="HorizontalContentAlignment" Value="Left"/></Style>
+    <Style Selector="ToggleButton.additional-toggle:checked /template/ ContentPresenter"><Setter Property="Background" Value="#32191A"/><Setter Property="Foreground" Value="#E8C8C5"/></Style>
+    <Style Selector="Button.additional-item:pointerover /template/ ContentPresenter"><Setter Property="Background" Value="#4D251B"/></Style>
+    <Style Selector="Border.rail-item.selected">
+      <Setter Property="Background"><LinearGradientBrush StartPoint="0%,50%" EndPoint="100%,50%"><GradientStop Color="#AF3F170B" Offset="0"/><GradientStop Color="#381A1114" Offset="1"/></LinearGradientBrush></Setter>
+      <Setter Property="BorderBrush" Value="#FF681E" />
+      <Setter Property="BorderThickness" Value="3,0,0,0" />
     </Style>
   </Window.Styles>
-
-  <Grid Name="RootGrid" RowDefinitions="Auto,*" Classes="window-load">
-
-    <!-- ══════════════ Titlebar ══════════════ -->
-    <Grid Grid.Row="0" Height="46" Background="{StaticResource GlassTitleBarBrush}" ColumnDefinitions="Auto,*,Auto" Panel.ZIndex="10">
-      <StackPanel Orientation="Horizontal" Spacing="9" Margin="16,0,0,0" VerticalAlignment="Center">
-        <Button Classes="icon" Command="{Binding NavigateCommand}" CommandParameter="home" ToolTip.Tip="На главный экран" Padding="0" Background="Transparent" BorderThickness="0">
-          <Image Source="avares://EHOT.Launcher/Assets/ehot-logo-orange.png" Width="26" Height="26" Stretch="UniformToFill">
-            <Image.Clip>
-              <RectangleGeometry RadiusX="7" RadiusY="7" Rect="0 0 26 26" />
-            </Image.Clip>
-          </Image>
-        </Button>
-        <TextBlock FontSize="14.5" FontWeight="ExtraBold" VerticalAlignment="Center" LetterSpacing="0.2">
-          <Run Text="EHOT" Foreground="{StaticResource TextBrush}" /><Run Text=" Launcher" Foreground="{StaticResource AccentBrush}" />
-        </TextBlock>
-      </StackPanel>
-
-      <Border Grid.Column="1" Background="Transparent" PointerPressed="OnTitleBarPressed" />
-
-      <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Stretch" Margin="0,0,8,0" Spacing="16">
-        <StackPanel Orientation="Horizontal" Spacing="9" VerticalAlignment="Center" Margin="0,0,2,0">
-          <TextBlock Text="Играй. Исследуй. Наслаждайся." FontSize="11" FontStyle="Italic"
-                     Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
-          <Path Data="{StaticResource IconPaw}" Fill="{StaticResource AccentBrush}" Width="14" Height="14" Stretch="Uniform" VerticalAlignment="Center" />
-        </StackPanel>
-
-        <StackPanel Orientation="Horizontal" VerticalAlignment="Stretch" Spacing="0">
-          <Button Classes="window" Click="OnMinimizeClick" ToolTip.Tip="Свернуть">
-            <Path Data="{StaticResource IconWinMinimize}" />
-          </Button>
-          <Button Classes="window" Click="OnMaximizeClick" ToolTip.Tip="Развернуть во весь экран">
-            <Path Data="{StaticResource IconWinMaximize}" x:Name="MaxGlyph" />
-          </Button>
-          <Button Classes="window close" Click="OnCloseClick" ToolTip.Tip="Закрыть">
-            <Path Data="{StaticResource IconWinClose}" />
-          </Button>
-        </StackPanel>
-      </StackPanel>
-    </Grid>
-
-    <!-- ══════════════ Основная область ══════════════ -->
-    <Grid Grid.Row="1" ColumnDefinitions="226,*">
-
-      <!-- Sidebar -->
-      <Border Grid.Column="0" Background="{StaticResource GlassSidebarBrush}" BorderBrush="{StaticResource GlassBorderSoftBrush}" BorderThickness="0,0,1,0">
-        <Grid RowDefinitions="Auto,*,Auto,Auto">
-
-          <!-- Шапка рельса как в концепте: аватар-енот + «EHOT / Launcher» в две строки -->
-          <Grid Grid.Row="0" Margin="14,14,12,10" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
-            <Border Width="44" Height="44" CornerRadius="13" ClipToBounds="True"
-                    Background="#2A1A10" BorderBrush="#4A2E1A" BorderThickness="1" VerticalAlignment="Center">
-              <Image Source="avares://EHOT.Launcher/Assets/mascot-raccoon.png" Stretch="UniformToFill" Margin="-4,-2,-4,0" />
-            </Border>
-            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="0">
-              <TextBlock Text="EHOT" FontSize="16.5" FontWeight="ExtraBold" Foreground="{StaticResource TextBrush}" LineHeight="19" />
-              <TextBlock Text="Launcher" FontSize="16.5" FontWeight="ExtraBold" Foreground="{StaticResource TextBrush}" LineHeight="19" />
-            </StackPanel>
-            <Button Grid.Column="2" Command="{Binding ToggleSearchCommand}" Classes="icon" Padding="6"
-                    ToolTip.Tip="Поиск в каталоге (⌘K)" VerticalAlignment="Center" Background="Transparent" BorderThickness="0">
-              <Path Data="{StaticResource IconSearch}" Classes="icon" Width="15" Height="15" />
-            </Button>
-          </Grid>
-
-          <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Margin="10,6,10,0">
+  <Grid Name="RootGrid" ColumnDefinitions="174,*" Background="#10070A">
+    <!-- Новая оболочка: узкий рельс, как на референсе. -->
+    <Border Grid.Column="0" Background="#12090C" BorderBrush="#422018" BorderThickness="0,0,1,0">
+      <Grid RowDefinitions="Auto,*,Auto">
+        <Image Source="avares://EHOT.Launcher/Assets/logo-raccoon.png" Width="52" Height="52" Stretch="UniformToFill" HorizontalAlignment="Left" Margin="14,12,0,22" />
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Margin="10,0,10,0">
+          <StackPanel Spacing="2">
             <ItemsControl ItemsSource="{Binding NavigationItems}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:NavigationItemViewModel">
-                  <Button Command="{Binding SelectCommand}" Classes="nav" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
-                          Padding="0" Margin="0,2" Background="Transparent" BorderThickness="0">
-                    <Border CornerRadius="999" Padding="12,10"
-                            Background="{Binding IsSelected, Converter={StaticResource SelectedBackground}}"
-                            BorderBrush="{Binding IsSelected, Converter={StaticResource SelectedBackground}, ConverterParameter=border}"
-                            BorderThickness="1">
-                      <Grid ColumnDefinitions="Auto,*,Auto">
-                        <Path Data="{Binding IconKey, Converter={StaticResource IconKey}}" Classes="icon"
-                              Width="18" Height="18"
-                              Stroke="{Binding IsSelected, Converter={StaticResource SelectedBackground}, ConverterParameter=text}"
-                              VerticalAlignment="Center" />
-                        <StackPanel Grid.Column="1" Margin="11,0,0,0" Spacing="1" VerticalAlignment="Center">
-                          <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="SemiBold"
-                                     Foreground="{Binding IsSelected, Converter={StaticResource SelectedBackground}, ConverterParameter=text}" />
-                        </StackPanel>
-                        <Border Grid.Column="2" Width="6" Height="6" CornerRadius="3"
-                                Background="#FFFFFF" VerticalAlignment="Center"
-                                IsVisible="{Binding IsSelected}" />
-                      </Grid>
+                  <Button Classes="nav" Command="{Binding SelectCommand}" Padding="0" Margin="0,2" Background="Transparent" BorderThickness="0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                    <Border Classes="rail-item" Classes.selected="{Binding IsSelected}" CornerRadius="6" Padding="11,10">
+                      <StackPanel Orientation="Horizontal" Spacing="12">
+                        <Path Data="{Binding IconKey, Converter={StaticResource IconKey}}" Classes="icon" Width="16" Height="16" Stroke="#D28F8D" VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="SemiBold" Foreground="#E8C8C5" />
+                      </StackPanel>
                     </Border>
                   </Button>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
-          </ScrollViewer>
-
-          <!-- Маскот и версия лаунчера внизу рельса (как в концепте) -->
-          <StackPanel Grid.Row="2" Margin="16,2,16,8" Spacing="5">
-            <Image Source="avares://EHOT.Launcher/Assets/mascot-raccoon.png" Height="82" Stretch="Uniform"
-                   HorizontalAlignment="Left" Opacity="0.95"
-                   ToolTip.Tip="EHOT Launcher 2.0 — играй, общайся, открывай новое" />
-            <StackPanel Orientation="Horizontal" Spacing="6">
-              <Path Data="{StaticResource IconFlame}" Classes="icon" Width="12" Height="12"
-                    Stroke="{StaticResource AccentBrush}" VerticalAlignment="Center" />
-              <TextBlock FontSize="10" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center"
-                         Text="{Binding AppVersionText, StringFormat='Версия лаунчера {0}'}" />
-            </StackPanel>
-          </StackPanel>
-
-          <!-- Аккаунт внизу рельса -->
-          <Border Grid.Row="3" Margin="12" Padding="10" CornerRadius="14" Background="{StaticResource GlassCardBrush}"
-                  BorderBrush="{StaticResource GlassBorderSoftBrush}" BorderThickness="1">
-            <Button Command="{Binding OpenProfileCommand}" Background="Transparent" BorderThickness="0"
-                    Padding="0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
-              <Grid ColumnDefinitions="Auto,*,Auto">
-                <Border Width="36" Height="36" CornerRadius="10" Background="#332A24" ClipToBounds="True" BorderBrush="#3A322B" BorderThickness="1">
-                  <Panel>
-                    <TextBlock Text="{Binding AccountInitials}" FontWeight="Bold" FontSize="14"
-                               Foreground="{StaticResource AccentHotBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"
-                               IsVisible="{Binding AccountSkinPath, Converter={x:Static ObjectConverters.IsNull}}" />
-                    <Image Width="36" Height="36" Stretch="Uniform" RenderOptions.BitmapInterpolationMode="None"
-                           IsVisible="{Binding AccountSkinPath, Converter={x:Static ObjectConverters.IsNotNull}}"
-                           Source="{Binding AccountSkinPath, Converter={x:Static conv2:SkinFaceConverter.Instance}}" />
-                  </Panel>
-                </Border>
-                <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center" Spacing="1">
-                  <TextBlock Text="{Binding AccountName}" FontSize="12.5" FontWeight="SemiBold"
-                             Foreground="{StaticResource TextBrush}" TextTrimming="CharacterEllipsis" />
-                  <TextBlock Text="{Binding AccountKindLabel}" FontSize="10.5"
-                             Foreground="{StaticResource TextSecondaryBrush}" />
-                </StackPanel>
-                <Path Grid.Column="2" Data="{StaticResource IconChevronRight}" Classes="icon" Width="14" Height="14"
-                      VerticalAlignment="Center" />
+            <ToggleButton Classes="additional-toggle" Name="AdditionalToggle" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Background="Transparent" BorderThickness="0" Padding="10,10" Foreground="#D28F8D">
+              <Grid ColumnDefinitions="16,*,10" ColumnSpacing="6">
+                <Path Data="{StaticResource IconLayers}" Classes="icon" Width="16" Height="16" Stroke="#D28F8D" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="1" Text="Дополнительно" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                <Path Grid.Column="2" Data="{StaticResource IconChevronDown}" Classes="icon" Width="10" Height="10" Stroke="#D28F8D" VerticalAlignment="Center"/>
               </Grid>
-            </Button>
-          </Border>
-        </Grid>
-      </Border>
-
-      <!-- Контент -->
-      <Grid Grid.Column="1" RowDefinitions="Auto,*" Background="{StaticResource BackgroundBrush}">
-        <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="24,12,24,6">
-          <TextBlock Text="{Binding CurrentPage.ErrorMessage, FallbackValue=''}" Classes="caption"
-                     Foreground="{StaticResource DangerBrush}" IsVisible="{Binding CurrentPage.HasError}"
-                     TextWrapping="Wrap" VerticalAlignment="Center" />
-          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-            <!-- Оффлайн-чип: без сети лаунчер честно показывает режим -->
-            <Border CornerRadius="999" Padding="9,4" Background="#26FFC24B" BorderBrush="#40FFC24B" BorderThickness="1"
-                    IsVisible="{Binding IsOffline}" ToolTip.Tip="Сети нет: лаунчер работает с кэшем, скачанные игры запускаются">
-              <StackPanel Orientation="Horizontal" Spacing="6">
-                <Ellipse Width="6" Height="6" Fill="{StaticResource WarningBrush}" VerticalAlignment="Center" />
-                <TextBlock Text="Оффлайн" FontSize="10" FontWeight="SemiBold" Foreground="{StaticResource WarningBrush}" />
-              </StackPanel>
-            </Border>
-            <Button Classes="icon" Command="{Binding OpenNotificationsCommand}" ToolTip.Tip="Уведомления">
-              <Grid>
-                <Path Data="{StaticResource IconBell}" Classes="icon" />
-                <!-- Точка-счётчик непрочитанных: видно, что колокольчику есть что показать -->
-                <Border CornerRadius="7" MinWidth="14" Height="14" Padding="3,0"
-                        HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-6,-6,0"
-                        Background="{StaticResource AccentBrush}"
-                        IsVisible="{Binding UnreadCount, Converter={x:Static ObjectConverters.IsNotNull}}">
-                  <TextBlock Text="{Binding UnreadCount}" FontSize="9" FontWeight="Bold" Foreground="White"
-                             HorizontalAlignment="Center" VerticalAlignment="Center" />
-                </Border>
-              </Grid>
-            </Button>
-            <Button Classes="icon" Command="{Binding OpenDownloadsCommand}" ToolTip.Tip="Очередь загрузок">
-              <Path Data="{StaticResource IconDownload}" Classes="icon" />
-            </Button>
-          </StackPanel>
-        </Grid>
-
-        <!-- ══════════ Центр уведомлений: всплывает по колокольчику ══════════ -->
-        <Border Grid.Row="1" ZIndex="70" HorizontalAlignment="Right" VerticalAlignment="Top"
-                Margin="0,4,24,0" Width="400" MaxHeight="520"
-                IsVisible="{Binding IsNotificationsOpen}"
-                Classes="card glass-card notif-popup" Classes.open="{Binding IsNotificationsOpen}"
-                CornerRadius="16" Padding="0" ClipToBounds="True">
-          <Grid RowDefinitions="Auto,*">
-            <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10"
-                  Margin="16,12,12,10" >
-              <TextBlock Text="Уведомления" FontSize="14" FontWeight="SemiBold"
-                         Foreground="{StaticResource TextBrush}" VerticalAlignment="Center" />
-              <Button Grid.Column="2" Classes="icon" Command="{Binding CloseNotificationsCommand}" ToolTip.Tip="Закрыть">
-                <Path Data="{StaticResource IconClose}" Classes="icon" Width="13" Height="13" />
-              </Button>
-            </Grid>
-            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto"
-                          BorderBrush="{StaticResource GlassBorderBrush}" BorderThickness="0,1,0,0">
-              <Grid>
-                <ItemsControl ItemsSource="{Binding Notifications}" Margin="10,10,10,12">
-                  <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="svc:NotificationItem">
-                      <Border CornerRadius="12" Padding="12,10" Margin="0,0,0,8" Background="{StaticResource SurfaceBrush}">
-                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
-                          <Ellipse Width="8" Height="8" VerticalAlignment="Top" Margin="0,5,0,0"
-                                   Fill="{Binding Accent}" />
-                          <StackPanel Grid.Column="1" Spacing="3">
-                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                              <TextBlock Text="{Binding Title}" FontSize="12.5" FontWeight="SemiBold"
-                                         Foreground="{StaticResource TextBrush}" TextWrapping="Wrap" />
-                              <TextBlock Grid.Column="1" Text="{Binding TimeLabel}" Classes="caption" FontSize="9.5"
-                                         VerticalAlignment="Center" Opacity="0.6" />
-                            </Grid>
-                            <TextBlock Text="{Binding Text}" FontSize="11.5" TextWrapping="Wrap"
-                                       Foreground="{StaticResource TextSecondaryBrush}" />
-                          </StackPanel>
-                        </Grid>
-                      </Border>
-                    </DataTemplate>
-                  </ItemsControl.ItemTemplate>
-                </ItemsControl>
-                <StackPanel IsVisible="{Binding !HasNotifications}" HorizontalAlignment="Center"
-                            VerticalAlignment="Center" Spacing="8" Margin="0,26">
-                  <Path Data="{StaticResource IconBell}" Classes="icon" Width="26" Height="26" Opacity="0.4"
-                        HorizontalAlignment="Center" />
-                  <TextBlock Text="Пока тихо: новых уведомлений нет" Classes="caption" HorizontalAlignment="Center" />
-                </StackPanel>
-              </Grid>
-            </ScrollViewer>
-          </Grid>
-        </Border>
-
-        <Grid Grid.Row="1" RowDefinitions="Auto,*">
-          <!-- Обновление лаунчера: только когда есть что обновлять -->
-          <Border Grid.Row="0" IsVisible="{Binding Updates.IsVisible}" Margin="24,0,24,10"
-                  CornerRadius="12" Padding="14,11" Background="{StaticResource GlassCardBrush}" BorderBrush="{StaticResource GlassBorderBrush}" BorderThickness="1">
-            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
-              <Border Width="26" Height="26" CornerRadius="8" Background="{StaticResource AccentGradient}" VerticalAlignment="Center">
-                <Path Data="{StaticResource IconDownload}" Classes="icon" Stroke="White" Width="14" Height="14" HorizontalAlignment="Center" VerticalAlignment="Center" />
-              </Border>
-              <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
-                <TextBlock FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}"
-                           Text="{Binding Updates.StatusText}" TextWrapping="Wrap" />
-                <TextBlock FontSize="10.5" Foreground="{StaticResource TextSecondaryBrush}"
-                           Text="{Binding Updates.ReleaseNotes}" TextWrapping="Wrap" MaxLines="2"
-                           IsVisible="{Binding Updates.ReleaseNotes, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                <ProgressBar Value="{Binding Updates.Progress}" Maximum="1" Height="4" Margin="0,3,0,0"
-                             IsVisible="{Binding Updates.IsDownloading}" Foreground="{StaticResource AccentBrush}">
-                  <ProgressBar.Transitions>
-                    <Transitions>
-                      <DoubleTransition Property="Value" Duration="0:0:0.35" />
-                    </Transitions>
-                  </ProgressBar.Transitions>
-                </ProgressBar>
-              </StackPanel>
-              <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
-                <Button Classes="primary" Content="Скачать" Command="{Binding Updates.DownloadCommand}" IsVisible="{Binding Updates.HasUpdate}" />
-                <Button Classes="primary" Content="Установить и перезапустить" Command="{Binding Updates.InstallCommand}" IsVisible="{Binding Updates.IsReady}" />
-                <Button Classes="icon" Command="{Binding Updates.DismissCommand}" ToolTip.Tip="Скрыть">
-                  <Path Data="{StaticResource IconClose}" Classes="icon" Width="12" Height="12" />
+            </ToggleButton>
+            <Border IsVisible="{Binding #AdditionalToggle.IsChecked}" Background="#261116" BorderBrush="#522521" BorderThickness="1" CornerRadius="9" Padding="5" Margin="3,0,3,3">
+              <StackPanel Spacing="2">
+                <Button Classes="additional-item" Command="{Binding NavigateCommand}" CommandParameter="chats">
+                  <StackPanel Orientation="Horizontal" Spacing="10"><Path Data="{StaticResource IconChat}" Classes="icon" Width="15" Height="15" Stroke="#F08959"/><TextBlock Text="Чаты" VerticalAlignment="Center"/></StackPanel>
+                </Button>
+                <Button Classes="additional-item" Command="{Binding NavigateCommand}" CommandParameter="gallery">
+                  <StackPanel Orientation="Horizontal" Spacing="10"><Path Data="{StaticResource IconGallery}" Classes="icon" Width="15" Height="15" Stroke="#F08959"/><TextBlock Text="Ваши моменты" VerticalAlignment="Center"/></StackPanel>
+                </Button>
+                <Button Classes="additional-item" Command="{Binding NavigateCommand}" CommandParameter="builds">
+                  <StackPanel Orientation="Horizontal" Spacing="10"><Path Data="{StaticResource IconBox}" Classes="icon" Width="15" Height="15" Stroke="#F08959"/><TextBlock Text="Версии" VerticalAlignment="Center"/></StackPanel>
                 </Button>
               </StackPanel>
-            </Grid>
-          </Border>
-
-          <!-- Смена страниц: новая плавно проявляется и приподнимается (PageHost) -->
-          <controls:PageHost Grid.Row="1" Content="{Binding CurrentPage}" Margin="24,0,24,20" />
-        </Grid>
-      </Grid>
-    </Grid>
-
-    <!-- ══════════════ Toasts ══════════════ -->
-    <ItemsControl Grid.Row="1" ItemsSource="{Binding Toasts}" HorizontalAlignment="Right"
-                  VerticalAlignment="Bottom" Margin="0,0,24,24" IsHitTestVisible="True">
-      <ItemsControl.ItemTemplate>
-        <DataTemplate x:DataType="services:Toast">
-          <Border Classes="card toast" Width="340" Margin="0,6,0,0" Padding="14">
-            <Grid ColumnDefinitions="4,*,Auto">
-              <Border Background="{Binding Accent}" CornerRadius="2" Width="4" />
-              <StackPanel Grid.Column="1" Margin="11,0,0,0" Spacing="2">
-                <TextBlock Text="{Binding Title}" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
-                <TextBlock Text="{Binding Message}" Classes="caption" TextWrapping="Wrap" MaxLines="3" />
-              </StackPanel>
-              <Button Grid.Column="2" Classes="icon" Padding="4" VerticalAlignment="Top"
-                      Command="{Binding $parent[ItemsControl].((vm:MainWindowViewModel)DataContext).DismissToastCommand}"
-                      CommandParameter="{Binding}">
-                <Path Data="{StaticResource IconClose}" Classes="icon" Width="12" Height="12" />
-              </Button>
-            </Grid>
-          </Border>
-        </DataTemplate>
-      </ItemsControl.ItemTemplate>
-    </ItemsControl>
-
-    <!-- ══════════════ Глобальный поиск ══════════════ -->
-    <Border Grid.Row="1" IsVisible="{Binding IsSearchOpen}" Background="#B8111216" ZIndex="20"
-            Classes="search-overlay" Classes.open="{Binding IsSearchOpen}">
-      <Border Classes="card glass-card search-panel" Width="620" VerticalAlignment="Top" Margin="0,92,0,0" Padding="16">
-        <StackPanel Spacing="12">
-          <TextBlock Text="Поиск в каталоге Modrinth" Classes="h3" />
-          <TextBox Text="{Binding SearchText, Mode=TwoWay}" PlaceholderText="Название мода, сборки, текстуры или шейдера…" AcceptsReturn="False" />
-          <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
-            <Button Classes="ghost" Command="{Binding ToggleSearchCommand}" Content="Отмена" />
-            <Button Classes="primary" Command="{Binding SubmitSearchCommand}" Content="Найти" />
+            </Border>
           </StackPanel>
-        </StackPanel>
-      </Border>
+        </ScrollViewer>
+        <Image Grid.Row="2" Source="avares://EHOT.Launcher/Assets/sidebar-raccoon.png" Height="175" Stretch="UniformToFill" VerticalAlignment="Bottom" />
+      </Grid>
     </Border>
+    <Grid Grid.Column="1" RowDefinitions="42,*">
+      <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Background="#10070A">
+        <Border Background="Transparent" PointerPressed="OnTitleBarPressed" />
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="0" Margin="0,0,8,0">
+          <Button Classes="icon" Command="{Binding OpenNotificationsCommand}" ToolTip.Tip="Уведомления"><Path Data="{StaticResource IconBell}" Classes="icon" Width="15" Height="15" /></Button>
+          <Button Classes="window" Click="OnMinimizeClick" ToolTip.Tip="Свернуть"><Path Data="{StaticResource IconWinMinimize}" /></Button>
+          <Button Classes="window" Click="OnMaximizeClick" ToolTip.Tip="Развернуть"><Path Data="{StaticResource IconWinMaximize}" /></Button>
+          <Button Classes="window close" Click="OnCloseClick" ToolTip.Tip="Закрыть"><Path Data="{StaticResource IconWinClose}" /></Button>
+        </StackPanel>
+      </Grid>
+      <Grid Grid.Row="1" RowDefinitions="Auto,*">
+        <Border IsVisible="{Binding Updates.IsVisible}" Background="#29171A" CornerRadius="8" Margin="16,0,16,8" Padding="12">
+          <StackPanel Orientation="Horizontal" Spacing="10"><TextBlock Text="{Binding Updates.StatusText}" VerticalAlignment="Center"/><Button Content="Скачать" Command="{Binding Updates.DownloadCommand}" IsVisible="{Binding Updates.HasUpdate}"/><Button Content="Установить и перезапустить" Command="{Binding Updates.InstallCommand}" IsVisible="{Binding Updates.IsReady}"/><Button Content="Закрыть" Command="{Binding Updates.DismissCommand}"/></StackPanel>
+        </Border>
+        <controls:PageHost Grid.Row="1" Content="{Binding CurrentPage}" Margin="16,0,16,16" />
+      </Grid>
+      <ItemsControl Grid.Row="1" ItemsSource="{Binding Toasts}" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="16" ZIndex="60">
+        <ItemsControl.ItemTemplate><DataTemplate x:DataType="svc:Toast"><Border Background="#29171A" CornerRadius="8" Padding="12" Margin="0,5,0,0"><StackPanel><TextBlock Text="{Binding Title}" FontWeight="Bold"/><TextBlock Text="{Binding Message}" TextWrapping="Wrap" MaxWidth="340"/></StackPanel></Border></DataTemplate></ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <Border Grid.Row="1" HorizontalAlignment="Right" VerticalAlignment="Top" Width="360" Margin="0,0,16,0" Padding="16" Background="#29171A" CornerRadius="8" ZIndex="50" IsVisible="{Binding IsNotificationsOpen}">
+        <StackPanel Spacing="8"><TextBlock Text="Уведомления" FontWeight="Bold"/><ItemsControl ItemsSource="{Binding Notifications}"><ItemsControl.ItemTemplate><DataTemplate x:DataType="svc:NotificationItem"><StackPanel Margin="0,4"><TextBlock Text="{Binding Title}" FontWeight="Bold"/><TextBlock Text="{Binding Text}" TextWrapping="Wrap"/></StackPanel></DataTemplate></ItemsControl.ItemTemplate></ItemsControl><Button Content="Закрыть" Command="{Binding CloseNotificationsCommand}" /></StackPanel>
+      </Border>
+    </Grid>
   </Grid>
 </Window>

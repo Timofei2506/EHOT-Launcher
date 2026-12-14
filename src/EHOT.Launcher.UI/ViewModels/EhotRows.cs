@@ -183,7 +183,7 @@ public sealed partial class EhotRequestRow : ObservableObject
 public sealed record EhotMessageRow(string Body, string TimeLabel, bool Mine);
 
 /// <summary>Строка «Комнаты»: друг в игре, куда можно зайти в один клик.</summary>
-public sealed class EhotRoomRow
+public sealed partial class EhotRoomRow : ObservableObject
 {
     public EhotRoomRow(EhotRoom room)
     {
@@ -192,6 +192,12 @@ public sealed class EhotRoomRow
         Address = room.Address;
         McVersion = room.McVersion;
     }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FavoriteGlyph))]
+    private bool _isFavorite;
+
+    public string FavoriteGlyph => IsFavorite ? "★" : "☆";
 
     public string HostNick { get; }
 

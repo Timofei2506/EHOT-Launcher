@@ -10,7 +10,7 @@
     <Grid RowDefinitions="Auto,*" RowSpacing="14">
       <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
         <StackPanel Spacing="4">
-          <TextBlock Text="Галерея" Classes="h1" />
+          <TextBlock Text="Ваши моменты" Classes="h1" />
           <TextBlock Text="Скриншоты из папки screenshots общей игры и инстансов" Classes="body" />
         </StackPanel>
         <ComboBox Grid.Column="1" ItemsSource="{Binding SourceFilters}" SelectedItem="{Binding SelectedSource, Mode=TwoWay}"

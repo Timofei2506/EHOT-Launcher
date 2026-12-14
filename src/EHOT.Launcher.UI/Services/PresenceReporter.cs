@@ -14,6 +14,9 @@ public sealed class PresenceReporter : IDisposable
     private readonly IEhotAccountService _ehot;
     private readonly ILogService _log;
     private readonly GameSessionBus _bus;
+
+    /// <summary>Игра запущена; автоматический перезапуск лаунчера необходимо отложить.</summary>
+    public bool GameIsRunning => _bus.Current is not null;
     private readonly DispatcherTimer _timer;
     private GameSessionSnapshot? _snapshot;
     private bool _sessionLoaded;

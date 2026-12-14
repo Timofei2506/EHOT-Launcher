@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Net;
 using System.Net.Sockets;
+using System.Text.Json;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -35,6 +36,101 @@ public sealed partial class RoomsViewModel : ViewModelBase, IDisposable
     private readonly DispatcherTimer _heartbeatTimer;
     private readonly DispatcherTimer _pendingTimer;
     private bool _isPublishingPending;
+    private readonly IAppPaths? _paths;
+    private readonly HashSet<string> _favorites = new(StringComparer.OrdinalIgnoreCase);
+    private string? _favoritesUser;
+
+    public ObservableCollection<EhotRoomRow> VisibleFriendRooms { get; } = [];
+
+    [ObservableProperty]
+    private string _roomTab = "all";
+
+    public bool ShowLocalList => RoomTab == "all";
+    public bool HasVisibleFriendRooms => VisibleFriendRooms.Count > 0;
+    public bool NoVisibleFriendRooms => VisibleFriendRooms.Count == 0;
+    public string RoomCountLabel => $"Комнат друзей: {FriendRooms.Count}";
+    public string EmptyRoomLabel => RoomTab == "favorites"
+        ? "Нет доступных избранных комнат. Нажмите звезду у комнаты друга."
+        : "Открытых комнат друзей пока нет.";
+
+    partial void OnRoomTabChanged(string value) => RefreshVisibleRooms();
+
+    [RelayCommand]
+    private void SelectRoomTab(string tab)
+    {
+        if (tab is "all" or "friends" or "favorites") RoomTab = tab;
+    }
+
+    [RelayCommand]
+    private void ToggleFavoriteRoom(EhotRoomRow? row)
+    {
+        if (row is null) return;
+        EnsureFavoritesLoaded();
+        if (!_favorites.Add(row.HostNick)) _favorites.Remove(row.HostNick);
+        SaveFavorites();
+        RefreshVisibleRooms();
+    }
+
+    private string? FavoritesFile => _paths is null || string.IsNullOrWhiteSpace(_ehot.Current?.Uuid)
+        ? null
+        : Path.Combine(_paths.AppDataDirectory, "room-favorites.json");
+
+    private void EnsureFavoritesLoaded()
+    {
+        var user = _ehot.Current?.Uuid;
+        if (string.Equals(_favoritesUser, user, StringComparison.Ordinal)) return;
+        _favoritesUser = user;
+        _favorites.Clear();
+        try
+        {
+            if (FavoritesFile is { } path && File.Exists(path))
+            {
+                var all = JsonSerializer.Deserialize<Dictionary<string, string[]>>(File.ReadAllText(path));
+                if (all is not null && user is not null && all.TryGetValue(user, out var names))
+                    _favorites.UnionWith(names);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            _log.Info("RoomsFavorites", $"Не удалось загрузить избранное: {ex.Message}");
+        }
+    }
+
+    private void SaveFavorites()
+    {
+        if (FavoritesFile is not { } path || _favoritesUser is null) return;
+        try
+        {
+            var all = File.Exists(path)
+                ? JsonSerializer.Deserialize<Dictionary<string, string[]>>(File.ReadAllText(path)) ?? new()
+                : new Dictionary<string, string[]>();
+            all[_favoritesUser] = [.. _favorites];
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllText(path, JsonSerializer.Serialize(all));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            _log.Info("RoomsFavorites", $"Не удалось сохранить избранное: {ex.Message}");
+            _toasts.Warning("Избранное", "Не удалось сохранить избранные комнаты на этом устройстве.");
+        }
+    }
+
+    private void RefreshVisibleRooms()
+    {
+        EnsureFavoritesLoaded();
+        VisibleFriendRooms.Clear();
+        foreach (var row in FriendRooms)
+        {
+            row.IsFavorite = _favorites.Contains(row.HostNick);
+            if (RoomTab != "favorites" || row.IsFavorite) VisibleFriendRooms.Add(row);
+        }
+        OnPropertyChanged(nameof(ShowLocalList));
+        OnPropertyChanged(nameof(HasVisibleFriendRooms));
+        OnPropertyChanged(nameof(NoVisibleFriendRooms));
+        OnPropertyChanged(nameof(EmptyRoomLabel));
+        OnPropertyChanged(nameof(RoomCountLabel));
+    }
+
 
     public RoomsViewModel(
         IEhotAccountService ehot,
@@ -46,7 +142,8 @@ public sealed partial class RoomsViewModel : ViewModelBase, IDisposable
         RoomJoinService join,
         GameSessionBus bus,
         ILanDiscoveryService lan,
-        EhotAuthViewModel auth)
+        EhotAuthViewModel auth,
+        IAppPaths? paths = null)
     {
         _ehot = ehot;
         _toasts = toasts;
@@ -58,6 +155,7 @@ public sealed partial class RoomsViewModel : ViewModelBase, IDisposable
         _bus = bus;
         _lan = lan;
         Auth = auth;
+        _paths = paths;
 
         _ehot.Changed += OnEhotChanged;
         _rooms.Changed += OnFriendRoomsChanged;
@@ -134,9 +232,20 @@ public sealed partial class RoomsViewModel : ViewModelBase, IDisposable
     /// <summary>Форма создания видна, только когда нет ни живой комнаты, ни ожидающей.</summary>
     public bool ShowCreateForm => !HasMyRoom && !IsPendingRoom;
 
-    partial void OnIsPendingRoomChanged(bool value) => OnPropertyChanged(nameof(ShowCreateForm));
+    [ObservableProperty]
+    private bool _isRoomManagementExpanded;
 
-    partial void OnHasMyRoomChanged(bool value) => OnPropertyChanged(nameof(ShowCreateForm));
+    partial void OnIsPendingRoomChanged(bool value)
+    {
+        OnPropertyChanged(nameof(ShowCreateForm));
+        if (value) IsRoomManagementExpanded = true;
+    }
+
+    partial void OnHasMyRoomChanged(bool value)
+    {
+        OnPropertyChanged(nameof(ShowCreateForm));
+        if (value) IsRoomManagementExpanded = true;
+    }
 
     public bool HasFriendRooms => _rooms.FriendRooms.Count > 0;
 
@@ -172,6 +281,7 @@ public sealed partial class RoomsViewModel : ViewModelBase, IDisposable
     private void OnEhotChanged()
     {
         RefreshProfileState();
+        RefreshVisibleRooms();
         OnPropertyChanged(nameof(HasFriendRooms));
         OnPropertyChanged(nameof(NoFriendRooms));
     }
@@ -190,6 +300,7 @@ public sealed partial class RoomsViewModel : ViewModelBase, IDisposable
 
     private void OnFriendRoomsChanged()
     {
+        RefreshVisibleRooms();
         OnPropertyChanged(nameof(HasFriendRooms));
         OnPropertyChanged(nameof(NoFriendRooms));
     }
@@ -490,6 +601,7 @@ public sealed partial class RoomsViewModel : ViewModelBase, IDisposable
             }
 
             ClearMyRoom();
+            IsRoomManagementExpanded = false;
             _toasts.Success("Комната закрыта", "Друзья больше не видят вас в списке.");
         }
         finally

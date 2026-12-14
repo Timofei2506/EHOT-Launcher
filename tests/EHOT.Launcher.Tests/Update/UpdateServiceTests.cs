@@ -32,6 +32,16 @@ public sealed class UpdateServiceTests
     }
 
     [Fact]
+    public void ParseSha256Digest_RequiresValidDigest()
+    {
+        var valid = new string('a', 64);
+        Assert.Equal(valid, GitHubUpdateService.ParseSha256Digest("sha256:" + valid));
+        Assert.Null(GitHubUpdateService.ParseSha256Digest("sha256:" + new string('z', 64)));
+        Assert.Null(GitHubUpdateService.ParseSha256Digest("sha256:1234"));
+        Assert.Null(GitHubUpdateService.ParseSha256Digest(null));
+    }
+
+    [Fact]
     public void ParseVersion_ComparesNumericallyNotAlphabetically()
     {
         // Классическая ловушка: "0.10.0" новее "0.9.0" только при числовом сравнении.

@@ -162,6 +162,7 @@ public static class AppBootstrap
         services.AddSingleton<CatalogViewModel>();
         services.AddSingleton<BuildsViewModel>();
         services.AddSingleton<ServersViewModel>();
+        services.AddSingleton<ILauncherNewsService, LauncherNewsService>();
         services.AddSingleton<NewsViewModel>();
         services.AddSingleton<GalleryViewModel>();
         services.AddSingleton<ModsViewModel>();

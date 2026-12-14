@@ -59,6 +59,7 @@ fi
 STAGE="$(mktemp -d)"
 cp -R "$BUNDLE" "$STAGE/"
 ln -s /Applications "$STAGE/Applications"
+cp "$ROOT/packaging/common/guide-macos.html" "$STAGE/НАЧНИТЕ ЗДЕСЬ.html"
 hdiutil create -volname "EHOT Launcher" -srcfolder "$STAGE" -ov -format UDZO "$DMG" >/dev/null
 rm -rf "$STAGE"
 

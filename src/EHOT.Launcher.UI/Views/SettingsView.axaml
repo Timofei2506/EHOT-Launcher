@@ -12,68 +12,71 @@
     <conv:StringEqualsConverter x:Key="Section" />
   </UserControl.Resources>
 
-  <Grid RowDefinitions="Auto,*" RowSpacing="16">
+  <UserControl.Styles>
+    <Style Selector="Button.settings-tab"><Setter Property="Background" Value="Transparent"/><Setter Property="BorderThickness" Value="0"/><Setter Property="Padding" Value="10,8"/><Setter Property="Foreground" Value="#D3A9AA"/><Setter Property="FontWeight" Value="SemiBold"/></Style>
+    <Style Selector="Button.settings-tab.active"><Setter Property="Foreground" Value="#FF8A29"/></Style>
+    <Style Selector="Border.settings-tab-line"><Setter Property="Opacity" Value="0"/></Style>
+    <Style Selector="Border.settings-tab-line.active"><Setter Property="Opacity" Value="1"/></Style>
+  </UserControl.Styles>
+  <Grid>
+    <Image Source="avares://EHOT.Launcher/Assets/home-orange-gradient-ai.png" Stretch="UniformToFill" Opacity="0.25" IsHitTestVisible="False" />
+  <Grid RowDefinitions="Auto,*" RowSpacing="12" Margin="8,0,8,0">
 
-    <!-- ══════ Заголовок ══════ -->
-    <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
-      <StackPanel Spacing="4">
-        <TextBlock Text="Настройки" Classes="h1" />
-        <TextBlock Text="{Binding PlatformSummary}" Classes="body" />
-      </StackPanel>
-      <Button Grid.Column="1" Classes="primary" Content="Сохранить изменения" Command="{Binding SaveCommand}"
-              VerticalAlignment="Center" />
+    <!-- Заголовок внутри страницы; боковая панель не меняется. -->
+    <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="18">
+      <Button Classes="ghost" Content="‹  Назад" Padding="8,5" Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).NavigateCommand}" CommandParameter="home" />
+      <TextBlock Grid.Column="1" Text="Настройки" FontSize="20" FontWeight="Bold" Foreground="White" VerticalAlignment="Center" />
+      <Button Grid.Column="2" Classes="primary" Content="Сохранить изменения" Command="{Binding SaveCommand}" VerticalAlignment="Center" />
     </Grid>
 
     <!-- ══════ Концепт: пилюли-вкладки сверху + панель раздела ══════ -->
     <Grid Grid.Row="1" RowDefinitions="Auto,*" RowSpacing="14">
 
-      <Border Grid.Row="0" Background="{StaticResource SecondaryBrush}" BorderBrush="{StaticResource BorderSoftBrush}"
-              BorderThickness="1" CornerRadius="999" Padding="5" HorizontalAlignment="Left">
+      <ScrollViewer Grid.Row="0" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
         <ItemsControl ItemsSource="{Binding Tabs}">
-          <ItemsControl.ItemsPanel>
-            <ItemsPanelTemplate>
-              <StackPanel Orientation="Horizontal" Spacing="4" />
-            </ItemsPanelTemplate>
-          </ItemsControl.ItemsPanel>
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="vm:SettingsTab">
-              <Button Classes="cat-tab"
-                      Command="{Binding $parent[ItemsControl].((vm:SettingsViewModel)DataContext).SelectSectionCommand}"
-                      CommandParameter="{Binding Key}"
-                      Classes.active="{Binding IsSelected}">
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                  <Path Data="{Binding IconKey, Converter={StaticResource IconKey}}" Classes="icon"
-                        Width="15" Height="15" VerticalAlignment="Center" />
-                  <TextBlock Text="{Binding Label}" FontSize="12.5" VerticalAlignment="Center" />
-                </StackPanel>
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="8" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:SettingsTab">
+            <Grid>
+              <Button Classes="settings-tab" Classes.active="{Binding IsSelected}" Command="{Binding $parent[ItemsControl].((vm:SettingsViewModel)DataContext).SelectSectionCommand}" CommandParameter="{Binding Key}">
+                <StackPanel Orientation="Horizontal" Spacing="8"><Path Data="{Binding IconKey, Converter={StaticResource IconKey}}" Classes="icon" Width="16" Height="16" VerticalAlignment="Center"/><TextBlock Text="{Binding Label}" FontSize="12.5" VerticalAlignment="Center" /></StackPanel>
               </Button>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
+              <Border Classes="settings-tab-line" Classes.active="{Binding IsSelected}" Background="#FF6D19" Height="3" Margin="10,0" VerticalAlignment="Bottom"/>
+            </Grid>
+          </DataTemplate></ItemsControl.ItemTemplate>
         </ItemsControl>
-      </Border>
+      </ScrollViewer>
 
       <!-- Панель раздела -->
       <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
         <StackPanel Spacing="16">
 
-          <!-- ════════ Основные ════════ -->
-          <StackPanel Spacing="16" IsVisible="{Binding SelectedSection, Converter={StaticResource Section}, ConverterParameter=general}">
-            <Border CornerRadius="16" Padding="18" Background="{StaticResource GlassCardBrush}" Classes="glass-card" BorderBrush="{StaticResource BorderSoftBrush}" BorderThickness="1">
-              <StackPanel Spacing="14">
-                <TextBlock Text="ПОВЕДЕНИЕ" Classes="eyebrow" />
-                <ToggleSwitch IsChecked="{Binding AutoUpdateContent, Mode=TwoWay}" OnContent="Автоматически обновлять контент" OffContent="Автоматически обновлять контент" />
-                <ToggleSwitch IsChecked="{Binding CheckLauncherUpdates, Mode=TwoWay}" OnContent="Проверять обновления лаунчера при запуске" OffContent="Проверять обновления лаунчера при запуске" />
-                <Border CornerRadius="10" Padding="11" Background="{StaticResource GlassCardBrush}" Classes="glass-card">
-                  <TextBlock Classes="caption" FontSize="10.5" TextWrapping="Wrap"
-                             Text="Обновление никогда не ставится без вашего нажатия: лаунчер только показывает, что вышла новая версия." />
-                </Border>
-                <ToggleSwitch IsChecked="{Binding NotificationsEnabled, Mode=TwoWay}" OnContent="Системные уведомления" OffContent="Системные уведомления" />
+          <!-- Общие настройки: настоящие параметры, без декоративных неработающих переключателей. -->
+          <Grid ColumnDefinitions="3*,2*" ColumnSpacing="16" MinHeight="600" IsVisible="{Binding SelectedSection, Converter={StaticResource Section}, ConverterParameter=general}">
+            <Border CornerRadius="12" Padding="18" Background="#D3231118" BorderBrush="#532630" BorderThickness="1" VerticalAlignment="Top">
+              <StackPanel Spacing="16">
+                <Grid ColumnDefinitions="*,Auto"><TextBlock Text="Язык лаунчера" Foreground="#E2C8C8" VerticalAlignment="Center"/><Border Grid.Column="1" CornerRadius="7" Padding="12,7" Background="#3A191A" BorderBrush="#6B2A21" BorderThickness="1" ToolTip.Tip="Сейчас доступен русский язык"><StackPanel Orientation="Horizontal" Spacing="7"><Grid Width="18" Height="12" RowDefinitions="*,*,*" VerticalAlignment="Center"><Border Background="#FFFFFF"/><Border Grid.Row="1" Background="#2853AD"/><Border Grid.Row="2" Background="#D52B32"/></Grid><TextBlock Text="Русский" Foreground="White"/></StackPanel></Border></Grid>
+                <Grid ColumnDefinitions="*,Auto"><TextBlock Text="Тема оформления" Foreground="#E2C8C8" VerticalAlignment="Center"/><Border Grid.Column="1" CornerRadius="7" Padding="12,7" Background="#3A191A" BorderBrush="#6B2A21" BorderThickness="1" ToolTip.Tip="Текущая тема лаунчера"><StackPanel Orientation="Horizontal" Spacing="7"><Path Data="{StaticResource IconFlame}" Width="14" Height="14" Fill="#FF8122" Stretch="Uniform" VerticalAlignment="Center"/><TextBlock Text="Огненная" Foreground="White"/></StackPanel></Border></Grid>
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10"><TextBlock Text="Автоматически обновлять контент" Foreground="#E2C8C8" VerticalAlignment="Center" TextWrapping="Wrap"/><ToggleSwitch Grid.Column="1" OnContent=" " OffContent=" " IsChecked="{Binding AutoUpdateContent, Mode=TwoWay}" VerticalAlignment="Center" ToolTip.Tip="Автоматическое обновление контента"/></Grid>
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10"><TextBlock Text="Проверять обновления лаунчера при запуске" Foreground="#E2C8C8" VerticalAlignment="Center" TextWrapping="Wrap"/><ToggleSwitch Grid.Column="1" OnContent=" " OffContent=" " IsChecked="{Binding CheckLauncherUpdates, Mode=TwoWay}" VerticalAlignment="Center" ToolTip.Tip="Проверять наличие обновлений при запуске"/></Grid>
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10"><TextBlock Text="Системные уведомления" Foreground="#E2C8C8" VerticalAlignment="Center" TextWrapping="Wrap"/><ToggleSwitch Grid.Column="1" OnContent=" " OffContent=" " IsChecked="{Binding NotificationsEnabled, Mode=TwoWay}" VerticalAlignment="Center" ToolTip.Tip="Системные уведомления"/></Grid>
+                <TextBlock Text="Автоустановкой лаунчера можно управлять на карточке справа." FontSize="10.5" Foreground="#BD9A9E" TextWrapping="Wrap"/>
               </StackPanel>
             </Border>
-          </StackPanel>
+            <Border Grid.Column="1" CornerRadius="12" ClipToBounds="True" BorderBrush="#9B3B23" BorderThickness="1" VerticalAlignment="Stretch">
+              <Grid>
+                <Image Source="avares://EHOT.Launcher/Assets/settings-raccoon-portrait.png" Stretch="UniformToFill"/>
+                <StackPanel HorizontalAlignment="Left" VerticalAlignment="Top" Margin="22,28,22,22" MaxWidth="230" Spacing="12">
+                  <TextBlock Text="EHOT Launcher ещё лучше!" FontSize="22" FontWeight="ExtraBold" Foreground="White" TextWrapping="Wrap"/>
+                  <TextBlock Text="{Binding AutoInstallDescription}" FontSize="13" Foreground="White" TextWrapping="Wrap"/>
+                  <Button Classes="primary" Content="{Binding AutoInstallButtonText}" HorizontalAlignment="Left" Command="{Binding ToggleAutoInstallLauncherUpdatesCommand}" IsEnabled="{Binding CanAutoInstallLauncherUpdates}" />
+                  <TextBlock Text="{Binding Updates.StatusText}" FontSize="10" Foreground="#FAD4C2" TextWrapping="Wrap"/>
+                </StackPanel>
+              </Grid>
+            </Border>
+          </Grid>
 
-          <!-- ════════ Minecraft ════════ -->
-          <StackPanel Spacing="16" IsVisible="{Binding SelectedSection, Converter={StaticResource Section}, ConverterParameter=minecraft}">
+          <!-- Minecraft, Java и информация о лаунчере сгруппированы в «Другое». -->
+          <StackPanel Spacing="16" IsVisible="{Binding SelectedSection, Converter={StaticResource Section}, ConverterParameter=other}">
             <Border CornerRadius="16" Padding="18" Background="{StaticResource GlassCardBrush}" Classes="glass-card" BorderBrush="{StaticResource BorderSoftBrush}" BorderThickness="1">
               <StackPanel Spacing="10">
                 <TextBlock Text="ФАЙЛЫ" Classes="eyebrow" />
@@ -183,7 +186,7 @@
 
           <!-- ════════ Аккаунт ════════ -->
           <!-- ══════════ Хранилище: где лежат файлы и сколько весят ══════════ -->
-          <StackPanel Spacing="16" IsVisible="{Binding SelectedSection, Converter={StaticResource Section}, ConverterParameter=storage}">
+          <StackPanel Spacing="16" IsVisible="{Binding SelectedSection, Converter={StaticResource Section}, ConverterParameter=download}">
             <Border Classes="card" Padding="16">
               <StackPanel Spacing="12">
                 <Grid ColumnDefinitions="*,Auto">
@@ -250,7 +253,7 @@
           </StackPanel>
 
           <!-- ════════ О лаунчере ════════ -->
-          <StackPanel Spacing="16" IsVisible="{Binding SelectedSection, Converter={StaticResource Section}, ConverterParameter=about}">
+          <StackPanel Spacing="16" IsVisible="{Binding SelectedSection, Converter={StaticResource Section}, ConverterParameter=other}">
             <Border CornerRadius="16" Padding="18" Classes="glass-card" Background="{StaticResource GlassCardBrush}"
                     BorderBrush="{StaticResource BorderSoftBrush}" BorderThickness="1">
               <Grid ColumnDefinitions="Auto,*" ColumnSpacing="18">
@@ -337,5 +340,6 @@
         </StackPanel>
       </ScrollViewer>
     </Grid>
+  </Grid>
   </Grid>
 </UserControl>

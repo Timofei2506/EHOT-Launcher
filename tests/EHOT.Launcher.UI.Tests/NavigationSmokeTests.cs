@@ -80,6 +80,13 @@ public sealed class NavigationSmokeTests
                 TimeSpan.FromSeconds(20)),
             $"Раздел «{key}» не открылся: {Describe(window, main, services)}");
 
+        var railItem = main.NavigationItems.FirstOrDefault(item => item.Key == key);
+        if (railItem is not null)
+        {
+            Assert.True(railItem.IsSelected, $"Раздел «{key}» не выделен в навигации.");
+            Assert.Single(main.NavigationItems, item => item.IsSelected);
+        }
+
         // Дать представлению построиться и уложиться (шрифты, элементы списков).
         Pump(window, TimeSpan.FromSeconds(1.5));
 
@@ -103,6 +110,60 @@ public sealed class NavigationSmokeTests
         Assert.True(placeholder is null, $"Раздел «{key}» показал заглушку вместо View.");
 
         SaveScreen(window, key);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void AdditionalMenu_Screenshot()
+    {
+        var services = AppBootstrap.BuildServiceProvider();
+        var main = services.GetRequiredService<MainWindowViewModel>();
+        var window = new MainWindow { DataContext = main };
+        window.Show();
+        Assert.True(WaitUntil(() => !main.IsBusy && CurrentKey(services) == "home", TimeSpan.FromSeconds(30)));
+        main.NavigateCommand.Execute("news");
+        Assert.True(WaitUntil(() => main.CurrentPage is NewsViewModel && CurrentKey(services) == "news", TimeSpan.FromSeconds(30)));
+        Pump(window, TimeSpan.FromSeconds(1));
+        var toggle = window.FindControl<Avalonia.Controls.Primitives.ToggleButton>("AdditionalToggle");
+        Assert.NotNull(toggle);
+        toggle.IsChecked = true;
+        Pump(window, TimeSpan.FromSeconds(1));
+        SaveScreen(window, "news-additional-open");
+        var extraButtons = window.GetVisualDescendants().OfType<Button>()
+            .Where(b => b.Classes.Contains("additional-item")).ToArray();
+        Assert.Equal(new[] { "chats", "gallery", "builds" }, extraButtons.Select(b => b.CommandParameter?.ToString()));
+        foreach (var button in extraButtons)
+        {
+            var target = (string)button.CommandParameter!;
+            Assert.True(button.Command?.CanExecute(target));
+            button.Command!.Execute(target);
+            Assert.True(WaitUntil(() => CurrentKey(services) == target && ReferenceEquals(main.CurrentPage, services.GetRequiredService<INavigationService>().Current), TimeSpan.FromSeconds(20)));
+        }
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void Settings_FiveTabsPreserveSections()
+    {
+        var services = AppBootstrap.BuildServiceProvider();
+        var main = services.GetRequiredService<MainWindowViewModel>();
+        var window = new MainWindow { DataContext = main };
+        window.Show();
+        Assert.True(WaitUntil(() => !main.IsBusy && CurrentKey(services) == "home", TimeSpan.FromSeconds(30)));
+        main.NavigateCommand.Execute("settings");
+        Assert.True(WaitUntil(() => main.CurrentPage is SettingsViewModel, TimeSpan.FromSeconds(20)));
+        var settings = Assert.IsType<SettingsViewModel>(main.CurrentPage);
+        Assert.Equal(new[] { "general", "interface", "download", "account", "other" }, settings.Tabs.Select(t => t.Key));
+        foreach (var tab in settings.Tabs)
+        {
+            settings.SelectSectionCommand.Execute(tab.Key);
+            Assert.Equal(tab.Key, settings.SelectedSection);
+            Assert.True(tab.IsSelected);
+        }
+        settings.SelectSectionCommand.Execute("storage");
+        Assert.Equal("download", settings.SelectedSection);
+        settings.SelectSectionCommand.Execute("minecraft");
+        Assert.Equal("other", settings.SelectedSection);
         window.Close();
     }
 

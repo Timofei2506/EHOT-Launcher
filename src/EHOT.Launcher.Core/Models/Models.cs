@@ -163,6 +163,8 @@ public sealed record LauncherSettings
     public int MaxParallelDownloads { get; init; } = 4;
     public bool AutoUpdateContent { get; init; } = true;
     public bool CheckLauncherUpdates { get; init; } = true;
+    /// <summary>Устанавливать проверенные обновления лаунчера автоматически при старте.</summary>
+    public bool AutoInstallLauncherUpdates { get; init; } = false;
     public bool NotificationsEnabled { get; init; } = true;
     public bool ReduceAnimations { get; init; } = false;
 

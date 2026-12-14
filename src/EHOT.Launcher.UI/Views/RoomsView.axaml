@@ -1,32 +1,42 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:EHOT.Launcher.UI.ViewModels"
+             xmlns:conv="using:EHOT.Launcher.UI.Converters"
              x:Class="EHOT.Launcher.UI.Views.RoomsView"
              x:DataType="vm:RoomsViewModel">
-
-  <Grid RowDefinitions="Auto,*" RowSpacing="16">
-    <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
-      <StackPanel Spacing="5" VerticalAlignment="Center">
-        <TextBlock Text="Играй вместе" FontSize="30" FontWeight="ExtraBold" LetterSpacing="-0.6"
-                   Foreground="{StaticResource TextBrush}" />
-        <TextBlock Text="Свой мир в одну кнопку: друзья видят комнату и заходят без IP" Classes="body" TextWrapping="Wrap" MaxWidth="520" />
-      </StackPanel>
-      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="14" VerticalAlignment="Center">
-        <Image Source="avares://EHOT.Launcher/Assets/mascot-raccoon.png" Height="86" Stretch="Uniform"
-               VerticalAlignment="Bottom" IsVisible="{Binding IsSignedIn}" />
-        <Button Classes="primary" Height="46" MinWidth="190" CornerRadius="13"
-                Command="{Binding OpenRoomCommand}" IsEnabled="{Binding IsSignedIn}"
-                ToolTip.Tip="Открыть свой мир для друзей">
-          <StackPanel Orientation="Horizontal" Spacing="9" HorizontalAlignment="Center">
-            <TextBlock Text="Создать комнату" FontSize="13.5" FontWeight="Bold" VerticalAlignment="Center" />
-            <TextBlock Text="+" FontSize="17" FontWeight="Bold" VerticalAlignment="Center" Margin="0,-2,0,0" />
+  <UserControl.Resources><conv:StringEqualsConverter x:Key="RoomTabEquals" /></UserControl.Resources>
+  <UserControl.Styles>
+    <Style Selector="Button.room-tab"><Setter Property="Background" Value="Transparent"/><Setter Property="BorderThickness" Value="0"/><Setter Property="Padding" Value="15,10"/><Setter Property="Foreground" Value="#B89396"/><Setter Property="FontWeight" Value="SemiBold"/></Style>
+    <Style Selector="Button.room-tab.active"><Setter Property="Foreground" Value="White"/><Setter Property="Background" Value="#48201B"/></Style>
+  </UserControl.Styles>
+  <Grid>
+    <Image Source="avares://EHOT.Launcher/Assets/home-orange-gradient-ai.png" Stretch="UniformToFill" Opacity="0.30" IsHitTestVisible="False" />
+    <Grid RowDefinitions="Auto,Auto,Auto,*" RowSpacing="2" Margin="8,0,8,0">
+      <Grid Grid.Row="0" ColumnDefinitions="Auto,Auto,*" ColumnSpacing="18" MinHeight="34">
+        <Button Classes="ghost" Content="‹  Назад" Padding="8,5" Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).NavigateCommand}" CommandParameter="home" />
+        <TextBlock Grid.Column="1" Text="Комнаты" FontSize="20" FontWeight="Bold" Foreground="White" VerticalAlignment="Center" />
+        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" IsVisible="{Binding IsSignedIn}"><Ellipse Width="7" Height="7" Fill="#64CE74"/><TextBlock Text="{Binding RoomCountLabel}" FontSize="11" Foreground="#B0D9A4"/></StackPanel>
+      </Grid>
+      <Border Grid.Row="1" CornerRadius="12" ClipToBounds="True" Height="220">
+        <Grid>
+          <Image Source="avares://EHOT.Launcher/Assets/rooms-banner-wide.jpg" Stretch="UniformToFill" IsHitTestVisible="False" />
+          <StackPanel Margin="24,12" Spacing="8" HorizontalAlignment="Left" VerticalAlignment="Center" MaxWidth="480">
+            <TextBlock Text="Играй с друзьями" FontSize="25" FontWeight="ExtraBold" Foreground="#FF8A2A" />
+            <TextBlock Text="или находи новые комнаты!" FontSize="20" FontWeight="Bold" Foreground="White" TextWrapping="Wrap" />
+            <TextBlock Text="Присоединяйся к комнатам, общайся и играй вместе!" FontSize="13" Foreground="White" TextWrapping="Wrap" MaxWidth="330" />
+            <Button Classes="primary" Content="Создать комнату +" HorizontalAlignment="Left" Command="{Binding OpenRoomCommand}" IsEnabled="{Binding IsSignedIn}" />
           </StackPanel>
-        </Button>
-      </StackPanel>
-    </Grid>
-
+        </Grid>
+      </Border>
+      <Border Grid.Row="2" Background="#D31E0D13" CornerRadius="10" BorderBrush="#51242A" BorderThickness="1" IsVisible="{Binding IsSignedIn}">
+        <Grid ColumnDefinitions="*,Auto"><StackPanel Orientation="Horizontal" Spacing="6" Margin="8,4">
+          <Button Classes="room-tab" Classes.active="{Binding RoomTab, Converter={StaticResource RoomTabEquals}, ConverterParameter=all}" Content="Все комнаты" Command="{Binding SelectRoomTabCommand}" CommandParameter="all"/>
+          <Button Classes="room-tab" Classes.active="{Binding RoomTab, Converter={StaticResource RoomTabEquals}, ConverterParameter=friends}" Content="Друзья" Command="{Binding SelectRoomTabCommand}" CommandParameter="friends"/>
+          <Button Classes="room-tab" Classes.active="{Binding RoomTab, Converter={StaticResource RoomTabEquals}, ConverterParameter=favorites}" Content="Избранные" Command="{Binding SelectRoomTabCommand}" CommandParameter="favorites"/>
+        </StackPanel><Button Grid.Column="1" Classes="icon" Command="{Binding RefreshCommand}" ToolTip.Tip="Обновить" Margin="0,0,8,0"><Path Data="{StaticResource IconRefresh}" Classes="icon" Width="15" Height="15"/></Button></Grid>
+      </Border>
     <!-- ══════════ Вход в EHOT (если не вошёл) ══════════ -->
-    <Grid Grid.Row="1" IsVisible="{Binding !IsSignedIn}">
+    <Grid Grid.Row="3" IsVisible="{Binding !IsSignedIn}">
       <Border Classes="glass-card" CornerRadius="18" Padding="26" MaxWidth="440"
               HorizontalAlignment="Center" VerticalAlignment="Center">
         <StackPanel Spacing="14">
@@ -49,61 +59,30 @@
       </Border>
     </Grid>
 
-    <!-- ══════════ Комнаты ══════════ -->
-    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" IsVisible="{Binding IsSignedIn}">
-      <StackPanel Spacing="16" MaxWidth="560" HorizontalAlignment="Left">
-
-        <!-- Комнаты друзей -->
-        <Border Classes="glass-card" CornerRadius="16" Padding="16">
-          <StackPanel Spacing="10">
-            <Grid ColumnDefinitions="*,Auto">
-              <TextBlock Text="ДРУЗЬЯ В ИГРЕ" Classes="eyebrow" VerticalAlignment="Center" />
-              <Button Grid.Column="1" Classes="icon" Command="{Binding RefreshCommand}" ToolTip.Tip="Обновить">
-                <Path Data="{StaticResource IconRefresh}" Classes="icon" Width="15" Height="15" />
-              </Button>
-            </Grid>
-
-            <ItemsControl ItemsSource="{Binding FriendRooms}" IsVisible="{Binding HasFriendRooms}">
+    <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto" IsVisible="{Binding IsSignedIn}">
+      <StackPanel Spacing="12">
+        <Border CornerRadius="10" Padding="8" Background="#D31E0D13" BorderBrush="#51242A" BorderThickness="1">
+          <StackPanel Spacing="4">
+            <ItemsControl ItemsSource="{Binding VisibleFriendRooms}" IsVisible="{Binding HasVisibleFriendRooms}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:EhotRoomRow">
-                  <Border Classes="card" Padding="10" Margin="0,0,0,8">
-                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" VerticalAlignment="Center">
-                      <Border Width="40" Height="40" CornerRadius="10" Background="{StaticResource AccentGradient}" VerticalAlignment="Center">
-                        <TextBlock Text="{Binding Initial}" FontSize="16" FontWeight="Bold" Foreground="White"
-                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
-                      </Border>
-                      <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
-                        <TextBlock Text="{Binding HostNick}" FontSize="12.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                        <TextBlock Text="{Binding Name}" Classes="caption" FontSize="10" TextTrimming="CharacterEllipsis" />
-                        <TextBlock Text="{Binding DetailLine}" Classes="caption" FontSize="9" Opacity="0.8" />
-                        <TextBlock Text="{Binding Address}" Classes="caption" FontSize="9" Opacity="0.65" TextTrimming="CharacterEllipsis" />
-                      </StackPanel>
-                      <StackPanel Grid.Column="2" Spacing="4" VerticalAlignment="Center">
-                        <Button Classes="primary" Content="Присоединиться" Padding="14,6" FontSize="11" CornerRadius="10"
-                                Command="{Binding $parent[ItemsControl].((vm:RoomsViewModel)DataContext).JoinRoomCommand}"
-                                CommandParameter="{Binding}" />
-                        <Button Classes="icon" ToolTip.Tip="Копировать адрес"
-                                Command="{Binding $parent[ItemsControl].((vm:RoomsViewModel)DataContext).CopyRoomAddressCommand}"
-                                CommandParameter="{Binding}">
-                          <Path Data="{StaticResource IconCopy}" Classes="icon" Width="13" Height="13" />
-                        </Button>
-                      </StackPanel>
+                  <Border CornerRadius="7" Padding="10,6" Background="#241015" BorderBrush="#512229" BorderThickness="0,0,0,1" Margin="0,0,0,2">
+                    <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="12">
+                      <Border Width="42" Height="42" CornerRadius="10" BorderBrush="#7B4BC5" BorderThickness="1" VerticalAlignment="Center"><Border.Background><LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%"><GradientStop Color="#7838A5" Offset="0"/><GradientStop Color="#362C8D" Offset="1"/></LinearGradientBrush></Border.Background><Grid><Ellipse Width="29" Height="29" Fill="#C49542" Opacity="0.92"/><TextBlock Text="{Binding Initial}" FontSize="16" FontWeight="ExtraBold" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" /></Grid></Border>
+                      <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center"><TextBlock Text="{Binding Name}" FontSize="13" FontWeight="Bold" Foreground="White" TextTrimming="CharacterEllipsis"/><StackPanel Orientation="Horizontal" Spacing="8"><TextBlock Text="{Binding HostNick}" Classes="caption" FontSize="10"/><TextBlock Text="{Binding DetailLine}" Classes="caption" FontSize="10"/><TextBlock Text="{Binding Address}" Classes="caption" FontSize="10" TextTrimming="CharacterEllipsis"/></StackPanel></StackPanel>
+                      <Button Grid.Column="2" Classes="icon" Content="{Binding FavoriteGlyph}" FontSize="18" Foreground="#FFAB52" VerticalAlignment="Center" ToolTip.Tip="Добавить или убрать из избранного" Command="{Binding $parent[ItemsControl].((vm:RoomsViewModel)DataContext).ToggleFavoriteRoomCommand}" CommandParameter="{Binding}" />
+                      <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center"><Button Classes="ghost" Content="Присоединиться" Padding="14,7" FontSize="11" CornerRadius="7" Background="#76241B" Foreground="White" Command="{Binding $parent[ItemsControl].((vm:RoomsViewModel)DataContext).JoinRoomCommand}" CommandParameter="{Binding}"/><Button Classes="icon" ToolTip.Tip="Копировать адрес" Command="{Binding $parent[ItemsControl].((vm:RoomsViewModel)DataContext).CopyRoomAddressCommand}" CommandParameter="{Binding}"><Path Data="{StaticResource IconCopy}" Classes="icon" Width="13" Height="13"/></Button></StackPanel>
                     </Grid>
                   </Border>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
-
-            <StackPanel IsVisible="{Binding NoFriendRooms}" Spacing="6" HorizontalAlignment="Center" Margin="0,10,0,6">
-              <TextBlock Text="Друзья пока не в игре" Classes="caption" HorizontalAlignment="Center" />
-              <TextBlock Text="Как только кто-то откроет свой мир, он появится здесь — и вы зайдёте в один клик."
-                         Classes="caption" FontSize="10" Opacity="0.7" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="340" />
-            </StackPanel>
+            <TextBlock Text="{Binding EmptyRoomLabel}" IsVisible="{Binding NoVisibleFriendRooms}" Classes="caption" TextWrapping="Wrap" Margin="10,14" />
           </StackPanel>
         </Border>
-
         <!-- Локальные миры: реклама LAN + локальный порт Minecraft -->
-        <Border Classes="glass-card" CornerRadius="16" Padding="16">
+        <Expander Header="Миры локальной сети" IsVisible="{Binding ShowLocalList}" HorizontalAlignment="Stretch">
+        <Border Classes="glass-card" CornerRadius="10" Padding="16">
           <StackPanel Spacing="10">
             <Grid ColumnDefinitions="*,Auto">
               <TextBlock Text="МИРЫ ЛОКАЛЬНОЙ СЕТИ" Classes="eyebrow" VerticalAlignment="Center" />
@@ -142,7 +121,10 @@
           </StackPanel>
         </Border>
 
+        </Expander>
+
         <!-- Моя комната -->
+        <Expander Header="Моя комната · дополнительные настройки" IsExpanded="{Binding IsRoomManagementExpanded, Mode=TwoWay}" HorizontalAlignment="Stretch">
         <Border Classes="glass-card" CornerRadius="16" Padding="16">
           <StackPanel Spacing="10">
             <TextBlock Text="МОЯ КОМНАТА" Classes="eyebrow" />
@@ -225,7 +207,9 @@
           </StackPanel>
         </Border>
 
+        </Expander>
       </StackPanel>
     </ScrollViewer>
+    </Grid>
   </Grid>
 </UserControl>

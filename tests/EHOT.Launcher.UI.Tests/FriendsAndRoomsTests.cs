@@ -126,8 +126,17 @@ public sealed class FriendsAndRoomsTests
         // Комната друга видна, своей пока нет
         Assert.Single(viewModel.FriendRooms);
         Assert.Equal("luna-test.gl.joinmc.link:25565", viewModel.FriendRooms[0].Address);
+        Assert.Single(viewModel.VisibleFriendRooms);
+        viewModel.SelectRoomTabCommand.Execute("favorites");
+        Assert.Empty(viewModel.VisibleFriendRooms);
+        viewModel.ToggleFavoriteRoomCommand.Execute(viewModel.FriendRooms[0]);
+        Assert.Single(viewModel.VisibleFriendRooms);
+        Assert.True(viewModel.VisibleFriendRooms[0].IsFavorite);
+        viewModel.SelectRoomTabCommand.Execute("all");
+        Assert.True(viewModel.ShowLocalList);
+        Pump(window, TimeSpan.FromMilliseconds(150));
         Assert.False(viewModel.HasMyRoom);
-        Assert.NotNull(FindText(window, "Играй вместе"));
+        Assert.NotNull(FindText(window, "Играй с друзьями"));
         Assert.NotNull(FindText(window, "luna-test.gl.joinmc.link:25565"));
 
         // Мир уже открыт для сети: адрес находится сам, комната публикуется сразу.
@@ -182,8 +191,8 @@ public sealed class FriendsAndRoomsTests
         Assert.False(viewModel.ShowCreateForm);
         Assert.False(viewModel.HasMyRoom);
         Assert.Equal(string.Empty, viewModel.RoomsError);
+        Pump(window, TimeSpan.FromSeconds(0.5)); // дать раскрывающейся панели построиться
         Assert.NotNull(FindText(window, "Пятничный рейд")); // карточка ожидания видна
-        Pump(window, TimeSpan.FromSeconds(0.5)); // даём анимации появления доиграть
         SaveScreen(window, "rooms-pending-waiting.png");
 
         // 2) Пока мир закрыт, тик ожидания ничего не публикует — комната остаётся ждать.

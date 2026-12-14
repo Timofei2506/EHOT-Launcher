@@ -14,7 +14,7 @@
     <Grid RowDefinitions="Auto,Auto,*" RowSpacing="14">
       <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
         <StackPanel Spacing="4">
-          <TextBlock Text="Сборки" Classes="h1" />
+          <TextBlock Text="Версии" Classes="h1" />
           <TextBlock Text="Профили-инстансы: версия, память, аккаунт и запуск — всё на одном экране" Classes="body" />
         </StackPanel>
         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">

@@ -11,61 +11,26 @@
   </UserControl.Resources>
 
   <Grid>
-    <!-- Фон главного экрана: сцена с маскотом (концепт 2.0) -->
-    <Image Source="avares://EHOT.Launcher/Assets/mascot-raccoon.png" Stretch="UniformToFill" Opacity="0.5" />
-    <Border>
-      <Border.Background>
-        <LinearGradientBrush StartPoint="0%,50%" EndPoint="100%,50%">
-          <GradientStop Color="#EE150D09" Offset="0" />
-          <GradientStop Color="#C9150D09" Offset="0.5" />
-          <GradientStop Color="#33150D09" Offset="1" />
-        </LinearGradientBrush>
-      </Border.Background>
-    </Border>
-
+    <!-- Фон свободного пространства главной: отдельное изображение, созданное ИИ. -->
+    <Image Source="avares://EHOT.Launcher/Assets/home-orange-gradient-ai.png" Stretch="UniformToFill" IsHitTestVisible="False" />
     <ScrollViewer VerticalScrollBarVisibility="Auto">
-      <StackPanel Margin="10,6,10,4" Spacing="14">
+      <Grid Margin="10,6,10,4" RowDefinitions="Auto,Auto,Auto,*,Auto" RowSpacing="14">
 
-        <!-- ═══ Hero-баннер как в концепте: гигантский курсивный заголовок, енот, пламя ═══ -->
-        <Border CornerRadius="22" ClipToBounds="True" MinHeight="230" Padding="28,24">
-          <Border.Background>
-            <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
-              <GradientStop Color="#3A1E0E" Offset="0" />
-              <GradientStop Color="#241208" Offset="0.55" />
-              <GradientStop Color="#1A0D06" Offset="1" />
-            </LinearGradientBrush>
-          </Border.Background>
-          <Panel>
-            <!-- Пламя справа снизу -->
-            <Path Data="{StaticResource IconFlame}" Width="190" Height="190" Stretch="Uniform"
-                  HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,26,-30" Opacity="0.16"
-                  Fill="{StaticResource AccentGradient}" />
-            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
-              <StackPanel VerticalAlignment="Center" Spacing="10" MaxWidth="560">
-                <TextBlock FontSize="46" FontWeight="ExtraBold" LetterSpacing="-1.5"
-                           Foreground="{StaticResource TextBrush}" LineHeight="46"
-                           RenderTransform="skew(-10deg, 0deg)" RenderTransformOrigin="0%,50%">
-                  <Run Text="EHOT" /><LineBreak /><Run Text="Launcher" />
-                </TextBlock>
-                <TextBlock Text="Играй. Общайся. Открывай новое." FontSize="14.5" FontWeight="SemiBold"
-                           Foreground="{StaticResource TextSecondaryBrush}" />
-                <StackPanel Orientation="Horizontal" Spacing="12">
-                  <Border Classes="chip" Padding="10,5">
-                    <TextBlock FontSize="10.5" Foreground="{StaticResource TextSecondaryBrush}" Text="{Binding ProfileVersion, StringFormat='Профиль: {0}'}" />
-                  </Border>
-                  <Border Classes="chip" Padding="10,5">
-                    <TextBlock Text="{Binding Greeting}" FontSize="10.5" Foreground="{StaticResource TextSecondaryBrush}" />
-                  </Border>
-                </StackPanel>
-              </StackPanel>
-              <Image Grid.Column="1" Source="avares://EHOT.Launcher/Assets/mascot-raccoon.png"
-                     Height="210" Stretch="Uniform" VerticalAlignment="Bottom" HorizontalAlignment="Right" />
-            </Grid>
-          </Panel>
+        <!-- Главный баннер: отдельная иллюстрация, текст остаётся настоящим UI. -->
+        <Border CornerRadius="12" ClipToBounds="True" Height="250">
+          <Grid>
+            <Image Source="avares://EHOT.Launcher/Assets/hero-concept.png" Stretch="UniformToFill" />
+            <StackPanel Margin="26,0" VerticalAlignment="Center" HorizontalAlignment="Left" Spacing="8">
+              <TextBlock FontSize="48" FontWeight="ExtraBold" LineHeight="47" RenderTransform="skew(-10deg, 0deg)">
+                <Run Text="EHOT" Foreground="White"/><LineBreak/><Run Text="Launcher" Foreground="#FF841F"/>
+              </TextBlock>
+              <TextBlock Text="Играй. Общайся. Открывай новое." FontSize="15" FontWeight="SemiBold" Foreground="White" />
+            </StackPanel>
+          </Grid>
         </Border>
 
         <!-- ═══ Панель запуска: версия ⌄ · загрузчик ⌄ · «Играть ▶» ═══ -->
-        <Grid ColumnDefinitions="*,*,Auto" ColumnSpacing="12">
+        <Grid Grid.Row="1" ColumnDefinitions="*,*,Auto" ColumnSpacing="12">
           <Button Classes="select" Command="{Binding OpenVersionPanelCommand}"
                   HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
                   ToolTip.Tip="Список всех версий: поиск, фильтры и пометки «скачана»">
@@ -123,7 +88,7 @@
         </Grid>
 
         <!-- Статус установки -->
-        <StackPanel Spacing="5">
+        <StackPanel Grid.Row="2" Spacing="5">
           <Grid ColumnDefinitions="*,Auto">
             <TextBlock Text="{Binding InstallStatus}" Classes="caption" />
             <TextBlock Grid.Column="1" Text="{Binding LastLaunchLabel}" Classes="caption" FontSize="10.5" />
@@ -132,57 +97,42 @@
                        Value="{Binding InstallProgress}" Maximum="1" />
         </StackPanel>
 
-        <!-- ═══ Карточки: скин + приветствие (концепт) ═══ -->
-        <Grid ColumnDefinitions="320,*" ColumnSpacing="12">
-          <Border CornerRadius="18" Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource BorderSoftBrush}"
-                  BorderThickness="1" Padding="16">
-            <StackPanel Spacing="8" HorizontalAlignment="Center">
-              <TextBlock Text="Ваш скин" Classes="eyebrow" HorizontalAlignment="Left" />
-              <Panel Width="180" Height="230">
-                <Border CornerRadius="14" Background="#1A110C" IsVisible="{Binding SkinPath, Converter={x:Static ObjectConverters.IsNotNull}}">
-                  <controls:Skin3DView SkinPath="{Binding SkinPath}" Margin="2" />
-                </Border>
-                <StackPanel IsVisible="{Binding SkinPath, Converter={x:Static ObjectConverters.IsNull}}"
-                            HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="10">
-                  <Image Source="avares://EHOT.Launcher/Assets/mascot-raccoon.png" Width="110" Height="110" Stretch="Uniform" />
-                  <TextBlock Text="Скин не загружен" Classes="caption" HorizontalAlignment="Center" />
-                </StackPanel>
-              </Panel>
-              <TextBlock Text="{Binding AccountName}" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center"
-                         Foreground="{StaticResource TextBrush}" TextTrimming="CharacterEllipsis" MaxWidth="240" />
-              <TextBlock Text="{Binding AccountKindLabel}" Classes="caption" HorizontalAlignment="Center" />
-            </StackPanel>
-          </Border>
-
-          <Border Grid.Column="1" CornerRadius="18" Padding="18" VerticalAlignment="Stretch"
-                  BorderBrush="{StaticResource BorderSoftBrush}" BorderThickness="1">
+        <!-- Превью скина и приветствие. -->
+        <Grid Grid.Row="3" ColumnDefinitions="*,*" ColumnSpacing="12" MinHeight="220">
+          <Border CornerRadius="10" BorderBrush="#51303D" BorderThickness="1" Padding="14" MinHeight="220" VerticalAlignment="Stretch" ClipToBounds="True">
             <Border.Background>
-              <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
-                <GradientStop Color="#33F07832" Offset="0" />
-                <GradientStop Color="#14F07832" Offset="1" />
-              </LinearGradientBrush>
+              <ImageBrush Source="avares://EHOT.Launcher/Assets/skin-gradient-ai.png" Stretch="UniformToFill" />
             </Border.Background>
-            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
-              <Border Width="46" Height="46" CornerRadius="13" Background="#2EF07832" VerticalAlignment="Center">
-                <Path Data="{StaticResource IconHeart}" Classes="icon" Width="22" Height="22" Stroke="{StaticResource AccentBrush}"
-                      HorizontalAlignment="Center" VerticalAlignment="Center" />
-              </Border>
-              <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
-                <TextBlock Text="{Binding WhatsNewTitle}" Classes="h3" />
-                <TextBlock Text="{Binding WhatsNewSummary}" Classes="caption" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
+            <Grid RowDefinitions="Auto,*,Auto" RowSpacing="8">
+              <TextBlock Text="Ваш скин" FontSize="14" FontWeight="Bold" Foreground="White" HorizontalAlignment="Center" />
+              <Panel Grid.Row="1" HorizontalAlignment="Stretch">
+                <controls:Skin3DView SkinPath="{Binding SkinPath}" IsVisible="{Binding SkinPath, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                <TextBlock Text="Скин не загружен" FontSize="12" Foreground="#FFF4ED" HorizontalAlignment="Center" VerticalAlignment="Center"
+                           IsVisible="{Binding SkinPath, Converter={x:Static ObjectConverters.IsNull}}" />
+              </Panel>
+              <StackPanel Grid.Row="2" Spacing="2">
+                <TextBlock Text="{Binding AccountName}" FontSize="12" FontWeight="Bold" HorizontalAlignment="Center" Foreground="White" TextTrimming="CharacterEllipsis" />
+                <TextBlock Text="{Binding AccountKindLabel}" FontSize="11" Foreground="#F2D9D3" HorizontalAlignment="Center" />
               </StackPanel>
-              <Button Grid.Column="2" Classes="ghost" Command="{Binding OpenNewsCommand}" VerticalAlignment="Center">
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                  <TextBlock Text="Подробнее" FontSize="12.5" VerticalAlignment="Center" />
-                  <Path Data="{StaticResource IconChevronRight}" Classes="icon" Width="12" Height="12" />
-                </StackPanel>
-              </Button>
+            </Grid>
+          </Border>
+          <Border Grid.Column="1" CornerRadius="10" Height="220" MaxWidth="600" HorizontalAlignment="Center" VerticalAlignment="Center" ClipToBounds="True"
+                  BorderBrush="#6C3122" BorderThickness="1">
+            <Grid>
+              <Image Source="avares://EHOT.Launcher/Assets/welcome-landscape.png" Stretch="UniformToFill" />
+              <Border>
+                <Border.Background><LinearGradientBrush StartPoint="0%,50%" EndPoint="100%,50%"><GradientStop Color="#EC160D19" Offset="0"/><GradientStop Color="#98160D19" Offset="0.58"/><GradientStop Color="#00160D19" Offset="1"/></LinearGradientBrush></Border.Background>
+              </Border>
+              <StackPanel Margin="20" VerticalAlignment="Center" HorizontalAlignment="Left" Spacing="12">
+                <TextBlock FontSize="20" FontWeight="ExtraBold" Foreground="White" TextWrapping="Wrap"><Run Text="Добро пожаловать"/><LineBreak/><Run Text="в EHOT Launcher!" Foreground="#FF8A32"/></TextBlock>
+                <TextBlock Text="Твой идеальный лаунчер для Minecraft" FontSize="14" Foreground="White" TextWrapping="Wrap" MaxWidth="260" />
+              </StackPanel>
             </Grid>
           </Border>
         </Grid>
 
-        <TextBlock Text="{Binding Hint}" Classes="caption" Margin="2,0,0,4" />
-      </StackPanel>
+        <TextBlock Grid.Row="4" Text="{Binding Hint}" Classes="caption" Margin="2,0,0,4" />
+      </Grid>
     </ScrollViewer>
 
     <!-- ═══ Выбор версии: поиск, фильтры, пометки «скачана» ═══ -->

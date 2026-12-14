@@ -2,73 +2,31 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:EHOT.Launcher.UI.ViewModels"
              xmlns:conv="using:EHOT.Launcher.UI.Converters"
-             x:Class="EHOT.Launcher.UI.Views.CatalogView"
-             x:DataType="vm:CatalogViewModel">
-
-  <UserControl.Resources>
-    <conv:StringEqualsConverter x:Key="StringEquals" />
-  </UserControl.Resources>
-
-  <Grid RowDefinitions="Auto,*" RowSpacing="14">
-    <!-- Единый раздел: типы контента переключаются сегментированным переключателем.
-         Активная вкладка подсвечена акцентным градиентом. -->
-    <Grid Grid.Row="0" ColumnDefinitions="Auto,*" ColumnSpacing="14">
-      <Border Background="{StaticResource SecondaryBrush}" BorderBrush="{StaticResource BorderSoftBrush}"
-              BorderThickness="1" CornerRadius="14" Padding="5"
-              HorizontalAlignment="Left" VerticalAlignment="Center">
-        <StackPanel Orientation="Horizontal" Spacing="4">
-          <Button Classes="cat-tab"
-                  Classes.active="{Binding SelectedSection, Converter={StaticResource StringEquals}, ConverterParameter=mods}"
-                  Command="{Binding ShowModsCommand}">
-            <StackPanel Orientation="Horizontal" Spacing="8">
-              <Path Data="{StaticResource IconPuzzle}" Classes="icon" Width="14" Height="14" VerticalAlignment="Center" />
-              <TextBlock Text="Моды" FontSize="12.5" VerticalAlignment="Center" />
-            </StackPanel>
-          </Button>
-          <Button Classes="cat-tab"
-                  Classes.active="{Binding SelectedSection, Converter={StaticResource StringEquals}, ConverterParameter=modpacks}"
-                  Command="{Binding ShowModpacksCommand}">
-            <StackPanel Orientation="Horizontal" Spacing="8">
-              <Path Data="{StaticResource IconBox}" Classes="icon" Width="14" Height="14" VerticalAlignment="Center" />
-              <TextBlock Text="Модпаки" FontSize="12.5" VerticalAlignment="Center" />
-            </StackPanel>
-          </Button>
-          <Button Classes="cat-tab"
-                  Classes.active="{Binding SelectedSection, Converter={StaticResource StringEquals}, ConverterParameter=resourcepacks}"
-                  Command="{Binding ShowResourcePacksCommand}">
-            <StackPanel Orientation="Horizontal" Spacing="8">
-              <Path Data="{StaticResource IconBrush}" Classes="icon" Width="14" Height="14" VerticalAlignment="Center" />
-              <TextBlock Text="Ресурспаки" FontSize="12.5" VerticalAlignment="Center" />
-            </StackPanel>
-          </Button>
-          <Button Classes="cat-tab"
-                  Classes.active="{Binding SelectedSection, Converter={StaticResource StringEquals}, ConverterParameter=shaders}"
-                  Command="{Binding ShowShadersCommand}">
-            <StackPanel Orientation="Horizontal" Spacing="8">
-              <Path Data="{StaticResource IconSparkle}" Classes="icon" Width="14" Height="14" VerticalAlignment="Center" />
-              <TextBlock Text="Шейдеры" FontSize="12.5" VerticalAlignment="Center" />
-            </StackPanel>
-          </Button>
-          <Button Classes="cat-tab"
-                  Classes.active="{Binding SelectedSection, Converter={StaticResource StringEquals}, ConverterParameter=datapacks}"
-                  Command="{Binding ShowDataPacksCommand}">
-            <StackPanel Orientation="Horizontal" Spacing="8">
-              <Path Data="{StaticResource IconLayers}" Classes="icon" Width="14" Height="14" VerticalAlignment="Center" />
-              <TextBlock Text="Датапаки" FontSize="12.5" VerticalAlignment="Center" />
-            </StackPanel>
-          </Button>
-        </StackPanel>
-      </Border>
-
-      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8"
-                  HorizontalAlignment="Right" VerticalAlignment="Center" Opacity="0.9">
-        <Path Data="{StaticResource IconRefresh}" Classes="icon" Width="13" Height="13"
-              VerticalAlignment="Center" Opacity="0.7" />
-        <TextBlock Text="Каталог Modrinth · в реальном времени" Classes="caption"
-                   VerticalAlignment="Center" />
-      </StackPanel>
+             x:Class="EHOT.Launcher.UI.Views.CatalogView" x:DataType="vm:CatalogViewModel">
+  <UserControl.Resources><conv:StringEqualsConverter x:Key="StringEquals" /></UserControl.Resources>
+  <UserControl.Styles>
+    <Style Selector="Button.catalog-choice">
+      <Setter Property="Background" Value="Transparent"/><Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="CornerRadius" Value="0"/><Setter Property="Padding" Value="14,10"/>
+      <Setter Property="Foreground" Value="#C58B8E"/><Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
+    <Style Selector="Button.catalog-choice.active"><Setter Property="Foreground" Value="White"/></Style>
+    <Style Selector="Border.catalog-line"><Setter Property="Opacity" Value="0"/></Style>
+    <Style Selector="Border.catalog-line.active"><Setter Property="Opacity" Value="1"/></Style>
+  </UserControl.Styles>
+  <Grid>
+    <Image Source="avares://EHOT.Launcher/Assets/home-orange-gradient-ai.png" Stretch="UniformToFill" Opacity="0.35" IsHitTestVisible="False"/>
+    <Grid RowDefinitions="Auto,Auto,*" RowSpacing="10" Margin="8,0,8,0">
+      <Button Grid.Row="0" IsVisible="{Binding CurrentSection.SelectedProject, Converter={x:Static ObjectConverters.IsNull}}" Classes="ghost" HorizontalAlignment="Left" Padding="8,3" Content="‹  Назад"
+              Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).NavigateCommand}" CommandParameter="home"/>
+      <Grid Grid.Row="1" IsVisible="{Binding CurrentSection.SelectedProject, Converter={x:Static ObjectConverters.IsNull}}" ColumnDefinitions="*,*,*,*,Auto" ColumnSpacing="4" Margin="0,0,0,5">
+        <Grid><Button Classes="catalog-choice" Classes.active="{Binding SelectedSection, Converter={StaticResource StringEquals}, ConverterParameter=mods}" Command="{Binding ShowModsCommand}" HorizontalAlignment="Stretch"><StackPanel Orientation="Horizontal" Spacing="10"><Path Data="{StaticResource IconPuzzle}" Classes="icon" Width="23" Height="23" Stroke="#FF8A24"/><TextBlock Text="Моды" FontSize="16" VerticalAlignment="Center"/></StackPanel></Button><Border Classes="catalog-line" Classes.active="{Binding SelectedSection, Converter={StaticResource StringEquals}, ConverterParameter=mods}" Height="3" VerticalAlignment="Bottom" Background="#FF6D19" Margin="12,0" /></Grid>
+        <Grid Grid.Column="1"><Button Classes="catalog-choice" Classes.active="{Binding SelectedSection, Converter={StaticResource StringEquals}, ConverterParameter=resourcepacks}" Command="{Binding ShowResourcePacksCommand}" HorizontalAlignment="Stretch"><StackPanel Orientation="Horizontal" Spacing="10"><Path Data="{StaticResource IconBrush}" Classes="icon" Width="23" Height="23"/><TextBlock Text="Ресурспаки" FontSize="16" VerticalAlignment="Center"/></StackPanel></Button><Border Classes="catalog-line" Classes.active="{Binding SelectedSection, Converter={StaticResource StringEquals}, ConverterParameter=resourcepacks}" Height="3" VerticalAlignment="Bottom" Background="#FF6D19" Margin="12,0" /></Grid>
+        <Grid Grid.Column="2"><Button Classes="catalog-choice" Classes.active="{Binding SelectedSection, Converter={StaticResource StringEquals}, ConverterParameter=modpacks}" Command="{Binding ShowModpacksCommand}" HorizontalAlignment="Stretch"><StackPanel Orientation="Horizontal" Spacing="10"><Path Data="{StaticResource IconBox}" Classes="icon" Width="23" Height="23"/><TextBlock Text="Сборки" FontSize="16" VerticalAlignment="Center"/></StackPanel></Button><Border Classes="catalog-line" Classes.active="{Binding SelectedSection, Converter={StaticResource StringEquals}, ConverterParameter=modpacks}" Height="3" VerticalAlignment="Bottom" Background="#FF6D19" Margin="12,0" /></Grid>
+        <Grid Grid.Column="3"><Button Classes="catalog-choice" Classes.active="{Binding SelectedSection, Converter={StaticResource StringEquals}, ConverterParameter=shaders}" Command="{Binding ShowShadersCommand}" HorizontalAlignment="Stretch"><StackPanel Orientation="Horizontal" Spacing="10"><Path Data="{StaticResource IconSparkle}" Classes="icon" Width="23" Height="23"/><TextBlock Text="Шейдеры" FontSize="16" VerticalAlignment="Center"/></StackPanel></Button><Border Classes="catalog-line" Classes.active="{Binding SelectedSection, Converter={StaticResource StringEquals}, ConverterParameter=shaders}" Height="3" VerticalAlignment="Bottom" Background="#FF6D19" Margin="12,0" /></Grid>
+        <Button Grid.Column="4" Classes="ghost" Content="⋯" ToolTip.Tip="Датапаки" Command="{Binding ShowDataPacksCommand}"/>
+      </Grid>
+      <ContentControl Grid.Row="2" Content="{Binding CurrentSection}" />
     </Grid>
-
-    <ContentControl Grid.Row="1" Content="{Binding CurrentSection}" />
   </Grid>
 </UserControl>

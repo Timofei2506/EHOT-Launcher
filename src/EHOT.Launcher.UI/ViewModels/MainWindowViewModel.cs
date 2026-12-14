@@ -65,7 +65,15 @@ public sealed partial class MainWindowViewModel : ViewModelBase
             NavigationItems[0].IsSelected = true;
         }
 
-        _navigation.Navigated += vm => CurrentPage = vm;
+        _navigation.Navigated += vm =>
+        {
+            CurrentPage = vm;
+            var currentKey = _navigation.CurrentEntry?.Key;
+            foreach (var item in NavigationItems)
+            {
+                item.IsSelected = string.Equals(item.Key, currentKey, StringComparison.OrdinalIgnoreCase);
+            }
+        };
         Toasts = _toasts.Items;
         _state.Changed += OnStateChanged;
         _ = InitializeAsync();
@@ -143,7 +151,13 @@ public sealed partial class MainWindowViewModel : ViewModelBase
             await _navigation.NavigateAsync("home").ConfigureAwait(true);
 
             // Проверка обновлений — после первого показа окна, чтобы старт был мгновенным.
-            if (_state.Settings.CheckLauncherUpdates && Updates.IsSupported)
+            if (Updates.IsSupported && _state.Settings.AutoInstallLauncherUpdates)
+            {
+                await Updates.RunAutomaticUpdateAsync(
+                    OperatingSystem.IsWindows() || OperatingSystem.IsMacOS(),
+                    () => _presence.GameIsRunning, CancellationToken.None).ConfigureAwait(true);
+            }
+            else if (_state.Settings.CheckLauncherUpdates && Updates.IsSupported)
             {
                 await Updates.CheckCommand.ExecuteAsync(null).ConfigureAwait(true);
             }
@@ -221,16 +235,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 
         await _navigation.NavigateAsync(key).ConfigureAwait(true);
 
-        // Аккаунт не пункт рельса: подсветку не переносим, текущий раздел остаётся как есть.
-        if (string.Equals(key, "profile", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(key, "import", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(key, "network", StringComparison.OrdinalIgnoreCase))
-        {
-            foreach (var item in NavigationItems)
-            {
-                item.IsSelected = false;
-            }
-        }
+
     }
 
     /// <summary>Останавливает загрузки при закрытии, не удаляя недокачанные файлы.</summary>

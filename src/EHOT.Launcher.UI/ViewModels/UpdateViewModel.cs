@@ -10,7 +10,7 @@ namespace EHOT.Launcher.UI.ViewModels;
 
 /// <summary>
 /// Баннер обновления в шапке: проверка при старте, показ «что нового», скачивание и установка.
-/// Ничего не устанавливается без нажатия пользователя; при выключенной авто-проверке не лезем в сеть.
+/// Автоустановка выполняется только при явном включении и после проверки SHA-256.
 /// </summary>
 public sealed partial class UpdateViewModel : ViewModelBase
 {
@@ -114,6 +114,33 @@ public sealed partial class UpdateViewModel : ViewModelBase
         }
     }
 
+    /// <summary>Явно включённый режим: проверка, загрузка и установка после проверки SHA-256.</summary>
+    public async Task RunAutomaticUpdateAsync(bool canApply, Func<bool> isGameRunning, CancellationToken ct = default)
+    {
+        await CheckAsync(ct).ConfigureAwait(true);
+        if (!HasUpdate) return;
+        await DownloadAsync(ct).ConfigureAwait(true);
+        if (!IsReady || _plan is null) return;
+        if (!canApply)
+        {
+            StatusText = "Обновление скачано; на этой платформе установите его вручную.";
+            return;
+        }
+        if ((_plan.Asset.Sha256 ?? _plan.Release.Sha256) is not { Length: 64 } hash || !hash.All(Uri.IsHexDigit))
+        {
+            StatusText = "Автоустановка остановлена: для файла нет SHA-256. Проверьте релиз вручную.";
+            _toasts.Warning("Обновление требует проверки", StatusText);
+            return;
+        }
+        if (isGameRunning())
+        {
+            StatusText = "Обновление скачано. Установите после завершения игры.";
+            return;
+        }
+        StatusText = "Устанавливаем обновление; лаунчер перезапустится.";
+        await InstallAsync().ConfigureAwait(true);
+    }
+
     /// <summary>Скачивание файла обновления с прогрессом.</summary>
     [RelayCommand]
     private async Task DownloadAsync(CancellationToken ct)
@@ -124,6 +151,9 @@ public sealed partial class UpdateViewModel : ViewModelBase
         }
 
         IsDownloading = true;
+        IsReady = false;
+        _plan = null;
+        OnPropertyChanged(nameof(IsVisible));
         ErrorText = null;
         try
         {

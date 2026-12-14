@@ -217,5 +217,8 @@ public sealed record AnnouncementDto
 
     [JsonPropertyName("kind")]
     public ToastKind Kind { get; init; }
+
+    [JsonPropertyName("category")]
+    public string? Category { get; init; }
 }
 

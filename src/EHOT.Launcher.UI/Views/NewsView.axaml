@@ -10,124 +10,62 @@
     <conv:StringEqualsConverter x:Key="StringEquals" />
   </UserControl.Resources>
 
+  <UserControl.Styles>
+    <Style Selector="Button.news-tab"><Setter Property="Background" Value="#30141A"/><Setter Property="BorderThickness" Value="0"/><Setter Property="Padding" Value="14,8"/><Setter Property="CornerRadius" Value="7"/><Setter Property="Foreground" Value="#DAB8B8"/></Style>
+    <Style Selector="Button.news-tab.active"><Setter Property="Background" Value="{StaticResource AccentGradient}"/><Setter Property="Foreground" Value="White"/></Style>
+  </UserControl.Styles>
   <Grid>
-    <Grid RowDefinitions="Auto,Auto,*" RowSpacing="14">
-      <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
-        <StackPanel Spacing="4">
-          <TextBlock Text="Новости Minecraft" Classes="h1" />
-          <TextBlock Text="Официальные публикации Mojang · перевод на русский — автоматический" Classes="body" />
-        </StackPanel>
-        <Button Grid.Column="1" Classes="ghost" Command="{Binding RefreshCommand}" VerticalAlignment="Center">
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <Path Data="{StaticResource IconRefresh}" Classes="icon" Width="15" Height="15" />
-            <TextBlock Text="Обновить" FontSize="12.5" VerticalAlignment="Center" />
-          </StackPanel>
-        </Button>
+    <Image Source="avares://EHOT.Launcher/Assets/home-orange-gradient-ai.png" Stretch="UniformToFill" Opacity="0.25" IsHitTestVisible="False"/>
+    <Grid RowDefinitions="Auto,Auto,*" RowSpacing="14" Margin="8,0,8,0">
+      <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="18">
+        <Button Classes="ghost" Content="‹  Назад" Padding="8,5" Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).NavigateCommand}" CommandParameter="home"/>
+        <TextBlock Grid.Column="1" Text="Новости" FontSize="20" FontWeight="Bold" Foreground="White" VerticalAlignment="Center"/>
+        <Button Grid.Column="2" Classes="icon" Command="{Binding RefreshCommand}" ToolTip.Tip="Обновить новости"><Path Data="{StaticResource IconRefresh}" Classes="icon" Width="15" Height="15"/></Button>
       </Grid>
-
-      <Border Grid.Row="1" Background="{StaticResource SecondaryBrush}" BorderBrush="{StaticResource BorderSoftBrush}"
-              BorderThickness="1" CornerRadius="999" Padding="5" HorizontalAlignment="Left">
-        <StackPanel Orientation="Horizontal" Spacing="4">
-          <Button Classes="cat-tab" Command="{Binding SetTabCommand}" CommandParameter="Все" Content="Все"
-                  Classes.active="{Binding SelectedTab, Converter={StaticResource StringEquals}, ConverterParameter=Все}" />
-          <Button Classes="cat-tab" Command="{Binding SetTabCommand}" CommandParameter="Обновления" Content="Обновления"
-                  Classes.active="{Binding SelectedTab, Converter={StaticResource StringEquals}, ConverterParameter=Обновления}" />
-          <Button Classes="cat-tab" Command="{Binding SetTabCommand}" CommandParameter="Снапшоты" Content="Снапшоты"
-                  Classes.active="{Binding SelectedTab, Converter={StaticResource StringEquals}, ConverterParameter=Снапшоты}" />
-        </StackPanel>
-      </Border>
-
-      <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
-        <Grid>
-          <Grid IsVisible="{Binding HasItems}" ColumnDefinitions="*,320" ColumnSpacing="14">
-
-            <!-- Крупная карточка первой новости (концепт) -->
-            <Border Classes="card" Padding="0" ClipToBounds="True" VerticalAlignment="Top">
-              <Button Classes="ghost" Padding="0" Background="Transparent" BorderThickness="0"
-                      HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
-                      Command="{Binding OpenArticleCommand}" CommandParameter="{Binding FeaturedItem}">
-                <Grid RowDefinitions="240,Auto">
-                  <Panel>
-                    <Border Background="{StaticResource SurfaceBrush}" ClipToBounds="True">
-                      <controls:RemoteImage Url="{Binding FeaturedItem.ImageUrl}" Stretch="UniformToFill"
-                                            IsVisible="{Binding FeaturedItem.HasImage}" />
-                    </Border>
-                    <Border IsVisible="{Binding !FeaturedItem.HasImage}" Background="{StaticResource SurfaceBrush}">
-                      <Path Data="{StaticResource IconCube}" Classes="icon" Width="44" Height="44" Opacity="0.3"
-                            HorizontalAlignment="Center" VerticalAlignment="Center" />
-                    </Border>
-                    <Border VerticalAlignment="Bottom">
-                      <Border.Background>
-                        <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
-                          <GradientStop Offset="0" Color="#00150D09" />
-                          <GradientStop Offset="1" Color="#D9150D09" />
-                        </LinearGradientBrush>
-                      </Border.Background>
-                      <StackPanel Margin="18,26,18,14" Spacing="6">
-                        <StackPanel Orientation="Horizontal" Spacing="7">
-                          <Border Classes="chip" Padding="8,3" Background="#33FBBF24">
-                            <TextBlock Text="{Binding FeaturedItem.TypeLabel}" FontSize="9.5" Foreground="{StaticResource AccentHotBrush}" />
-                          </Border>
-                          <TextBlock Text="{Binding FeaturedItem.DateLabel}" Classes="caption" VerticalAlignment="Center" />
-                        </StackPanel>
-                        <TextBlock Text="{Binding FeaturedItem.DisplayTitle}" FontSize="19" FontWeight="Bold"
-                                   Foreground="{StaticResource TextBrush}" TextWrapping="Wrap" MaxLines="2" />
-                      </StackPanel>
-                    </Border>
-                  </Panel>
-                  <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="18,12,18,14">
-                    <TextBlock Text="{Binding FeaturedItem.Version, FallbackValue='Свежая публикация Mojang'}" Classes="caption"
-                               TextWrapping="Wrap" MaxLines="2" VerticalAlignment="Center" Margin="0,0,12,0" />
-                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                      <TextBlock Text="Читать" FontSize="12.5" FontWeight="SemiBold"
-                                 Foreground="{StaticResource AccentHotBrush}" VerticalAlignment="Center" />
-                      <Path Data="{StaticResource IconChevronRight}" Classes="icon" Width="14" Height="14"
-                            Stroke="{StaticResource AccentHotBrush}" VerticalAlignment="Center" />
-                    </StackPanel>
-                  </Grid>
-                </Grid>
-              </Button>
-            </Border>
-
-            <!-- Правый рельс: плитки остальных новостей (концепт) -->
-            <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
-              <ItemsControl ItemsSource="{Binding RestItems}">
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate x:DataType="vm:NewsCardViewModel">
-                    <Border Classes="card" Padding="12" Margin="0,0,0,10">
-                      <Button Classes="ghost" Padding="0" Background="Transparent" BorderThickness="0"
-                              HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
-                              Command="{Binding $parent[ItemsControl].((vm:NewsViewModel)DataContext).OpenArticleCommand}"
-                              CommandParameter="{Binding}">
-                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="11">
-                          <Border Width="42" Height="42" CornerRadius="12" Background="#2EF07832" ClipToBounds="True">
-                            <Grid>
-                              <controls:RemoteImage Url="{Binding ImageUrl}" Stretch="UniformToFill" IsVisible="{Binding HasImage}" />
-                              <Path Data="{StaticResource IconCube}" Classes="icon" Width="18" Height="18"
-                                    Stroke="{StaticResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                    IsVisible="{Binding !HasImage}" />
-                            </Grid>
-                          </Border>
-                          <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
-                            <TextBlock Text="{Binding DisplayTitle}" FontSize="12" FontWeight="SemiBold"
-                                       Foreground="{StaticResource TextBrush}" TextWrapping="Wrap" MaxLines="2" />
-                            <TextBlock Text="{Binding DateLabel}" FontSize="10" Foreground="{StaticResource TextMutedBrush}" />
-                          </StackPanel>
-                        </Grid>
-                      </Button>
-                    </Border>
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
-            </ScrollViewer>
-          </Grid>
-
-          <StackPanel IsVisible="{Binding !HasItems}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12">
-            <TextBlock Text="Новости не загрузились" FontSize="18" FontWeight="SemiBold" HorizontalAlignment="Center" />
-            <TextBlock Text="Официальный источник Mojang не ответил. Проверьте сеть и обновите." Classes="caption" TextWrapping="Wrap" HorizontalAlignment="Center" />
-          </StackPanel>
+      <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="8">
+        <Button Classes="news-tab" Command="{Binding SetTabCommand}" CommandParameter="Все" Content="Все новости" Classes.active="{Binding SelectedTab, Converter={StaticResource StringEquals}, ConverterParameter=Все}"/>
+        <Button Classes="news-tab" Command="{Binding SetTabCommand}" CommandParameter="Minecraft" Content="Minecraft" Classes.active="{Binding SelectedTab, Converter={StaticResource StringEquals}, ConverterParameter=Minecraft}"/>
+        <Button Classes="news-tab" Command="{Binding SetTabCommand}" CommandParameter="Лаунчер" Content="Лаунчер" Classes.active="{Binding SelectedTab, Converter={StaticResource StringEquals}, ConverterParameter=Лаунчер}"/>
+        <Button Classes="news-tab" Command="{Binding SetTabCommand}" CommandParameter="Обновления" Content="Обновления" Classes.active="{Binding SelectedTab, Converter={StaticResource StringEquals}, ConverterParameter=Обновления}"/>
+      </StackPanel>
+      <Grid Grid.Row="2">
+        <Grid IsVisible="{Binding HasItems}" ColumnDefinitions="*,300" ColumnSpacing="14">
+          <!-- Фон на всю карточку; текст и кнопка поверх, как на референсе. -->
+          <Border CornerRadius="11" ClipToBounds="True" BorderBrush="#672823" BorderThickness="1" Height="300" VerticalAlignment="Top">
+            <Grid>
+              <Border Background="#211019"/>
+              <Image Source="avares://EHOT.Launcher/Assets/news-launcher-banner.png" Stretch="UniformToFill" IsVisible="{Binding FeaturedItem.IsLauncher}"/>
+              <controls:RemoteImage Url="{Binding FeaturedItem.ImageUrl}" Stretch="UniformToFill" IsVisible="{Binding FeaturedItem.HasImage}"/>
+              <Border><Border.Background><LinearGradientBrush StartPoint="0%,50%" EndPoint="100%,50%"><GradientStop Color="#F40F0810" Offset="0"/><GradientStop Color="#DD100810" Offset="0.42"/><GradientStop Color="#15100810" Offset="1"/></LinearGradientBrush></Border.Background></Border>
+              <Grid Margin="18" RowDefinitions="Auto,*,Auto">
+                <StackPanel Grid.Row="0" HorizontalAlignment="Left" Spacing="8" MaxWidth="390">
+                  <Border CornerRadius="6" Padding="9,3" HorizontalAlignment="Left" Background="#F07822"><TextBlock Text="{Binding FeaturedItem.TypeLabel}" Foreground="White" FontSize="10" FontWeight="Bold"/></Border>
+                  <TextBlock Text="{Binding FeaturedItem.DisplayTitle}" Foreground="White" FontSize="22" FontWeight="ExtraBold" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis"/>
+                  <TextBlock Text="{Binding FeaturedItem.Summary}" Foreground="#E2CAC8" FontSize="13" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis"/>
+                </StackPanel>
+                <Grid Grid.Row="2" ColumnDefinitions="*,Auto"><TextBlock Text="{Binding FeaturedItem.DateLabel}" Foreground="#BE999A" FontSize="11" VerticalAlignment="Center"/><Button Grid.Column="1" Classes="primary" Content="Читать  →" Command="{Binding OpenArticleCommand}" CommandParameter="{Binding FeaturedItem}"/></Grid>
+              </Grid>
+            </Grid>
+          </Border>
+          <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
+            <ItemsControl ItemsSource="{Binding RestItems}">
+              <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:NewsCardViewModel">
+                <Border CornerRadius="9" Padding="10" Margin="0,0,0,7" Background="#C41D0C12" BorderBrush="#50252B" BorderThickness="1">
+                  <Button Classes="ghost" Padding="0" Background="Transparent" BorderThickness="0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Command="{Binding $parent[ItemsControl].((vm:NewsViewModel)DataContext).OpenArticleCommand}" CommandParameter="{Binding}">
+                    <Grid ColumnDefinitions="56,*" ColumnSpacing="10">
+                      <Border Width="54" Height="54" CornerRadius="8" ClipToBounds="True" Background="#3A1A17" BorderBrush="#733321" BorderThickness="1">
+                        <Grid><controls:RemoteImage Url="{Binding ImageUrl}" Stretch="UniformToFill" IsVisible="{Binding HasImage}"/><Path Data="{StaticResource IconFlame}" Width="26" Height="26" Stretch="Uniform" Fill="#FF8A22" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !HasImage}"/></Grid>
+                      </Border>
+                      <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3"><TextBlock Text="{Binding DisplayTitle}" FontSize="12" FontWeight="SemiBold" Foreground="White" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"/><TextBlock FontSize="10" Foreground="#BC999B"><Run Text="{Binding SourceLabel}"/><Run Text=" · "/><Run Text="{Binding DateLabel}"/></TextBlock></StackPanel>
+                    </Grid>
+                  </Button>
+                </Border>
+              </DataTemplate></ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
         </Grid>
-      </ScrollViewer>
+        <StackPanel IsVisible="{Binding !HasItems}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="10"><TextBlock Text="Здесь пока нет новостей" FontSize="18" FontWeight="Bold" HorizontalAlignment="Center"/><TextBlock Text="Проверьте подключение или выберите другую категорию." Classes="caption" TextWrapping="Wrap"/></StackPanel>
+      </Grid>
     </Grid>
 
     <!-- ══════════ Читалка статьи ══════════ -->
@@ -139,7 +77,7 @@
           <!-- Обложка -->
           <Grid Grid.Row="0">
             <Border Height="280" Background="{StaticResource SurfaceBrush}" ClipToBounds="True">
-              <controls:RemoteImage Url="{Binding ArticleImageUrl}" Stretch="UniformToFill" />
+              <Grid><Image Source="avares://EHOT.Launcher/Assets/news-launcher-banner.png" Stretch="UniformToFill" IsVisible="{Binding SelectedArticle.IsLauncher}"/><controls:RemoteImage Url="{Binding ArticleImageUrl}" Stretch="UniformToFill" /></Grid>
             </Border>
             <Border Height="280" VerticalAlignment="Bottom">
               <Border.Background>
@@ -184,7 +122,7 @@
           <!-- Нижняя панель -->
           <Border Grid.Row="2" BorderBrush="{StaticResource GlassBorderBrush}" BorderThickness="0,1,0,0" Padding="20,12">
             <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
-              <Button Classes="ghost" Command="{Binding ToggleLanguageCommand}" VerticalAlignment="Center"
+              <Button Classes="ghost" Command="{Binding ToggleLanguageCommand}" IsVisible="{Binding CanToggleArticleLanguage}" VerticalAlignment="Center"
                       ToolTip.Tip="Переключить язык статьи">
                 <StackPanel Orientation="Horizontal" Spacing="8">
                   <Path Data="{StaticResource IconLayers}" Classes="icon" Width="14" Height="14" />
@@ -196,7 +134,7 @@
               </Button>
               <TextBlock Grid.Column="1" Text="{Binding ArticleLink}" Classes="caption" VerticalAlignment="Center"
                          TextTrimming="CharacterEllipsis" Opacity="0.7" />
-              <Button Grid.Column="2" Classes="primary" Command="{Binding OpenOriginalCommand}" Content="Открыть оригинал" />
+              <Button Grid.Column="2" Classes="primary" Command="{Binding OpenOriginalCommand}" Content="{Binding OriginalButtonLabel}" />
             </Grid>
           </Border>
         </Grid>

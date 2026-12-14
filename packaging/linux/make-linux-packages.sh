@@ -29,6 +29,7 @@ cp -R "$SRC"/. "$STAGE/ehot-launcher/"
 chmod +x "$STAGE/ehot-launcher/EHOT.Launcher"
 find "$STAGE" -name '*.pdb' -delete
 cp "$ICON_SRC" "$STAGE/ehot-launcher/icon.png"
+cp "$ROOT/packaging/common/guide-linux.html" "$STAGE/ehot-launcher/НАЧНИТЕ ЗДЕСЬ.html"
 cat > "$STAGE/ehot-launcher/README-LINUX.txt" <<README
 EHOT Launcher ${VERSION} (Linux x64)
 

@@ -41,19 +41,17 @@ public sealed class NavigationService(IServiceProvider services, ILogger<Navigat
     /// <summary>Рельс концепта: только реальные разделы, без дублирования и «beta»-пунктов.</summary>
     public static IReadOnlyList<NavigationEntry> DefaultEntries { get; } =
     [
-        new("home", "Играть", "IconPlay", typeof(HomeViewModel)),
-        new("catalog", "Моды и ресурспаки", "IconPuzzle", typeof(CatalogViewModel)),
-        new("gallery", "Галерея", "IconGallery", typeof(GalleryViewModel)),
-        new("news", "Новости", "IconNews", typeof(NewsViewModel)),
-        new("servers", "Серверы", "IconServer", typeof(ServersViewModel)),
-        new("chats", "Чаты", "IconChat", typeof(ChatsViewModel)),
+        new("home", "Главная", "IconHome", typeof(HomeViewModel)),
+        new("catalog", "Моды", "IconPuzzle", typeof(CatalogViewModel)),
+        new("profile", "Профиль", "IconUser", typeof(ProfileViewModel)),
         new("rooms", "Комнаты", "IconRoom", typeof(RoomsViewModel)),
-        new("builds", "Сборки", "IconBox", typeof(BuildsViewModel)),
-        new("downloads", "Загрузки", "IconDownload", typeof(DownloadsViewModel)),
         new("settings", "Настройки", "IconSettings", typeof(SettingsViewModel)),
-
-        // Скрытые, но рабочие разделы: открываются из настроек/аккаунта/обновления.
-        new("profile", "Профиль", "IconUser", typeof(ProfileViewModel), IsPrimary: false),
+        new("news", "Новости", "IconNews", typeof(NewsViewModel)),
+        new("chats", "Чаты", "IconChat", typeof(ChatsViewModel), IsPrimary: false),
+        new("gallery", "Галерея", "IconGallery", typeof(GalleryViewModel), IsPrimary: false),
+        new("servers", "Серверы", "IconServer", typeof(ServersViewModel), IsPrimary: false),
+        new("builds", "Сборки", "IconBox", typeof(BuildsViewModel), IsPrimary: false),
+        new("downloads", "Загрузки", "IconDownload", typeof(DownloadsViewModel), IsPrimary: false),
         new("network", "Game Network", "IconNetwork", typeof(GameNetworkViewModel), IsPrimary: false),
         new("import", "Импорт", "IconImport", typeof(ImportViewModel), IsPrimary: false)
     ];

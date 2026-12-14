@@ -446,15 +446,22 @@ public sealed partial class ProfileViewModel : ViewModelBase
 
     public bool IsSignedIn => _ehot.Current is not null;
 
-    /// <summary>Плитка «Запусков»: сколько профилей и последний запуск (концепт).</summary>
+    /// <summary>Открыта панель управления аккаунтами и скинами.</summary>
+    [ObservableProperty]
+    private bool _isAccountPanelOpen;
+
+    [RelayCommand]
+    private void EditProfile() => IsAccountPanelOpen = true;
+
+    /// <summary>Количество созданных игровых профилей.</summary>
     [ObservableProperty]
     private string _statLaunches = "0";
 
-    /// <summary>Плитка «В игре»: версия последнего запущенного профиля.</summary>
+    /// <summary>Учёт времени игры пока не ведётся.</summary>
     [ObservableProperty]
     private string _statInGame = "—";
 
-    /// <summary>Плитка «Любимая версия»: чаще всего запускаемая версия.</summary>
+    /// <summary>Версия профиля, отмеченного избранным.</summary>
     [ObservableProperty]
     private string _statFavoriteVersion = "—";
 
@@ -477,19 +484,11 @@ public sealed partial class ProfileViewModel : ViewModelBase
         var profiles = _state.Profiles;
         StatLaunches = profiles.Count.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
-        var last = profiles
-            .Where(p => p.LastLaunchedAt is not null)
-            .OrderByDescending(p => p.LastLaunchedAt)
-            .FirstOrDefault();
-        StatInGame = last?.DisplayVersion ?? "—";
+        // Эти данные не собираются: не выдаём версию профиля за часы игры.
+        StatInGame = "—";
+        StatFavoriteVersion = profiles.FirstOrDefault(p => p.IsFavorite)?.MinecraftVersion ?? "—";
 
-        var fav = profiles
-            .GroupBy(p => p.DisplayVersion)
-            .OrderByDescending(g => g.Count())
-            .FirstOrDefault();
-        StatFavoriteVersion = fav?.Key ?? "—";
-
-        StatPremium = _ehot.Current?.VerifiedMojang == true ? "Mojang · лицензия" : "Базовый";
+        StatPremium = _ehot.Current?.VerifiedMojang == true ? "Mojang привязан" : "Не привязан";
 
         HeroName = !string.IsNullOrWhiteSpace(ProfileNick)
             ? ProfileNick
