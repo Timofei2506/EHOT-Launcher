@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.Net;
+using System.Net.Sockets;
 using System.Text.RegularExpressions;
 
 namespace EHOT.Launcher.Auth;
@@ -63,6 +65,20 @@ public static partial class RoomAddress
         }
 
         return s;
+    }
+
+    /// <summary>IPv4-адрес локальной сети: не является публичным интернет-адресом.</summary>
+    public static bool IsLocalOnly(string? value)
+    {
+        var normalized = Normalize(value);
+        if (normalized is null) return false;
+        var host = normalized.Split(':')[0];
+        if (string.Equals(host, "localhost", StringComparison.OrdinalIgnoreCase)) return true;
+        if (!IPAddress.TryParse(host, out var ip) || ip.AddressFamily != AddressFamily.InterNetwork) return false;
+        var b = ip.GetAddressBytes();
+        return b[0] == 10 || b[0] == 127 || (b[0] == 192 && b[1] == 168)
+            || (b[0] == 172 && b[1] is >= 16 and <= 31)
+            || (b[0] == 169 && b[1] == 254);
     }
 
     [GeneratedRegex("^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$", RegexOptions.Compiled)]

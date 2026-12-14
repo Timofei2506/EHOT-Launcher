@@ -74,6 +74,9 @@ public sealed record EhotRoom(
 /// зашифрованным в платформенном ISecretStore (DPAPI/Keychain/AES-GCM-файл).
 /// Наружу отдаём только готовые к показу DTO; сетевые детали наружу не торчат.
 /// </summary>
+public sealed record RoomRelayTicket([property: JsonPropertyName("ticket")] string Ticket,
+    [property: JsonPropertyName("expiresAt")] long ExpiresAt);
+
 public interface IEhotAccountService
 {
     EhotPlayer? Current { get; }
@@ -100,6 +103,9 @@ public interface IEhotAccountService
     Task<OperationResult<EhotMessage>> SendMessageAsync(string to, string body, CancellationToken ct = default);
     Task<OperationResult> MarkMessagesReadAsync(string withNick, CancellationToken ct = default);
     Task<OperationResult<IReadOnlyDictionary<string, int>>> GetUnreadAsync(CancellationToken ct = default);
+
+    Task<OperationResult<RoomRelayTicket>> GetRoomRelayTicketAsync(string role, string? hostNick, CancellationToken ct = default)
+        => Task.FromResult(OperationResult<RoomRelayTicket>.Fail(ErrorCode.Network, "Интернет-комнаты недоступны."));
 
     /// <summary>Активные комнаты друзей и своя (если есть). Комнаты без heartbeat 3 минуты не возвращаются.</summary>
     Task<OperationResult<IReadOnlyList<EhotRoom>>> GetRoomsAsync(CancellationToken ct = default);
@@ -347,6 +353,9 @@ public sealed class EhotAccountService(ISecretStore secrets, ILogService log) : 
                 .Where(i => !string.IsNullOrWhiteSpace(i.Nick))
                 .ToDictionary(i => i.Nick, i => i.Count, StringComparer.OrdinalIgnoreCase));
     }
+
+    public Task<OperationResult<RoomRelayTicket>> GetRoomRelayTicketAsync(string role, string? hostNick, CancellationToken ct = default)
+        => SendAuthedAsync<RoomRelayTicket>("POST", "/ehot-room-ticket", JsonSerializer.Serialize(new { role, hostNick }), ct);
 
     public async Task<OperationResult<IReadOnlyList<EhotRoom>>> GetRoomsAsync(CancellationToken ct = default)
     {

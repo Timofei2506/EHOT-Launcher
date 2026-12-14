@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Net;
 using System.Net.Sockets;
+using System.Net.NetworkInformation;
 using System.Text.Json;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -31,6 +32,7 @@ public sealed partial class RoomsViewModel : ViewModelBase, IDisposable
     private readonly IAppState _state;
     private readonly FriendRoomsState _rooms;
     private readonly RoomJoinService _join;
+    private readonly IRoomInternetRelay? _relay;
     private readonly GameSessionBus _bus;
     private readonly ILanDiscoveryService _lan;
     private readonly DispatcherTimer _heartbeatTimer;
@@ -143,7 +145,8 @@ public sealed partial class RoomsViewModel : ViewModelBase, IDisposable
         GameSessionBus bus,
         ILanDiscoveryService lan,
         EhotAuthViewModel auth,
-        IAppPaths? paths = null)
+        IAppPaths? paths = null,
+        IRoomInternetRelay? relay = null)
     {
         _ehot = ehot;
         _toasts = toasts;
@@ -152,6 +155,7 @@ public sealed partial class RoomsViewModel : ViewModelBase, IDisposable
         _state = state;
         _rooms = rooms;
         _join = join;
+        _relay = relay;
         _bus = bus;
         _lan = lan;
         Auth = auth;
@@ -215,7 +219,10 @@ public sealed partial class RoomsViewModel : ViewModelBase, IDisposable
     private string _myRoomName = string.Empty;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(MyRoomIsLocal))]
     private string _myRoomAddress = string.Empty;
+
+    public bool MyRoomIsLocal => RoomAddress.IsLocalOnly(MyRoomAddress);
 
     /// <summary>Комната создана, но мир ещё не открыт: лаунчер ждёт и опубликует её сам.</summary>
     [ObservableProperty]
@@ -274,7 +281,7 @@ public sealed partial class RoomsViewModel : ViewModelBase, IDisposable
 
     public override Task OnNavigatedFromAsync()
     {
-        _heartbeatTimer.Stop();
+        if (!HasMyRoom) _heartbeatTimer.Stop();
         return Task.CompletedTask;
     }
 
@@ -293,6 +300,9 @@ public sealed partial class RoomsViewModel : ViewModelBase, IDisposable
         {
             RoomsError = string.Empty;
             RoomNameInput = string.Empty;
+            _relay?.StopHost();
+            _relay?.StopGuest();
+            _heartbeatTimer.Stop();
             ClearMyRoom();
             CancelPendingRoom(silent: true);
         }
@@ -357,8 +367,22 @@ public sealed partial class RoomsViewModel : ViewModelBase, IDisposable
         }
 
         HasLocalWorlds = LocalWorlds.Count > 0;
-        DetectedAddressLabel = HasLocalWorlds ? LocalWorlds[0].Address : string.Empty;
-        return HasLocalWorlds ? LocalWorlds[0].Address : null;
+        // LAN discovery also sees worlds on other computers. Never relay one of those
+        // as if it were the user's own; look for a local-address advertisement.
+        var ownAddress = _relay is null ? LocalWorlds.FirstOrDefault()?.Address
+            : LocalWorlds.Select(r => r.Address).FirstOrDefault(IsAddressOnThisMachine);
+        if (ownAddress is null && _relay is not null)
+            ownAddress = await ProbeLocalServerAsync(ct).ConfigureAwait(true);
+        DetectedAddressLabel = ownAddress ?? string.Empty;
+        return ownAddress;
+    }
+
+    private static bool IsAddressOnThisMachine(string address)
+    {
+        var parts = address.Split(':');
+        if (parts.Length != 2 || !IPAddress.TryParse(parts[0], out var ip)) return false;
+        return IPAddress.IsLoopback(ip) || NetworkInterface.GetAllNetworkInterfaces()
+            .SelectMany(n => n.GetIPProperties().UnicastAddresses).Any(a => a.Address.Equals(ip));
     }
 
     /// <summary>Тихий TCP-проб локальных портов Minecraft: реклама LAN могла не дойти (VPN, фаервол).</summary>
@@ -411,7 +435,13 @@ public sealed partial class RoomsViewModel : ViewModelBase, IDisposable
         }
 
         var mine = result.Value?.FirstOrDefault(r => r.Mine);
-        if (mine is not null)
+        if (mine is not null && RoomInternetRelay.IsRelayRoom(mine.Address) && _relay is not null && !_relay.IsHosting)
+        {
+            // A launcher restart cannot restore the previous local world port safely.
+            await _ehot.CloseRoomAsync(ct).ConfigureAwait(true);
+            ClearMyRoom();
+        }
+        else if (mine is not null)
         {
             ApplyMyRoom(mine);
         }
@@ -453,9 +483,14 @@ public sealed partial class RoomsViewModel : ViewModelBase, IDisposable
         try
         {
             string? address = null;
-            if (ShowAddressOverride && RoomAddress.Normalize(RoomAddressOverride) is { } manual)
+            if (ShowAddressOverride)
             {
-                address = manual; // режим «у меня свой туннель»
+                address = RoomAddress.Normalize(RoomAddressOverride);
+                if (address is null)
+                {
+                    RoomsError = "Укажите корректный адрес и порт туннеля или VPN, например host:25565.";
+                    return;
+                }
             }
             else
             {
@@ -472,7 +507,7 @@ public sealed partial class RoomsViewModel : ViewModelBase, IDisposable
                 return;
             }
 
-            var result = await _ehot.OpenRoomAsync(address, name, CurrentMcVersion(), ct).ConfigureAwait(true);
+            var result = await PublishRoomAsync(address, name, !ShowAddressOverride, ct).ConfigureAwait(true);
             if (!result.IsSuccess)
             {
                 RoomsError = result.Message ?? "Комната не открылась.";
@@ -481,12 +516,60 @@ public sealed partial class RoomsViewModel : ViewModelBase, IDisposable
 
             ApplyMyRoom(result.Value!);
             RoomNameInput = string.Empty;
-            _toasts.Success("Комната открыта",
-                $"Адрес {address} определён автоматически. Друзья видят вас в «Комнатах» — вход в один клик.");
+            if (RoomInternetRelay.IsRelayRoom(result.Value!.Address))
+                _toasts.Success("Интернет-комната создана", "Реле запускается. Друзья смогут подключиться из раздела «Комнаты».");
+            else if (RoomAddress.IsLocalOnly(address))
+                _toasts.Warning("Комната в локальной сети", "Для друзей в другом месте нужен общий VPN или внешний туннель и его адрес.");
+            else
+                _toasts.Success("Комната опубликована", "Адрес доступен друзьям; подключение зависит от настроек сети.");
         }
         finally
         {
             IsRoomsBusy = false;
+        }
+    }
+
+    private async Task<OperationResult<EhotRoom>> PublishRoomAsync(string address, string? name, bool automatic, CancellationToken ct)
+    {
+        if (!automatic || _relay is null)
+            return await _ehot.OpenRoomAsync(address, name, CurrentMcVersion(), ct).ConfigureAwait(true);
+        // Only expose a world actually hosted on this device, never a neighbour's LAN server.
+        var parts = address.Split(':');
+        if (parts.Length != 2 || !IPAddress.TryParse(parts[0], out _) ||
+            !int.TryParse(parts[1], out var port) || port is < 1 or > 65535 ||
+            !IsAddressOnThisMachine(address))
+            return OperationResult<EhotRoom>.Fail(ErrorCode.Validation, "Найден не локальный мир этого компьютера. Откройте свой мир для сети.");
+        try
+        {
+            using var probe = new TcpClient();
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            timeout.CancelAfter(TimeSpan.FromSeconds(2));
+            await probe.ConnectAsync(IPAddress.Loopback, port, timeout.Token).ConfigureAwait(true);
+        }
+        catch (Exception ex) when (ex is SocketException or OperationCanceledException)
+        {
+            ct.ThrowIfCancellationRequested();
+            return OperationResult<EhotRoom>.Fail(ErrorCode.Network, "Мир не отвечает на этом компьютере. Откройте его для сети и попробуйте снова.");
+        }
+        var result = await _ehot.OpenRoomAsync(RoomInternetRelay.RoomMarker, name, CurrentMcVersion(), ct).ConfigureAwait(true);
+        if (!result.IsSuccess) return result;
+        try
+        {
+            await _relay.StartHostAsync(port, ct).ConfigureAwait(true);
+            return result;
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            _relay.StopHost();
+            await _ehot.CloseRoomAsync(CancellationToken.None).ConfigureAwait(true);
+            throw;
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException or SocketException or TimeoutException)
+        {
+            // Do not leave an advertised room that has no relay.
+            _relay.StopHost();
+            await _ehot.CloseRoomAsync(CancellationToken.None).ConfigureAwait(true);
+            return OperationResult<EhotRoom>.Fail(ErrorCode.Network, "Реле недоступно: " + ex.Message);
         }
     }
 
@@ -506,7 +589,7 @@ public sealed partial class RoomsViewModel : ViewModelBase, IDisposable
         UpdatePendingStatus();
         _pendingTimer.Start();
         _toasts.Show("Комната ждёт мир",
-            "Запустите Minecraft и откройте мир «Для сети» — комната сама появится у друзей, без повторных кнопок.");
+            _relay is null ? "Запустите Minecraft и откройте мир «Для сети». Для игры через интернет нужен общий VPN или внешний туннель." : "Запустите Minecraft и откройте мир «Для сети» — интернет-реле подключится автоматически.");
     }
 
     private void UpdatePendingStatus()
@@ -545,7 +628,7 @@ public sealed partial class RoomsViewModel : ViewModelBase, IDisposable
             }
 
             var name = string.IsNullOrWhiteSpace(PendingRoomName) ? null : PendingRoomName;
-            var result = await _ehot.OpenRoomAsync(address, name, CurrentMcVersion(), ct).ConfigureAwait(true);
+            var result = await PublishRoomAsync(address, name, !ShowAddressOverride, ct).ConfigureAwait(true);
             if (!result.IsSuccess)
             {
                 RoomsError = result.Message ?? "Комната не открылась — пробую ещё раз автоматически.";
@@ -557,8 +640,12 @@ public sealed partial class RoomsViewModel : ViewModelBase, IDisposable
             RoomsError = string.Empty;
             RoomNameInput = string.Empty;
             ApplyMyRoom(result.Value!);
-            _toasts.Success("Комната ожила!",
-                $"Мир найден по адресу {address} — друзья уже могут заходить, вход в один клик.");
+            if (RoomInternetRelay.IsRelayRoom(result.Value!.Address))
+                _toasts.Success("Интернет-комната создана", "Мир найден, реле запускается.");
+            else if (RoomAddress.IsLocalOnly(address))
+                _toasts.Warning("Найден локальный мир", "Друзьям в другой сети нужен общий VPN или внешний туннель.");
+            else
+                _toasts.Success("Комната опубликована", "Мир найден; проверьте доступность адреса для друзей.");
         }
         finally
         {
@@ -600,6 +687,7 @@ public sealed partial class RoomsViewModel : ViewModelBase, IDisposable
                 return;
             }
 
+            _relay?.StopHost();
             ClearMyRoom();
             IsRoomManagementExpanded = false;
             _toasts.Success("Комната закрыта", "Друзья больше не видят вас в списке.");
@@ -614,6 +702,11 @@ public sealed partial class RoomsViewModel : ViewModelBase, IDisposable
     [RelayCommand]
     private async Task CopyMyRoomAddressAsync()
     {
+        if (RoomInternetRelay.IsRelayRoom(MyRoomAddress))
+        {
+            _toasts.Show("Интернет-комната", "Друзья подключаются кнопкой в лаунчере, копировать адрес не нужно.");
+            return;
+        }
         if (MyRoomAddress.Length > 0 && await _clipboard.SetTextAsync(MyRoomAddress).ConfigureAwait(true))
         {
             _toasts.Success("Скопировано", MyRoomAddress);
@@ -623,6 +716,11 @@ public sealed partial class RoomsViewModel : ViewModelBase, IDisposable
     [RelayCommand]
     private async Task CopyRoomAddressAsync(EhotRoomRow? row)
     {
+        if (row is not null && RoomInternetRelay.IsRelayRoom(row.Address))
+        {
+            _toasts.Show("Интернет-комната", "Подключайтесь кнопкой «Присоединиться» в лаунчере.");
+            return;
+        }
         if (row is not null && await _clipboard.SetTextAsync(row.Address).ConfigureAwait(true))
         {
             _toasts.Success("Скопировано", row.Address);
@@ -650,9 +748,17 @@ public sealed partial class RoomsViewModel : ViewModelBase, IDisposable
 
         try
         {
+            if (RoomInternetRelay.IsRelayRoom(MyRoomAddress) && _relay is not null && !_relay.IsHosting)
+            {
+                await _ehot.CloseRoomAsync().ConfigureAwait(true);
+                ClearMyRoom();
+                _toasts.Warning("Комната закрылась", "Связь с интернет-реле остановилась. Откройте комнату снова.");
+                return;
+            }
             var beat = await _ehot.HeartbeatRoomAsync().ConfigureAwait(true);
             if (beat.Code == ErrorCode.NotFound)
             {
+                _relay?.StopHost();
                 ClearMyRoom();
                 _toasts.Warning("Комната закрылась",
                     "Сервер комнаты забыл о ней (лаунчер выключался). Откройте комнату снова.");
@@ -684,6 +790,7 @@ public sealed partial class RoomsViewModel : ViewModelBase, IDisposable
         _rooms.Changed -= OnFriendRoomsChanged;
         _heartbeatTimer.Stop();
         _pendingTimer.Stop();
+        _relay?.StopHost();
     }
 }
 

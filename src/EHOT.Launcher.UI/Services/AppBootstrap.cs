@@ -143,6 +143,7 @@ public static class AppBootstrap
         services.AddSingleton<GameCompanionService>();
         services.AddSingleton<IRoomReachability, TcpRoomReachability>();
         services.AddSingleton<FriendRoomsState>();
+        services.AddSingleton<IRoomInternetRelay, RoomInternetRelay>();
         services.AddSingleton<RoomJoinService>();
         services.AddSingleton<IClipboardService, ClipboardService>();
         services.AddSingleton<IGalleryService, GalleryService>();

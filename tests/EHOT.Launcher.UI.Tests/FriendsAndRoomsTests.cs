@@ -1,3 +1,5 @@
+using System.Net;
+using System.Net.Sockets;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media.Imaging;
@@ -135,6 +137,83 @@ public sealed class FriendsAndRoomsTests
         Assert.Equal(1, fixture.Launcher.LaunchCount);
         Assert.Contains("luna-test.gl.joinmc.link:25565", fixture.Launcher.LaunchedProfile!.ExtraGameArgs);
         window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task Rooms_InvalidManualAddress_DoesNotFallBackToPublishingLanAddress()
+    {
+        var service = new FakeEhotAccountService();
+        var fixture = CreateRoomsFixture(service);
+        var vm = fixture.ViewModel;
+        await vm.OnNavigatedToAsync();
+        fixture.Lan.Worlds.Add(new LanWorld("world", "192.168.0.102:63867", "63867", true));
+        vm.ShowAddressOverride = true;
+        vm.RoomAddressOverride = "not valid";
+        await vm.OpenRoomCommand.ExecuteAsync(null);
+        Assert.Empty(service.OpenRoomCalls);
+        Assert.False(vm.HasMyRoom);
+        Assert.Contains("корректный адрес", vm.RoomsError);
+    }
+
+    [AvaloniaFact]
+    public async Task Rooms_InternetRelay_PublishesMarkerAndUsesLocalProxy()
+    {
+        var service = new FakeEhotAccountService();
+        var relay = new FakeRelay();
+        var fixture = CreateRoomsFixture(service, relay);
+        await fixture.ViewModel.OnNavigatedToAsync();
+        var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        try
+        {
+            var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+            fixture.Lan.Worlds.Add(new LanWorld("Test", $"127.0.0.1:{port}", port.ToString(System.Globalization.CultureInfo.InvariantCulture), true));
+            await fixture.ViewModel.OpenRoomCommand.ExecuteAsync(null);
+            Assert.Equal(port, relay.HostPort);
+            Assert.Equal(RoomInternetRelay.RoomMarker, fixture.ViewModel.MyRoomAddress);
+            Assert.StartsWith(RoomInternetRelay.RoomMarker + "|", service.OpenRoomCalls.Single());
+            var fakeRoom = new EhotRoom("LunaVerified", "id", false, null, "Test", RoomInternetRelay.RoomMarker, "1.20.1", DateTimeOffset.UtcNow, false);
+            await fixture.ViewModel.JoinRoomCommand.ExecuteAsync(new EhotRoomRow(fakeRoom));
+            Assert.Equal("LunaVerified", relay.GuestHost);
+            Assert.Contains("127.0.0.1:27001", fixture.Launcher.LaunchedProfile!.ExtraGameArgs);
+            Assert.DoesNotContain(RoomInternetRelay.RoomMarker, fixture.Launcher.LaunchedProfile.ExtraGameArgs);
+            await fixture.ViewModel.CloseRoomCommand.ExecuteAsync(null);
+            Assert.False(relay.IsHosting);
+        }
+        finally { listener.Stop(); fixture.ViewModel.Dispose(); }
+    }
+
+    [AvaloniaFact]
+    public async Task Rooms_RelayFailure_RollsBackAdvertisedRoom()
+    {
+        var service = new FakeEhotAccountService();
+        var relay = new FakeRelay { FailHost = true };
+        var fixture = CreateRoomsFixture(service, relay);
+        await fixture.ViewModel.OnNavigatedToAsync();
+        var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        try
+        {
+            var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+            fixture.Lan.Worlds.Add(new LanWorld("Test", $"127.0.0.1:{port}", port.ToString(System.Globalization.CultureInfo.InvariantCulture), true));
+            await fixture.ViewModel.OpenRoomCommand.ExecuteAsync(null);
+            Assert.False(fixture.ViewModel.HasMyRoom);
+            Assert.Contains("Реле недоступно", fixture.ViewModel.RoomsError);
+            Assert.DoesNotContain((await service.GetRoomsAsync()).Value!, room => room.Mine);
+        }
+        finally { listener.Stop(); fixture.ViewModel.Dispose(); }
+    }
+
+    private sealed class FakeRelay : IRoomInternetRelay
+    {
+        public bool IsHosting { get; private set; }
+        public bool FailHost { get; init; }
+        public int HostPort { get; private set; }
+        public string? GuestHost { get; private set; }
+        public Task StartHostAsync(int port, CancellationToken ct = default) { if (FailHost) throw new HttpRequestException("test"); HostPort = port; IsHosting = true; return Task.CompletedTask; }
+        public Task<string> StartGuestAsync(string hostNick, CancellationToken ct = default) { GuestHost = hostNick; return Task.FromResult("127.0.0.1:27001"); }
+        public void StopHost() => IsHosting = false;
+        public void StopGuest() { }
     }
 
     [AvaloniaFact]
@@ -306,7 +385,7 @@ public sealed class FriendsAndRoomsTests
         return new ChatsFixture(viewModel, launcher, clipboard);
     }
 
-    private static RoomsFixture CreateRoomsFixture(FakeEhotAccountService service)
+    private static RoomsFixture CreateRoomsFixture(FakeEhotAccountService service, IRoomInternetRelay? relay = null)
     {
         var launcher = new FakeGameLauncher();
         var clipboard = new FakeClipboard();
@@ -315,9 +394,9 @@ public sealed class FriendsAndRoomsTests
         var bus = new GameSessionBus();
         var rooms = new FriendRoomsState(service, toasts, log);
         var auth = new EhotAuthViewModel(service, toasts, new PresenceReporter(service, log, bus));
-        var join = new RoomJoinService(new FakeAppState(), new FakeAccountSessionProvider(), launcher, toasts, bus, new AlwaysReachable());
+        var join = new RoomJoinService(new FakeAppState(), new FakeAccountSessionProvider(), launcher, toasts, bus, new AlwaysReachable(), relay);
         var lan = new FakeLanDiscovery();
-        var viewModel = new RoomsViewModel(service, toasts, log, clipboard, new FakeAppState(), rooms, join, bus, lan, auth);
+        var viewModel = new RoomsViewModel(service, toasts, log, clipboard, new FakeAppState(), rooms, join, bus, lan, auth, relay: relay);
         return new RoomsFixture(viewModel, launcher, clipboard, lan);
     }
 

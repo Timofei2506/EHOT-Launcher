@@ -139,6 +139,7 @@
               </Border>
               <TextBlock Text="{Binding MyRoomName}" FontWeight="SemiBold" FontSize="13" TextWrapping="Wrap" />
               <TextBlock Text="{Binding MyRoomAddress}" Classes="caption" FontSize="10" TextTrimming="CharacterEllipsis" />
+              <TextBlock IsVisible="{Binding MyRoomIsLocal}" Text="Локальный адрес: для друзей в другой сети нужен общий VPN или внешний туннель." Foreground="#FFB778" FontSize="11" TextWrapping="Wrap" />
               <Grid ColumnDefinitions="*,*" ColumnSpacing="8" Margin="0,2,0,0">
                 <Button Grid.Column="0" Classes="ghost" Command="{Binding CopyMyRoomAddressCommand}"
                         HorizontalContentAlignment="Center" Content="Копировать" FontSize="11.5" />
@@ -202,7 +203,7 @@
                        PlaceholderText="Внешний адрес: имя.gl.joinmc.link:25565" FontSize="12" />
 
               <TextBlock Classes="caption" TextWrapping="Wrap" FontSize="10" Opacity="0.85"
-                         Text="Адрес лаунчер находит сам: реклама мира «Для сети» или локальный порт Minecraft. Друзья в одной сети с вами войдут кнопкой «Войти» (Minecraft 1.20+). Для друзей из интернета нужен внешний адрес (туннель) — включите поле выше." />
+                         Text="Откройте свой мир «Для сети» — лаунчер найдёт его. Для комнаты друзей используется интернет-реле; вход поддерживается на Minecraft 1.20+." />
             </StackPanel>
           </StackPanel>
         </Border>

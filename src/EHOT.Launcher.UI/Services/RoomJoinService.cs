@@ -44,7 +44,7 @@ public sealed class TcpRoomReachability : IRoomReachability
     }
 }
 
-public sealed class RoomJoinService(IAppState state, IAccountSessionProvider sessions, IGameLauncher launcher, IToastService toasts, GameSessionBus bus, IRoomReachability? reachability = null)
+public sealed class RoomJoinService(IAppState state, IAccountSessionProvider sessions, IGameLauncher launcher, IToastService toasts, GameSessionBus bus, IRoomReachability? reachability = null, IRoomInternetRelay? relay = null)
 {
     private readonly IRoomReachability _reachability = reachability ?? new TcpRoomReachability();
 
@@ -80,13 +80,30 @@ public sealed class RoomJoinService(IAppState state, IAccountSessionProvider ses
             return;
         }
 
+        var relayRoom = RoomInternetRelay.IsRelayRoom(address);
+        if (relayRoom)
+        {
+            if (relay is null)
+            {
+                toasts.Error("Интернет-комната недоступна", "Обновите лаунчер и попробуйте снова.");
+                return;
+            }
+            try { address = await relay.StartGuestAsync(hostNick, ct).ConfigureAwait(true); }
+            catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException or System.Net.Sockets.SocketException)
+            {
+                toasts.Error("Не удалось подключить реле", ex.Message);
+                return;
+            }
+        }
+
         // Раньше при мёртвом адресе Minecraft просто стартовал в меню — «ничего не меняется».
         // Теперь честно проверяем доступность комнаты до запуска и объясняем, что не так.
-        if (!await _reachability.IsReachableAsync(address, ct).ConfigureAwait(true))
+        if (!relayRoom && !await _reachability.IsReachableAsync(address, ct).ConfigureAwait(true))
         {
-            toasts.Error("Комната не отвечает",
-                $"Адрес {address} недоступен: хозяин закрыл мир или туннель не запущен. "
-                + "Попросите хозяина открыть комнату заново — и входите ещё раз.");
+            var detail = RoomAddress.IsLocalOnly(address)
+                ? $"{address} — локальный адрес хозяина. В разных сетях нужен общий VPN или внешний туннель. Попросите хозяина указать доступный адрес и порт в настройках комнаты."
+                : $"Адрес {address} недоступен. Проверьте, что мир открыт для сети и туннель или VPN запущен.";
+            toasts.Error("Комната не отвечает", detail);
             return;
         }
 
@@ -94,6 +111,7 @@ public sealed class RoomJoinService(IAppState state, IAccountSessionProvider ses
         var result = await launcher.LaunchAsync(target, account, session.Value!.AccessToken, ct: ct).ConfigureAwait(true);
         if (!result.IsSuccess)
         {
+            if (relayRoom) relay?.StopGuest();
             toasts.Error("Запуск не удался", result.Message ?? "Смотрите лог.");
             return;
         }
