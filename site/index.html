@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>EHOT Launcher — лаунчер Minecraft для Windows и macOS</title>
-<meta name="description" content="EHOT Launcher: быстрый лаунчер Minecraft с профилями, Fabric/Quilt/Forge/NeoForge, каталогом модов и собственной сетевой игрой. Открытый код, без обхода лицензии.">
+<meta name="description" content="EHOT Launcher: быстрый лаунчер Minecraft с профилями, Fabric/Quilt/Forge/NeoForge, каталогом модов, новостями и экспериментальными интернет-комнатами.">
 <meta name="theme-color" content="#0B0D13">
 <meta property="og:title" content="EHOT Launcher">
 <meta property="og:description" content="Лаунчер Minecraft: профили, лоадеры, моды, сетевая игра. Windows и macOS.">
@@ -24,6 +24,7 @@
     <span class="beta">beta</span>
   </a>
   <div class="top-right">
+    <a class="top-news" href="#news">Новости</a>
     <div class="app-switch">
       <button class="app-switch-btn" type="button" title="Сервисы MfiSerli" aria-haspopup="menu" aria-label="Сервисы MfiSerli">
         <svg viewBox="0 0 24 24" fill="none" width="17" height="17"><rect x="4" y="4" width="6.2" height="6.2" rx="1.8" stroke="currentColor" stroke-width="1.8"/><rect x="13.8" y="4" width="6.2" height="6.2" rx="1.8" stroke="currentColor" stroke-width="1.8"/><rect x="4" y="13.8" width="6.2" height="6.2" rx="1.8" stroke="currentColor" stroke-width="1.8"/><rect x="13.8" y="13.8" width="6.2" height="6.2" rx="1.8" stroke="currentColor" stroke-width="1.8"/></svg>
@@ -48,57 +49,26 @@
     <div class="hero-copy">
       <div class="pill">
         <span class="dot"></span>
-        <span id="version-pill">0.2.2</span>
+        <span id="version-pill">Версия 2.0.2</span>
       </div>
       <h1>Minecraft,<br><span class="grad">запускается сразу</span></h1>
       <p class="lead">
-        Профили с разными версиями и лоадерами, каталог модов из Modrinth, авто-подбор Java
-        и собственный Game Network для игры с друзьями. Без обхода лицензии и без «магии»:
-        если что-то недоступно — лаунчер так и говорит.
+        Встречайте большое обновление: новый яркий интерфейс с енотом, удобный каталог модов,
+        профили, новости и чаты. Всё для приключений в Minecraft — в одном лаунчере.
       </p>
       <div class="cta">
-        <a class="btn btn-primary" href="downloads/EHOT-Launcher-2.0.0-win-x64-setup.exe" id="cta-main" download>Скачать для Windows</a>
-        <a class="btn btn-ghost" href="#install">Версия для macOS</a>
+        <a class="btn btn-primary" href="downloads/EHOT-Launcher-2.0.2-win-x64-setup.exe" id="cta-main" download>Скачать для Windows</a>
+        <a class="btn btn-ghost" href="#news">Что нового в 2.0 →</a>
       </div>
       <ul class="hero-facts">
         <li><strong>Windows 10/11</strong> · macOS 11+ (Intel и Apple Silicon)</li>
         <li>Внутри уже есть .NET — ничего доустанавливать не нужно</li>
-        <li>Исходный код открыт на GitHub</li>
+        <li>Новости, моды и настройки — под рукой</li>
       </ul>
     </div>
 
-    <div class="hero-art" aria-hidden="true">
-      <div class="app-mock">
-        <div class="mock-bar">
-          <span class="mc-dot r"></span><span class="mc-dot y"></span><span class="mc-dot g"></span>
-          <span class="mock-title">EHOT Launcher</span>
-          <span class="mock-chip">BETA</span>
-        </div>
-        <div class="mock-body">
-          <aside class="mock-nav">
-            <div class="mock-item active"><i></i>Главная</div>
-            <div class="mock-item"><i></i>Играть</div>
-            <div class="mock-item"><i></i>Версии</div>
-            <div class="mock-item"><i></i>Моды</div>
-            <div class="mock-item"><i></i>Сборки</div>
-            <div class="mock-item"><i></i>Game Network</div>
-            <div class="mock-item"><i></i>Загрузки</div>
-            <div class="mock-item"><i></i>Настройки</div>
-          </aside>
-          <div class="mock-content">
-            <div class="mock-hero">
-              <div class="mock-eyebrow">ТЕКУЩИЙ ПРОФИЛЬ</div>
-              <div class="mock-h">Fabric 1.21.4</div>
-              <div class="mock-sub">Java 21 · 8 ГБ RAM · 24 мода</div>
-              <div class="mock-play">ИГРАТЬ</div>
-            </div>
-            <div class="mock-row">
-              <div class="mock-card"><span></span><b>Загрузка</b><em>assets 92%</em></div>
-              <div class="mock-card"><span></span><b>Game Network</b><em>комната открыта</em></div>
-            </div>
-          </div>
-        </div>
-      </div>
+    <div class="hero-art">
+      <figure class="product-shot"><img src="launcher-2-home.png" alt="Главная страница EHOT Launcher 2.0 с новым оранжевым оформлением" width="1320" height="800"><figcaption>Обновлённая главная EHOT Launcher 2.0</figcaption></figure>
     </div>
   </section>
 
@@ -116,7 +86,7 @@
       <article class="card">
         <div class="ico"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3.5h4v3.2a2 2 0 1 0 0 .8v.5h3.5a2.5 2.5 0 0 1 0 5H14v.5a2 2 0 1 0 0 .8v3.2h-4v-3.2a2 2 0 1 0 0-.8v-.5H6.5a2.5 2.5 0 0 1 0-5H10V7a2 2 0 1 0 0-.8z"/></svg></div>
         <h3>Каталог модов</h3>
-        <p>Поиск по Modrinth, проверка зависимостей и конфликтов, установка модов и сборок (.mrpack) прямо в профиль.</p>
+        <p>Поиск по Modrinth, поиск и установка модов в профиль. Совместимость и зависимости модов стоит проверять отдельно.</p>
       </article>
       <article class="card">
         <div class="ico"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="m8 11 4 4 4-4"/><path d="M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3"/></svg></div>
@@ -141,43 +111,22 @@
     </div>
   </section>
 
-  <!-- ───────────────────────── Game Network ───────────────────────── -->
-  <section class="network" id="network">
-    <div class="wrap network-inner">
-      <div class="network-copy">
-        <div class="pill pill-outline">EHOT Game Network</div>
-        <h2>Играйте вместе без «подключайся по IP»</h2>
-        <p>
-          Создайте комнату, отправьте другу код из 8 символов — он вводит его в лаунчере
-          и попадает в вашу игру. Лаунчер выбирает лучший способ связи: прямое соединение,
-          обход NAT или relay.
-        </p>
-        <ul class="checks">
-          <li>Код приглашения вместо настройки портов и белого IP</li>
-          <li>Ссылка <code>ehot://join/КОД</code> — открывается в один клик</li>
-          <li>Список участников, пинг, объём трафика</li>
-          <li>Честный статус сети: если туннель недоступен — так и написано</li>
-        </ul>
-      </div>
-      <div class="network-card">
-        <div class="nc-label">АДРЕС ДЛЯ MINECRAFT</div>
-        <div class="nc-addr">10.64.0.1:25565</div>
-        <div class="nc-code">Код приглашения <b>ABCD2345</b></div>
-        <div class="nc-peers">
-          <div><span class="avatar">A</span> Артём <em>12 мс</em></div>
-          <div><span class="avatar">M</span> Маша <em>28 мс</em></div>
-          <div><span class="avatar">+</span> Свободно 5 мест</div>
-        </div>
-        <div class="nc-note">Прямое соединение · 0,4 МБ ↑ / 1,2 МБ ↓</div>
-      </div>
+  <!-- Новости и история версий -->
+  <section class="wrap section" id="news" aria-labelledby="news-title">
+    <div class="news-heading"><div><span class="news-kicker">СВЕЖЕЕ ИЗ EHOT</span><h2 id="news-title">Новости лаунчера</h2><p class="section-lead">Большие обновления и небольшие улучшения, которые делают игру удобнее.</p></div><a href="https://github.com/Timofei2506/EHOT-Launcher-Releases/releases" class="news-all">Все релизы ↗</a></div>
+    <div class="news-grid">
+      <article class="news-feature"><div><span class="news-tag">БОЛЬШОЕ ОБНОВЛЕНИЕ · 2.0</span><h3>Знакомьтесь с новым EHOT Launcher</h3><p>Мы полностью обновили внешний вид лаунчера: яркая главная, енот, новые страницы модов, профиля, комнат и настроек. Добавили приветственный экран и сохранили привычные возможности.</p><a href="#install">Попробовать обновление <span aria-hidden="true">↗</span></a></div><div class="news-feature-number" aria-hidden="true">2.0<span>НОВАЯ ГЛАВА</span></div></article>
+      <article class="news-card"><span class="news-tag">ВЕРСИЯ 2.0.1</span><h3>Больше удобства и исправлений</h3><p>Исправления установщика, каталога модов, чатов и приглашений после большого обновления.</p></article>
+      <article class="news-card"><span class="news-tag">ВЕРСИЯ 2.0.2 · ЭКСПЕРИМЕНТ</span><h3>Интернет-комнаты в тестировании</h3><p>Пробуем подключение к миру друга через реле без отдельного VPN. Функция экспериментальная, стабильная совместная игра пока не гарантируется.</p></article>
     </div>
   </section>
+
+  <section class="network" id="network"><div class="wrap network-inner"><div class="network-copy"><div class="pill pill-outline">ДРУЗЬЯ И КОМНАТЫ</div><h2>Приключения лучше вместе</h2><p>Добавляйте друзей, общайтесь в чатах и открывайте комнаты. Интернет-подключение в версии 2.0.2 — экспериментальная функция и ещё проходит проверку.</p><ul class="checks"><li>Комнаты для друзей EHOT</li><li>Для игры с модами нужны совместимые версии игры, загрузчика и модов</li><li>Моды не устанавливаются другу автоматически</li></ul></div><div class="network-card network-status"><span class="news-tag">В РАЗРАБОТКЕ</span><h3>Пробуем новые способы играть вместе</h3><p>Проверяем интернет-комнаты в разных сетях. Возможны ошибки и разрывы соединения.</p><a href="#news">Читайте новости →</a></div></div></section>
 
   <!-- ───────────────────────── Установка ───────────────────────── -->
   <section class="wrap section" id="install">
     <h2>Установка</h2>
-    <p class="section-lead">Файлы лежат прямо на сайте — кнопка сразу начинает скачивание, без редиректов на GitHub.
-      Контрольные суммы и те же файлы дублируются в <a href="https://github.com/Timofei2506/EHOT-Launcher-Releases/releases" rel="noopener">репозитории релизов</a>.</p>
+    <p class="section-lead">Загрузки доступны с сайта; файлы также опубликованы в <a href="https://github.com/Timofei2506/EHOT-Launcher-Releases/releases" rel="noopener">репозитории релизов</a>.</p>
 
     <div class="downloads" id="downloads">
       <article class="dl-card">
@@ -185,7 +134,7 @@
           <span class="dl-os">Windows</span>
           <span class="dl-arch">x64 · 10/11</span>
         </div>
-        <a class="btn btn-primary btn-block" data-asset="win" href="downloads/EHOT-Launcher-2.0.0-win-x64-setup.exe" download>Скачать установщик</a>
+        <a class="btn btn-primary btn-block" data-asset="win" href="downloads/EHOT-Launcher-2.0.2-win-x64-setup.exe" download>Скачать установщик</a>
         <p class="dl-note">Обычный установщик: ярлык в «Пуск», удаление через «Приложения», протокол <code>ehot://</code>.</p>
       </article>
 
@@ -194,7 +143,7 @@
           <span class="dl-os">macOS</span>
           <span class="dl-arch">Apple Silicon</span>
         </div>
-        <a class="btn btn-ghost btn-block" data-asset="mac-arm" href="downloads/EHOT-Launcher-2.0.0-osx-arm64.dmg" download>Скачать .dmg</a>
+        <a class="btn btn-ghost btn-block" data-asset="mac-arm" href="downloads/EHOT-Launcher-2.0.2-osx-arm64.dmg" download>Скачать .dmg</a>
         <p class="dl-note">M1–M4. Открыть образ и перетащить приложение в Applications.</p>
       </article>
 
@@ -203,7 +152,7 @@
           <span class="dl-os">macOS</span>
           <span class="dl-arch">Intel</span>
         </div>
-        <a class="btn btn-ghost btn-block" data-asset="mac-x64" href="downloads/EHOT-Launcher-2.0.0-osx-x64.dmg" download>Скачать .dmg</a>
+        <a class="btn btn-ghost btn-block" data-asset="mac-x64" href="downloads/EHOT-Launcher-2.0.2-osx-x64.dmg" download>Скачать .dmg</a>
         <p class="dl-note">Mac на процессорах Intel. Тот же образ с приложением.</p>
       </article>
 
@@ -212,8 +161,8 @@
           <span class="dl-os">Linux</span>
           <span class="dl-arch">x86-64</span>
         </div>
-        <a class="btn btn-ghost btn-block" data-asset="linux-x64" href="downloads/EHOT-Launcher-2.0.0-linux-x64.tar.gz" download>Скачать .tar.gz</a>
-        <p class="dl-note">Распакуйте и запустите <code>EHOT.Launcher</code>. Для Ubuntu/Debian есть <a href="downloads/EHOT-Launcher-2.0.0-linux-x64.deb" data-asset="linux-deb" download>.deb-пакет</a> — ярлык в меню сам.</p>
+        <a class="btn btn-ghost btn-block" data-asset="linux-x64" href="downloads/EHOT-Launcher-2.0.2-linux-x64.tar.gz" download>Скачать .tar.gz</a>
+        <p class="dl-note">Распакуйте и запустите <code>EHOT.Launcher</code>. Для Ubuntu/Debian есть <a href="downloads/EHOT-Launcher-2.0.2-linux-x64.deb" data-asset="linux-deb" download>.deb-пакет</a> — ярлык в меню сам.</p>
       </article>
     </div>
 
@@ -253,7 +202,7 @@
     <div class="warning">
       <b>Почему система предупреждает.</b>
       Сборки пока без коммерческой подписи, поэтому Windows SmartScreen показывает «неизвестный издатель»,
-      а macOS просит подтвердить запуск. Это не вирус, а отсутствие платного сертификата.
+      а macOS просит подтвердить запуск. Это предупреждение связано с отсутствием коммерческой подписи; проверяйте источник загрузки и контрольные суммы.
       На macOS: правый клик по приложению → «Открыть», или команда
       <code>xattr -dr com.apple.quarantine "/Applications/EHOT Launcher.app"</code>.
       Подпись и нотаризация — в планах.
@@ -277,9 +226,7 @@
       </details>
       <details>
         <summary>Почему Game Network иногда пишет «ограничено»?</summary>
-        <p>Полноценный сетевой туннель требует подписанного драйвера на Windows и Network Extension на macOS.
-           Без них лаунчер работает через прямое соединение или relay и честно сообщает об ограничении,
-           а не изображает подключение.</p>
+        <p>Интернет-комнаты через реле пока экспериментальные. В зависимости от сети, версий игры и модов подключение может не работать.</p>
       </details>
       <details>
         <summary>Моды и сборки — откуда?</summary>
@@ -288,8 +235,7 @@
       </details>
       <details>
         <summary>Есть ли Linux?</summary>
-        <p>Ядро лаунчера кроссплатформенное, сборка под Linux используется в автотестах.
-           Пользовательский установщик для Linux пока не публикуется.</p>
+        <p>Доступны сборки для Linux x86-64 в форматах .tar.gz и .deb. Работа на конкретном дистрибутиве может требовать дополнительной проверки.</p>
       </details>
     </div>
   </section>
