@@ -281,7 +281,10 @@ public sealed partial class RoomsViewModel : ViewModelBase, IDisposable
 
     public override Task OnNavigatedFromAsync()
     {
-        if (!HasMyRoom) _heartbeatTimer.Stop();
+        // Комната-ожидание живёт вне вкладки: если её таймер остановить здесь,
+        // опубликованная позже комната останется без heartbeat и сервер забудет её
+        // раньше, чем друг успеет войти.
+        if (!HasMyRoom && !IsPendingRoom) _heartbeatTimer.Stop();
         return Task.CompletedTask;
     }
 
@@ -775,6 +778,10 @@ public sealed partial class RoomsViewModel : ViewModelBase, IDisposable
         HasMyRoom = true;
         MyRoomName = room.Name;
         MyRoomAddress = room.Address;
+        // Комната может опубликоваться, когда открыта другая вкладка (мир нашёл
+        // таймер ожидания). Тогда heartbeat был остановлен при уходе со страницы —
+        // запускаем его заново, иначе запись комнаты устареет через 180 секунд.
+        if (IsSignedIn) _heartbeatTimer.Start();
     }
 
     private void ClearMyRoom()
@@ -783,6 +790,9 @@ public sealed partial class RoomsViewModel : ViewModelBase, IDisposable
         MyRoomName = string.Empty;
         MyRoomAddress = string.Empty;
     }
+
+    /// <summary>Для тестов: жив ли таймер продления комнаты.</summary>
+    internal bool IsHeartbeatRunning => _heartbeatTimer.IsEnabled;
 
     public void Dispose()
     {

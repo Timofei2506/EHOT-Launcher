@@ -353,6 +353,53 @@ public sealed class FriendsAndRoomsTests
         window.Close();
     }
 
+    [AvaloniaFact]
+    public async Task Rooms_PendingRoom_KeepsHeartbeatAliveWhenLeavingTab()
+    {
+        var service = new FakeEhotAccountService();
+        var fixture = CreateRoomsFixture(service);
+        var viewModel = fixture.ViewModel;
+
+        await viewModel.OnNavigatedToAsync();
+        viewModel.RoomNameInput = "Ждём мир";
+        await viewModel.OpenRoomCommand.ExecuteAsync(null);
+        Assert.True(viewModel.IsPendingRoom);
+
+        // Пользователь ушёл играть, не дожидаясь открытия мира: комната-ожидание
+        // и её таймер должны продолжать работать вне вкладки «Комнаты».
+        await viewModel.OnNavigatedFromAsync();
+        Assert.True(viewModel.IsPendingRoom);
+        Assert.True(viewModel.IsHeartbeatRunning);
+
+        viewModel.Dispose();
+    }
+
+    [AvaloniaFact]
+    public async Task Rooms_PendingRoom_PublishedWhileAway_KeepsHeartbeatAlive()
+    {
+        var service = new FakeEhotAccountService();
+        var fixture = CreateRoomsFixture(service);
+        var viewModel = fixture.ViewModel;
+
+        await viewModel.OnNavigatedToAsync();
+        viewModel.RoomNameInput = "Пятничный рейд";
+        await viewModel.OpenRoomCommand.ExecuteAsync(null);
+        Assert.True(viewModel.IsPendingRoom);
+
+        // Ушли со вкладки до открытия мира. Раньше heartbeat оставался остановленным,
+        // и сервер забывал комнату раньше, чем друг успевал войти.
+        await viewModel.OnNavigatedFromAsync();
+        Assert.False(viewModel.HasMyRoom);
+
+        fixture.Lan.Worlds.Add(new LanWorld("Пятничный рейд", "timofei.gl.joinmc.link:26001", "26001", true));
+        await viewModel.PollPendingRoomAsync();
+        Assert.False(viewModel.IsPendingRoom);
+        Assert.True(viewModel.HasMyRoom);
+        Assert.True(viewModel.IsHeartbeatRunning);
+
+        viewModel.Dispose();
+    }
+
     private sealed record ChatsFixture(ChatsViewModel ViewModel, FakeGameLauncher Launcher, FakeClipboard Clipboard);
 
     private sealed record RoomsFixture(RoomsViewModel ViewModel, FakeGameLauncher Launcher, FakeClipboard Clipboard, FakeLanDiscovery Lan);

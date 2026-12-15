@@ -44,6 +44,10 @@
     <ProjectReference Include="../EHOT.Launcher.Update/EHOT.Launcher.Update.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="EHOT.Launcher.UI.Tests" />
+  </ItemGroup>
+
   <!-- Канал обновлений: отдельный ПУБЛИЧНЫЙ репозиторий с установщиками
        (исходный код остаётся в закрытом репозитории). Переопределяется в CI:
        -p:UpdateRepository=owner/repo -->
