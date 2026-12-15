@@ -49,12 +49,20 @@ public sealed class ArgumentEntryConverter : JsonConverter<ArgumentEntry>
 
     public override void Write(Utf8JsonWriter writer, ArgumentEntry value, JsonSerializerOptions options)
     {
-        if (value.Value is not null)
+        if (value.Rules.Count == 0)
         {
-            writer.WriteStringValue(value.Value);
-        }
-        else
-        {
+            if (value.Value is not null)
+            {
+                writer.WriteStringValue(value.Value);
+                return;
+            }
+
+            if (value.Values.Count == 1)
+            {
+                writer.WriteStringValue(value.Values[0]);
+                return;
+            }
+
             writer.WriteStartArray();
             foreach (var v in value.Values)
             {
@@ -62,6 +70,29 @@ public sealed class ArgumentEntryConverter : JsonConverter<ArgumentEntry>
             }
 
             writer.WriteEndArray();
+            return;
         }
+
+        // Объект с rules нельзя сворачивать в массив строк: иначе после повторного
+        // чтения правила потеряются, а сам массив окажется недопустимым токеном.
+        writer.WriteStartObject();
+        if (value.Value is not null)
+        {
+            writer.WriteString("value", value.Value);
+        }
+        else
+        {
+            writer.WriteStartArray("value");
+            foreach (var v in value.Values)
+            {
+                writer.WriteStringValue(v);
+            }
+
+            writer.WriteEndArray();
+        }
+
+        writer.WritePropertyName("rules");
+        JsonSerializer.Serialize(writer, value.Rules, options);
+        writer.WriteEndObject();
     }
 }
