@@ -35,8 +35,8 @@ jobs:
       fail-fast: false
       matrix:
         # macos-latest сейчас указывает на macos-26 arm64 с длинной очередью:
-        # без runner'a GitHub отменяет джоб через 15 минут. macos-15 выдаётся стабильно.
-        os: [ubuntu-latest, windows-latest, macos-15]
+        # без runner'a GitHub отменяет джоб через 15 минут. macos-15-intel выдаётся стабильно.
+        os: [ubuntu-latest, windows-latest, macos-15-intel]
 
     steps:
       - name: Получить код
@@ -80,9 +80,9 @@ jobs:
         include:
           - os: windows-latest
             rid: win-x64
-          - os: macos-15
+          - os: macos-15-intel
             rid: osx-arm64
-          - os: macos-15
+          - os: macos-15-intel
             rid: osx-x64
           - os: ubuntu-latest
             rid: linux-x64
@@ -139,10 +139,10 @@ jobs:
             os: windows-latest
             rid: win-x64
           - platform: macos-arm64
-            os: macos-15
+            os: macos-15-intel
             rid: osx-arm64
           - platform: macos-x64
-            os: macos-15
+            os: macos-15-intel
             rid: osx-x64
           - platform: linux-x64
             os: ubuntu-latest
