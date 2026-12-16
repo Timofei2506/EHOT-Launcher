@@ -47,6 +47,7 @@ public sealed record HttpSettings
         "edge.forgecdn.net",
         "media.forgecdn.net",
         "maven.minecraftforge.net",
+        "files.minecraftforge.net",
         "maven.neoforged.net",
         "meta.fabricmc.net",
         "maven.fabricmc.net",
