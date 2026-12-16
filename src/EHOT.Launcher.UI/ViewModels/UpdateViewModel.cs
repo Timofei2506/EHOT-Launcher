@@ -60,7 +60,15 @@ public sealed partial class UpdateViewModel : ViewModelBase
 
     public bool HasUpdate => _lastCheck?.HasUpdate == true;
 
-    public bool IsVisible => HasUpdate || IsReady || IsDownloading;
+    public bool HasUpdateError => ErrorText is not null;
+
+    public bool IsVisible => HasUpdate || IsReady || IsDownloading || HasUpdateError;
+
+    partial void OnErrorTextChanged(string? value)
+    {
+        OnPropertyChanged(nameof(HasUpdateError));
+        OnPropertyChanged(nameof(IsVisible));
+    }
 
     /// <summary>Проверка при запуске и повторно по кнопке. cancelToken позволяет отменить «вручную».</summary>
     [RelayCommand]
@@ -74,6 +82,7 @@ public sealed partial class UpdateViewModel : ViewModelBase
 
         IsChecking = true;
         ErrorText = null;
+        StatusText = "Проверяю обновления…";
         try
         {
             var result = await _updates.CheckAsync(includePrerelease: true, ct).ConfigureAwait(true);
@@ -256,7 +265,10 @@ public sealed partial class UpdateViewModel : ViewModelBase
         ReleaseNotes = null;
         _plan = null;
         IsReady = false;
+        ErrorText = null;
+        StatusText = string.Empty;
         OnPropertyChanged(nameof(HasUpdate));
+        OnPropertyChanged(nameof(HasUpdateError));
         OnPropertyChanged(nameof(IsVisible));
     }
 

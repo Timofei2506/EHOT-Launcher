@@ -106,6 +106,49 @@ public sealed class UpdateServiceTests
     }
 
     [Fact]
+    public void BuildReleaseFromManifest_ReadsVersionFilesAndHash()
+    {
+        const string json = """
+            {"version":"2.0.5","publishedAt":"2026-12-16T12:00:00Z","notes":"Исправления","files":[
+              {"kind":"win","name":"EHOT-Launcher-2.0.5-win-x64-setup.exe","size":123,"sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","platform":"Windows x64"}
+            ]}
+            """;
+
+        var release = GitHubUpdateService.BuildReleaseFromManifest(
+            json, new Version(2, 0, 4), new Uri("https://launcher.mfiserli.de5.net/downloads/manifest.json"));
+
+        Assert.NotNull(release);
+        Assert.Equal(new Version(2, 0, 5), release!.Version);
+        Assert.Equal("v2.0.5", release.TagName);
+        var asset = Assert.Single(release.Assets);
+        Assert.Equal("EHOT-Launcher-2.0.5-win-x64-setup.exe", asset.Name);
+        Assert.Equal("https://launcher.mfiserli.de5.net/downloads/EHOT-Launcher-2.0.5-win-x64-setup.exe", asset.DownloadUrl.ToString());
+        Assert.Equal(new string('a', 64), asset.Sha256);
+    }
+
+    [Fact]
+    public void BuildReleaseFromManifest_IgnoresVersionThatIsNotNewer()
+    {
+        const string json = """{"version":"2.0.4","publishedAt":"2026-12-16T12:00:00Z","files":[{"name":"EHOT-Launcher-2.0.4-win-x64-setup.exe","size":1}]}""";
+
+        var release = GitHubUpdateService.BuildReleaseFromManifest(
+            json, new Version(2, 0, 4), new Uri("https://launcher.mfiserli.de5.net/downloads/manifest.json"));
+
+        Assert.Null(release);
+    }
+
+    [Fact]
+    public void BuildReleaseFromManifest_RequiresFiles()
+    {
+        const string json = """{"version":"2.0.5","publishedAt":"2026-12-16T12:00:00Z","files":[]}""";
+
+        var release = GitHubUpdateService.BuildReleaseFromManifest(
+            json, new Version(2, 0, 4), new Uri("https://launcher.mfiserli.de5.net/downloads/manifest.json"));
+
+        Assert.Null(release);
+    }
+
+    [Fact]
     public async Task CheckAsync_WithoutRepository_ReportsNotConfigured()
     {
         var options = new UpdateOptions { Repository = string.Empty, StagingRoot = string.Empty };

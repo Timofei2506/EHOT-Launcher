@@ -26,6 +26,12 @@ public sealed record UpdateOptions
 
     public string? GitHubToken { get; init; }
 
+    /// <summary>
+    /// Запасной канал — manifest сайта. Нужен, когда GitHub API недоступен
+    /// (блокировка провайдером или лимит 60 запросов в час на IP), а сайт открыт.
+    /// </summary>
+    public Uri? ManifestUrl { get; init; } = new Uri("https://launcher.mfiserli.de5.net/downloads/manifest.json");
+
     public bool IsConfigured => !string.IsNullOrWhiteSpace(Repository)
                                 && Repository.Contains('/', StringComparison.Ordinal)
                                 && !string.IsNullOrWhiteSpace(StagingRoot);
@@ -89,59 +95,164 @@ public sealed class GitHubUpdateService(
                 "Канал обновлений не настроен: в сборке не указан репозиторий релизов.");
         }
 
+        var current = CurrentVersion;
+        UpdateCheckResult githubResult;
         try
         {
             var url = $"https://api.github.com/repos/{options.Repository}/releases?per_page=10";
             using var request = new HttpRequestMessage(HttpMethod.Get, url);
             request.Headers.Accept.ParseAdd("application/vnd.github+json");
-            request.Headers.UserAgent.ParseAdd("EHOT-Launcher/" + CurrentVersion);
+            request.Headers.UserAgent.ParseAdd("EHOT-Launcher/" + current);
             if (!string.IsNullOrWhiteSpace(options.GitHubToken))
             {
                 request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", options.GitHubToken);
             }
 
-            using var response = await Http.SendAsync(request, ct).ConfigureAwait(false);
+            // Проверка не должна висеть минутами: для скачивания файлов таймаут отдельный.
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            timeout.CancelAfter(TimeSpan.FromSeconds(15));
+            using var response = await Http.SendAsync(request, timeout.Token).ConfigureAwait(false);
             if (!response.IsSuccessStatusCode)
             {
                 log.Warn("Update", $"GitHub вернул {(int)response.StatusCode} при проверке релизов.");
-                return new UpdateCheckResult(
-                    UpdateAvailability.Failed, null, CurrentVersion,
+                githubResult = new UpdateCheckResult(
+                    UpdateAvailability.Failed, null, current,
                     $"Сервер обновлений вернул {(int)response.StatusCode}.");
             }
-
-            var json = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
-            var releases = JsonSerializer.Deserialize<List<GitHubRelease>>(json, JsonOptions) ?? [];
-            var current = CurrentVersion;
-            var checkPrerelease = includePrerelease && options.IncludePrerelease;
-
-            var best = releases
-                .Where(r => !r.Draft)
-                .Where(r => checkPrerelease || !r.Prerelease)
-                .Select(ToReleaseInfo)
-                .Where(r => r is not null)
-                .Select(r => r!)
-                .Where(r => r.Version > current)
-                // В релизе должен быть хотя бы один файл для текущей платформы,
-                // иначе обновление нельзя предложить — пользователь получит ошибку при скачивании.
-                .Where(r => SelectAsset(r.Assets) is not null)
-                .OrderByDescending(r => r.Version)
-                .FirstOrDefault();
-
-            if (best is null)
+            else
             {
-                return new UpdateCheckResult(UpdateAvailability.UpToDate, null, current, "Установлена последняя версия.");
-            }
+                var json = await response.Content.ReadAsStringAsync(timeout.Token).ConfigureAwait(false);
+                var releases = JsonSerializer.Deserialize<List<GitHubRelease>>(json, JsonOptions) ?? [];
+                var checkPrerelease = includePrerelease && options.IncludePrerelease;
 
-            log.Info("Update", $"Доступно обновление {best.Version} (сейчас {current}).");
-            return new UpdateCheckResult(UpdateAvailability.Available, best, current, null);
+                var best = releases
+                    .Where(r => !r.Draft)
+                    .Where(r => checkPrerelease || !r.Prerelease)
+                    .Select(ToReleaseInfo)
+                    .Where(r => r is not null)
+                    .Select(r => r!)
+                    .Where(r => r.Version > current)
+                    // В релизе должен быть хотя бы один файл для текущей платформы,
+                    // иначе обновление нельзя предложить — пользователь получит ошибку при скачивании.
+                    .Where(r => SelectAsset(r.Assets) is not null)
+                    .OrderByDescending(r => r.Version)
+                    .FirstOrDefault();
+
+                if (best is not null)
+                {
+                    log.Info("Update", $"Доступно обновление {best.Version} (сейчас {current}).");
+                    return new UpdateCheckResult(UpdateAvailability.Available, best, current, null);
+                }
+
+                githubResult = new UpdateCheckResult(UpdateAvailability.UpToDate, null, current, "Установлена последняя версия.");
+            }
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
         {
             log.Warn("Update", $"Проверка обновлений не удалась: {ex.Message}");
-            return new UpdateCheckResult(
-                UpdateAvailability.Failed, null, CurrentVersion,
+            githubResult = new UpdateCheckResult(
+                UpdateAvailability.Failed, null, current,
                 "Не удалось связаться с сервером обновлений: " + ex.Message);
         }
+
+        // GitHub API может быть недоступен (блокировка провайдером, лимит 60 запросов в час
+        // на IP), хотя сайт и файлы релиза открываются. Пробуем manifest сайта.
+        if (githubResult.Status == UpdateAvailability.Failed)
+        {
+            var fallback = await CheckManifestAsync(current, ct).ConfigureAwait(false);
+            if (fallback is not null)
+            {
+                return fallback;
+            }
+        }
+
+        return githubResult;
+    }
+
+    /// <summary>
+    /// Запасная проверка через manifest сайта: версия, файлы и SHA-256 публикуются вместе
+    /// с релизом. Срабатывает только если GitHub API не ответил.
+    /// </summary>
+    private async Task<UpdateCheckResult?> CheckManifestAsync(Version current, CancellationToken ct)
+    {
+        if (options.ManifestUrl is null)
+        {
+            return null;
+        }
+
+        try
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, options.ManifestUrl);
+            request.Headers.Accept.ParseAdd("application/json");
+            request.Headers.UserAgent.ParseAdd("EHOT-Launcher/" + current);
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            timeout.CancelAfter(TimeSpan.FromSeconds(15));
+            using var response = await Http.SendAsync(request, timeout.Token).ConfigureAwait(false);
+            if (!response.IsSuccessStatusCode)
+            {
+                log.Warn("Update", $"Manifest сайта вернул {(int)response.StatusCode}.");
+                return null;
+            }
+
+            var json = await response.Content.ReadAsStringAsync(timeout.Token).ConfigureAwait(false);
+            var release = BuildReleaseFromManifest(json, current, options.ManifestUrl);
+            if (release is null || SelectAsset(release.Assets) is null)
+            {
+                return null;
+            }
+
+            log.Info("Update", $"Обновление {release.Version} найдено через manifest сайта.");
+            return new UpdateCheckResult(UpdateAvailability.Available, release, current, null);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
+        {
+            log.Warn("Update", $"Manifest сайта недоступен: {ex.Message}");
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Разбирает manifest сайта в релиз. Возвращает null, если версия не новее текущей
+    /// или в манифесте нет файлов.
+    /// </summary>
+    internal static ReleaseInfo? BuildReleaseFromManifest(string json, Version current, Uri manifestUrl)
+    {
+        var manifest = JsonSerializer.Deserialize<ManifestDto>(json, JsonOptions);
+        if (manifest is null)
+        {
+            return null;
+        }
+
+        var version = ParseVersion(manifest.Version);
+        if (version is null || version <= current)
+        {
+            return null;
+        }
+
+        var authority = new Uri(manifestUrl.GetLeftPart(UriPartial.Authority));
+        var assets = (manifest.Files ?? [])
+            .Where(f => !string.IsNullOrWhiteSpace(f.Name))
+            .Select(f => new ReleaseAsset(
+                f.Name,
+                new Uri(authority, "downloads/" + Uri.EscapeDataString(f.Name)),
+                f.Size,
+                0,
+                ParseBareSha256(f.Sha256)))
+            .ToList();
+        if (assets.Count == 0)
+        {
+            return null;
+        }
+
+        return new ReleaseInfo(
+            version,
+            $"v{version}",
+            $"EHOT Launcher {version}",
+            manifest.Notes,
+            new Uri(authority, "download"),
+            manifest.PublishedAt,
+            false,
+            assets);
     }
 
     public async Task<UpdatePlan> DownloadAsync(
@@ -540,6 +651,10 @@ public sealed class GitHubUpdateService(
         return hash.Length == 64 && hash.All(Uri.IsHexDigit) ? hash : null;
     }
 
+    /// <summary>SHA-256 из manifest сайта — без префикса «sha256:».</summary>
+    private static string? ParseBareSha256(string? hash)
+        => hash is { Length: 64 } && hash.All(Uri.IsHexDigit) ? hash : null;
+
     /// <summary>Достаёт версию из тега: v0.1.0-beta.1 → 0.1.0.</summary>
     public static Version? ParseVersion(string? raw)
     {
@@ -556,6 +671,21 @@ public sealed class GitHubUpdateService(
         }
 
         return Version.TryParse(text, out var version) ? version : null;
+    }
+
+    private sealed class ManifestDto
+    {
+        [JsonPropertyName("version")] public string Version { get; init; } = string.Empty;
+        [JsonPropertyName("publishedAt")] public DateTimeOffset PublishedAt { get; init; }
+        [JsonPropertyName("notes")] public string? Notes { get; init; }
+        [JsonPropertyName("files")] public List<ManifestFileDto> Files { get; init; } = [];
+    }
+
+    private sealed class ManifestFileDto
+    {
+        [JsonPropertyName("name")] public string Name { get; init; } = string.Empty;
+        [JsonPropertyName("size")] public long Size { get; init; }
+        [JsonPropertyName("sha256")] public string? Sha256 { get; init; }
     }
 
     private sealed record GitHubRelease

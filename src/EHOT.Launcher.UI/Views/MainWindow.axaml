@@ -79,7 +79,14 @@
       </Grid>
       <Grid Grid.Row="1" RowDefinitions="Auto,*">
         <Border IsVisible="{Binding Updates.IsVisible}" Background="#29171A" CornerRadius="8" Margin="16,0,16,8" Padding="12">
-          <StackPanel Orientation="Horizontal" Spacing="10"><TextBlock Text="{Binding Updates.StatusText}" VerticalAlignment="Center"/><Button Content="Скачать" Command="{Binding Updates.DownloadCommand}" IsVisible="{Binding Updates.HasUpdate}"/><Button Content="Установить и перезапустить" Command="{Binding Updates.InstallCommand}" IsVisible="{Binding Updates.IsReady}"/><Button Content="Закрыть" Command="{Binding Updates.DismissCommand}"/></StackPanel>
+          <StackPanel Orientation="Horizontal" Spacing="10">
+            <TextBlock Text="{Binding Updates.StatusText}" VerticalAlignment="Center" />
+            <TextBlock Text="{Binding Updates.ErrorText}" VerticalAlignment="Center" MaxWidth="520" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Updates.ErrorText}" IsVisible="{Binding Updates.HasUpdateError}" />
+            <Button Content="Повторить" Command="{Binding Updates.CheckCommand}" IsVisible="{Binding Updates.HasUpdateError}" />
+            <Button Content="Скачать" Command="{Binding Updates.DownloadCommand}" IsVisible="{Binding Updates.HasUpdate}" />
+            <Button Content="Установить и перезапустить" Command="{Binding Updates.InstallCommand}" IsVisible="{Binding Updates.IsReady}" />
+            <Button Content="Закрыть" Command="{Binding Updates.DismissCommand}" />
+          </StackPanel>
         </Border>
         <controls:PageHost Grid.Row="1" Content="{Binding CurrentPage}" Margin="16,0,16,16" />
       </Grid>

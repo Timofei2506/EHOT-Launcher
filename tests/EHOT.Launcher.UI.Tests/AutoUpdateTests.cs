@@ -33,7 +33,25 @@ public sealed class AutoUpdateTests
         Assert.True(vm.IsReady);
     }
 
-    private sealed class FakeUpdater(string? hash) : IUpdateService
+    [AvaloniaFact]
+    public async Task Update_CheckFailure_ShowsBannerAndCanBeDismissed()
+    {
+        var updater = new FakeUpdater(new string('a', 64), failCheck: true);
+        var vm = new UpdateViewModel(updater, new ToastService(), new FriendsAndRoomsTests.NullLogService());
+
+        await vm.CheckCommand.ExecuteAsync(null);
+
+        Assert.True(vm.HasUpdateError);
+        Assert.True(vm.IsVisible);
+        Assert.Contains("Не удалось проверить", vm.StatusText);
+        Assert.Equal("GitHub вернул 403.", vm.ErrorText);
+
+        vm.DismissCommand.Execute(null);
+        Assert.False(vm.HasUpdateError);
+        Assert.False(vm.IsVisible);
+    }
+
+    private sealed class FakeUpdater(string? hash, bool failCheck = false) : IUpdateService
     {
         public Version CurrentVersion => new(1, 0, 0);
         public bool IsConfigured => true;
@@ -43,6 +61,12 @@ public sealed class AutoUpdateTests
         public Task<UpdateCheckResult> CheckAsync(bool includePrerelease = true, CancellationToken ct = default)
         {
             Checks++;
+            if (failCheck)
+            {
+                return Task.FromResult(new UpdateCheckResult(
+                    UpdateAvailability.Failed, null, CurrentVersion, "GitHub вернул 403."));
+            }
+
             var asset = new ReleaseAsset("test.zip", new Uri("https://example.invalid/test.zip"), 100, 1, hash);
             var release = new ReleaseInfo(new Version(2, 0, 0), "v2.0.0", "Test", null,
                 new Uri("https://example.invalid/release"), DateTimeOffset.UtcNow, false, [asset]);
