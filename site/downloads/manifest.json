@@ -1,41 +1,41 @@
 {
-  "version": "2.0.3",
-  "publishedAt": "2026-12-15T10:31:12Z",
-  "notes": "## Исправления\n\n### Интернет-комнаты\n\n- Комната, созданная до открытия мира, больше не исчезает из списка у друзей: лаунчер продлевает её на сервере, даже если вы ушли со вкладки «Комнаты» и открыли другую.\n- Раньше при таком сценарии продление комнаты не запускалось, и сервер забывал о ней через три минуты — друг не мог подключиться.\n- Комната-ожидание продолжает работать в фоне: как только мир открыт «Для сети», лаунчер сам опубликует комнату.\n- Обновите лаунчер на обоих компьютерах — хозяину и другу.\n\n### Запуск Minecraft\n\n- Исправлено сохранение `version.json`: аргументы с правилами (Windows, демо-режим и другие) больше не теряются при записи. Раньше файл приходилось заново скачивать при каждом запуске игры.",
+  "version": "2.0.4",
+  "publishedAt": "2026-12-16T16:17:44Z",
+  "notes": "## Исправления\n\n### Forge\n\n- Исправлена доступность Forge: лаунчер блокировал собственный запрос к `files.minecraftforge.net`, поэтому загрузчик был неактивен для всех версий Minecraft, включая 1.20.1.\n- Теперь Forge 1.20.1 доступен в списке загрузчиков: рекомендуемая сборка 47.4.28 и последняя 47.4.29.\n\n### Интернет-комнаты и запуск\n\n- Включены исправления 2.0.3: продление комнаты-ожидания вне вкладки «Комнаты» и корректное сохранение аргументов `version.json`.",
   "files": [
     {
       "kind": "win",
-      "name": "EHOT-Launcher-2.0.3-win-x64-setup.exe",
-      "size": 63757534,
-      "sha256": "5ffaaffa6a43881fbb3a4a410fd49e0efdb1022163bfff6f3fb809dc38c58bce",
+      "name": "EHOT-Launcher-2.0.4-win-x64-setup.exe",
+      "size": 63746116,
+      "sha256": "3576a62cc713068b6115b463dc5d7ea713f8544b98db01e990843d7956626a7b",
       "platform": "Windows x64"
     },
     {
       "kind": "mac-arm",
-      "name": "EHOT-Launcher-2.0.3-osx-arm64.dmg",
-      "size": 82358665,
-      "sha256": "706e7cacaa8c43bf40edd56274245e6f56a4c2ff0a006ffa8d0a0c78753a5559",
+      "name": "EHOT-Launcher-2.0.4-osx-arm64.dmg",
+      "size": 82358707,
+      "sha256": "28564cf8e51b38946ff552adc2e4ffda7792162ed8b132db75b7180b099800d7",
       "platform": "macOS Apple Silicon"
     },
     {
       "kind": "mac-x64",
-      "name": "EHOT-Launcher-2.0.3-osx-x64.dmg",
-      "size": 83952430,
-      "sha256": "ba4c41e7c924c2942cbe00167d13d28b44346d44ec787e4b2e3b48d39d81e5ea",
+      "name": "EHOT-Launcher-2.0.4-osx-x64.dmg",
+      "size": 83952266,
+      "sha256": "f3e5e3c8737fdde057352ed3abe05229ff3436cc42d8d650f5a75c723126ca09",
       "platform": "macOS Intel"
     },
     {
       "kind": "linux-x64",
-      "name": "EHOT-Launcher-2.0.3-linux-x64.tar.gz",
-      "size": 73725546,
-      "sha256": "2a82ed3d6fe29502063ef4f6967d48c4faac6e235d37c3687444e11ffb697eee",
+      "name": "EHOT-Launcher-2.0.4-linux-x64.tar.gz",
+      "size": 73722956,
+      "sha256": "c0f5077a02fe580f61bd6138bd2145a8bd81ab5a9521f8b6c02cfcebaec01171",
       "platform": "Linux x64"
     },
     {
       "kind": "linux-deb",
-      "name": "EHOT-Launcher-2.0.3-linux-x64.deb",
-      "size": 63039532,
-      "sha256": "e00ced069625bec9415b904e4290da131b646108247ebe69d2048a318e30d030",
+      "name": "EHOT-Launcher-2.0.4-linux-x64.deb",
+      "size": 63039552,
+      "sha256": "2c931a9effc10115be050e257f1c0f28d3432bdaf9f933a1c78707fe8fc94969",
       "platform": "Linux x64 (Ubuntu/Debian)"
     }
   ],
