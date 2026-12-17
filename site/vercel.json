@@ -54,24 +54,24 @@
   ],
   "rewrites": [
     {
-      "source": "/downloads/EHOT-Launcher-2.1.0-win-x64-setup.exe",
-      "destination": "https://github.com/Timofei2506/EHOT-Launcher-Releases/releases/download/v2.1.0/EHOT-Launcher-2.1.0-win-x64-setup.exe"
+      "source": "/downloads/EHOT-Launcher-2.2.0-win-x64-setup.exe",
+      "destination": "https://github.com/Timofei2506/EHOT-Launcher-Releases/releases/download/v2.2.0/EHOT-Launcher-2.2.0-win-x64-setup.exe"
     },
     {
-      "source": "/downloads/EHOT-Launcher-2.1.0-osx-arm64.dmg",
-      "destination": "https://github.com/Timofei2506/EHOT-Launcher-Releases/releases/download/v2.1.0/EHOT-Launcher-2.1.0-osx-arm64.dmg"
+      "source": "/downloads/EHOT-Launcher-2.2.0-osx-arm64.dmg",
+      "destination": "https://github.com/Timofei2506/EHOT-Launcher-Releases/releases/download/v2.2.0/EHOT-Launcher-2.2.0-osx-arm64.dmg"
     },
     {
-      "source": "/downloads/EHOT-Launcher-2.1.0-osx-x64.dmg",
-      "destination": "https://github.com/Timofei2506/EHOT-Launcher-Releases/releases/download/v2.1.0/EHOT-Launcher-2.1.0-osx-x64.dmg"
+      "source": "/downloads/EHOT-Launcher-2.2.0-osx-x64.dmg",
+      "destination": "https://github.com/Timofei2506/EHOT-Launcher-Releases/releases/download/v2.2.0/EHOT-Launcher-2.2.0-osx-x64.dmg"
     },
     {
-      "source": "/downloads/EHOT-Launcher-2.1.0-linux-x64.tar.gz",
-      "destination": "https://github.com/Timofei2506/EHOT-Launcher-Releases/releases/download/v2.1.0/EHOT-Launcher-2.1.0-linux-x64.tar.gz"
+      "source": "/downloads/EHOT-Launcher-2.2.0-linux-x64.tar.gz",
+      "destination": "https://github.com/Timofei2506/EHOT-Launcher-Releases/releases/download/v2.2.0/EHOT-Launcher-2.2.0-linux-x64.tar.gz"
     },
     {
-      "source": "/downloads/EHOT-Launcher-2.1.0-linux-x64.deb",
-      "destination": "https://github.com/Timofei2506/EHOT-Launcher-Releases/releases/download/v2.1.0/EHOT-Launcher-2.1.0-linux-x64.deb"
+      "source": "/downloads/EHOT-Launcher-2.2.0-linux-x64.deb",
+      "destination": "https://github.com/Timofei2506/EHOT-Launcher-Releases/releases/download/v2.2.0/EHOT-Launcher-2.2.0-linux-x64.deb"
     },
     {
       "source": "/downloads/EHOT-Launcher-:file",

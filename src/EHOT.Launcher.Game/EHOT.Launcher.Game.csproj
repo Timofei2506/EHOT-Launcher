@@ -14,5 +14,8 @@
   <ItemGroup>
     <EmbeddedResource Include="Assets\ehot-skins\ehot-skins-mc1.20.1.jar" LogicalName="EHOT.Launcher.Game.Assets.ehot-skins.ehot-skins-mc1.20.1.jar" />
     <EmbeddedResource Include="Assets\ehot-skins\ehot-skins-mc1.21.1.jar" LogicalName="EHOT.Launcher.Game.Assets.ehot-skins.ehot-skins-mc1.21.1.jar" />
+    <EmbeddedResource Include="Assets\ehot-skins\ehot-skin-agent.jar"
+                      LogicalName="EHOT.Launcher.Game.Assets.ehot-skins.ehot-skin-agent.jar"
+                      Condition="Exists('Assets/ehot-skins/ehot-skin-agent.jar')" />
   </ItemGroup>
 </Project>

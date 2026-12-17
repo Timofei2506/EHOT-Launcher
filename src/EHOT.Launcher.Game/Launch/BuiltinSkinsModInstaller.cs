@@ -20,23 +20,22 @@ internal static class BuiltinSkinsModInstaller
     private const string ResourcePrefix = "EHOT.Launcher.Game.Assets.ehot-skins.";
     private static readonly string[] SupportedVersions = ["1.20.1", "1.21.1"];
 
+    public static bool IsSupported(GameProfile profile)
+        => profile.Loader == LoaderKind.Fabric
+           && SupportedVersions.Contains(profile.MinecraftVersion.Trim(), StringComparer.Ordinal);
+
     public static async Task EnsureAsync(GameProfile profile, ILogService log, CancellationToken ct = default)
     {
         try
         {
             ct.ThrowIfCancellationRequested();
 
-            if (profile.Loader != LoaderKind.Fabric)
+            if (!IsSupported(profile))
             {
-                return; // Vanilla/Forge/NeoForge/Quilt — не трогаем.
+                return;
             }
 
             var mc = profile.MinecraftVersion.Trim();
-            if (!SupportedVersions.Contains(mc, StringComparer.Ordinal))
-            {
-                log.Info("EhotSkins", $"Встроенный skin-мод не собран под Minecraft {mc} — пропускаю (игра стартует как обычно).");
-                return;
-            }
 
             var modsDir = Path.Combine(profile.InstanceDirectory, "mods");
             Directory.CreateDirectory(modsDir);

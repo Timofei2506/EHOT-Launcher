@@ -19,7 +19,7 @@ permissions:
 
 env:
   # Версия приложения в одном месте: Directory.Build.props → <Version>. Здесь только читаем.
-  APP_VERSION: '2.1.0'
+  APP_VERSION: '2.2.0'
   # Релизы (установщики) публикуются в отдельном публичном репозитории.
   # Из него же лаунчер и сайт берут список версий — без токена.
   UPDATE_REPOSITORY: Timofei2506/EHOT-Launcher-Releases
@@ -28,8 +28,33 @@ env:
   DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
 
 jobs:
+  build-skin-agent:
+    name: Сборка EHOT Skin System
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Получить код
+        uses: actions/checkout@v4
+
+      - name: Установить Java 17 для skin-agent
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Собрать автономный skin-agent
+        run: bash skins-agent/build.sh skins-agent/build/ehot-skin-agent.jar
+
+      - name: Сохранить skin-agent для сборок лаунчера
+        uses: actions/upload-artifact@v4
+        with:
+          name: ehot-skin-agent
+          path: skins-agent/build/ehot-skin-agent.jar
+          if-no-files-found: error
+
   build-test:
     name: Сборка и тесты (${{ matrix.os }})
+    needs: build-skin-agent
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -41,6 +66,12 @@ jobs:
     steps:
       - name: Получить код
         uses: actions/checkout@v4
+
+      - name: Встроить EHOT Skin System в лаунчер
+        uses: actions/download-artifact@v4
+        with:
+          name: ehot-skin-agent
+          path: src/EHOT.Launcher.Game/Assets/ehot-skins
 
       - name: Установить .NET 10
         uses: actions/setup-dotnet@v4
@@ -72,7 +103,7 @@ jobs:
   publish:
     name: Сборка приложения (${{ matrix.rid }})
     # Запускаем только если сборка и тесты прошли на всех системах.
-    needs: build-test
+    needs: [build-test, build-skin-agent]
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -90,6 +121,12 @@ jobs:
     steps:
       - name: Получить код
         uses: actions/checkout@v4
+
+      - name: Встроить EHOT Skin System в лаунчер
+        uses: actions/download-artifact@v4
+        with:
+          name: ehot-skin-agent
+          path: src/EHOT.Launcher.Game/Assets/ehot-skins
 
       - name: Установить .NET 10
         uses: actions/setup-dotnet@v4
@@ -129,7 +166,7 @@ jobs:
 
   installers:
     name: Установщик (${{ matrix.platform }})
-    needs: [build-test, publish]
+    needs: [build-test, publish, build-skin-agent]
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -151,6 +188,12 @@ jobs:
     steps:
       - name: Получить код
         uses: actions/checkout@v4
+
+      - name: Встроить EHOT Skin System в лаунчер
+        uses: actions/download-artifact@v4
+        with:
+          name: ehot-skin-agent
+          path: src/EHOT.Launcher.Game/Assets/ehot-skins
 
       - name: Установить .NET 10
         uses: actions/setup-dotnet@v4

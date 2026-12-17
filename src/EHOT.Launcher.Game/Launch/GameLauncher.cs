@@ -134,9 +134,17 @@ public sealed class GameLauncher(
             }
         }
 
-        // EHOT Skins: встроенный Fabric-мод для профилей Fabric (подкладывается в mods\ до старта игры).
-        // Не влияет на Vanilla; при любой ошибке — лог и запуск как обычно.
-        await BuiltinSkinsModInstaller.EnsureAsync(profile, log, ct).ConfigureAwait(false);
+        // Старые Fabric-версии пока используют встроенный клиентский мод. Для Vanilla и
+        // остальных профилей скины подключаются Java-agent-ом без Fabric/Forge-загрузчика.
+        string? ehotSkinAgentPath = null;
+        if (BuiltinSkinsModInstaller.IsSupported(profile))
+        {
+            await BuiltinSkinsModInstaller.EnsureAsync(profile, log, ct).ConfigureAwait(false);
+        }
+        else
+        {
+            ehotSkinAgentPath = await EhotSkinAgentInstaller.EnsureAsync(paths, log, ct).ConfigureAwait(false);
+        }
 
         var logDir = paths.LogsDirectory;
         Directory.CreateDirectory(logDir);
@@ -182,6 +190,12 @@ public sealed class GameLauncher(
         };
 
         var jvmArgs = argumentBuilder.BuildJvmArguments(version, context).ToList();
+        if (ehotSkinAgentPath is not null)
+        {
+            jvmArgs.Insert(0, $"-javaagent:{ehotSkinAgentPath}");
+            log.Info("EhotSkins", $"Подключён EHOT Skin System для Minecraft {profile.MinecraftVersion} без загрузчика модов.");
+        }
+
         jvmArgs.AddRange(profile.ExtraJvmArgs);
         var gameArgs = argumentBuilder.BuildGameArguments(version, context).ToList();
         gameArgs.AddRange(profile.ExtraGameArgs);
