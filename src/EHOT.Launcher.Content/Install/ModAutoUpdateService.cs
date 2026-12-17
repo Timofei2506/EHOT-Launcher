@@ -34,6 +34,13 @@ public sealed class ModAutoUpdateService(
     IContentInstallService content,
     ILogService log) : IModAutoUpdateService
 {
+    /// <summary>
+    /// Общий бюджет на проверку обновлений модов перед запуском игры. Один зависший
+    /// запрос к Modrinth не должен держать запуск по 45 секунд; скачивание уже
+    /// найденного обновления под этот бюджет не попадает.
+    /// </summary>
+    public TimeSpan UpdateCheckBudget { get; init; } = TimeSpan.FromSeconds(15);
+
     public async Task<OperationResult<IReadOnlyList<InstalledContent>>> CheckAsync(
         string profileId, string gameVersion, LoaderKind loader, CancellationToken ct = default)
     {
@@ -64,10 +71,18 @@ public sealed class ModAutoUpdateService(
             return OperationResult<ModAutoUpdateOutcome>.Ok(ModAutoUpdateOutcome.Empty);
         }
 
+        using var budget = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        budget.CancelAfter(UpdateCheckBudget);
+
         List<InstalledContent> installed;
         try
         {
-            installed = await GetUpdatableModsAsync(profileId, ct).ConfigureAwait(false);
+            installed = await GetUpdatableModsAsync(profileId, budget.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (budget.IsCancellationRequested && !ct.IsCancellationRequested)
+        {
+            return OperationResult<ModAutoUpdateOutcome>.Ok(new ModAutoUpdateOutcome(
+                0, [], ["Проверка обновлений модов заняла слишком долго — запускаю игру с текущими версиями."]));
         }
         catch (Exception ex)
         {
@@ -87,14 +102,34 @@ public sealed class ModAutoUpdateService(
         foreach (var item in installed)
         {
             ct.ThrowIfCancellationRequested();
+            if (budget.IsCancellationRequested)
+            {
+                messages.Add("Проверка обновлений модов заняла слишком долго — запускаю игру с текущими версиями.");
+                log.Warn("ModUpdate", $"Бюджет проверки {UpdateCheckBudget.TotalSeconds:0} с исчерпан — оставшиеся моды не проверены.");
+                break;
+            }
+
             try
             {
-                var candidate = await FindCandidateAsync(item, gameVersion, loader, ct).ConfigureAwait(false);
+                ContentVersion? candidate;
+                try
+                {
+                    candidate = await FindCandidateAsync(item, gameVersion, loader, budget.Token).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException) when (budget.IsCancellationRequested && !ct.IsCancellationRequested)
+                {
+                    messages.Add("Проверка обновлений модов заняла слишком долго — запускаю игру с текущими версиями.");
+                    log.Warn("ModUpdate", $"Бюджет проверки {UpdateCheckBudget.TotalSeconds:0} с исчерпан на моде {item.ProjectTitle}.");
+                    break;
+                }
+
                 if (candidate is null)
                 {
                     continue;
                 }
 
+                // Найденное обновление скачиваем уже без бюджета проверки: это реальная
+                // работа, а не «вечный» запрос к серверу.
                 var install = await content
                     .InstallAsync(candidate, ContentType.Mod, instanceDirectory, profileId, resolveDependencies: false, ct: ct)
                     .ConfigureAwait(false);
@@ -150,6 +185,10 @@ public sealed class ModAutoUpdateService(
             return candidate is not null && !string.Equals(candidate.Id, item.VersionId, StringComparison.Ordinal)
                 ? candidate
                 : null;
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
         }
         catch (Exception ex)
         {

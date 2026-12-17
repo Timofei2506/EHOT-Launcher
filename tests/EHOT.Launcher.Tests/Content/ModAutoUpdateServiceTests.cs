@@ -97,6 +97,31 @@ public sealed class ModAutoUpdateServiceTests
         Assert.Equal(0, result.Value!.Updated);
     }
 
+    [Fact]
+    public async Task UpdateAll_SlowProvider_StopsAfterBudget_WithoutBreakingLaunch()
+    {
+        var mod = new InstalledContent
+        {
+            Id = "slow-1", ProfileId = "p1", Type = ContentType.Mod, ProviderId = "modrinth",
+            ProjectId = "slow", VersionId = "v1", ProjectTitle = "SlowMod",
+            FileName = "slow.jar", RelativePath = "mods/slow.jar", Enabled = true
+        };
+        var sut = new ModAutoUpdateService(
+            new FakeRepository(mod),
+            new FakeRegistry(new SlowProvider()),
+            new FakeContentInstallService(),
+            new NullLog())
+        {
+            UpdateCheckBudget = TimeSpan.FromMilliseconds(100)
+        };
+
+        var result = await sut.UpdateAllAsync("p1", "/tmp/mc", "1.21.4", LoaderKind.Fabric, TestContext.Current.CancellationToken);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(0, result.Value!.Updated);
+        Assert.Contains(result.Value.Messages, m => m.Contains("слишком долго", StringComparison.Ordinal));
+    }
+
     // ── fakes ──
 
     private sealed class FakeRepository(params InstalledContent[] items) : IInstalledContentRepository
@@ -152,6 +177,27 @@ public sealed class ModAutoUpdateServiceTests
         public Task<IReadOnlyList<ContentVersion>> GetVersionsAsync(string projectId, string? minecraftVersion = null, LoaderKind? loader = null, CancellationToken ct = default)
             => throw new HttpRequestException("boom");
         public Task<ContentVersion?> GetVersionAsync(string versionId, CancellationToken ct = default) => throw new HttpRequestException("boom");
+    }
+
+    /// <summary>Провайдер, который никогда не отвечает: имитирует зависший запрос Modrinth.</summary>
+    private sealed class SlowProvider : IContentProvider
+    {
+        public string Id => "modrinth";
+        public string DisplayName => "Modrinth";
+        public bool IsAvailable => true;
+        public string? UnavailableReason => null;
+        public ContentType[] SupportedTypes => [ContentType.Mod];
+
+        public Task<ContentSearchPage> SearchAsync(ContentSearchQuery query, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<ContentProject?> GetProjectAsync(string idOrSlug, CancellationToken ct = default) => throw new NotSupportedException();
+
+        public async Task<IReadOnlyList<ContentVersion>> GetVersionsAsync(string projectId, string? minecraftVersion = null, LoaderKind? loader = null, CancellationToken ct = default)
+        {
+            await Task.Delay(Timeout.Infinite, ct).ConfigureAwait(false);
+            return [];
+        }
+
+        public Task<ContentVersion?> GetVersionAsync(string versionId, CancellationToken ct = default) => throw new NotSupportedException();
     }
 
     private sealed class FakeRegistry(IContentProvider primary) : IContentProviderRegistry
