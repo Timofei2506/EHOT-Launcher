@@ -1,5 +1,5 @@
-d28a7e1665005303b505e1b73ca3454374a4717fa492adb5afbfad607cbb17f3  EHOT-Launcher-2.1.0-linux-x64.deb
-f62f2d89f33d3d921a884cd4be2e232da75a22b13c7d58cd9632846d871fcf7d  EHOT-Launcher-2.1.0-linux-x64.tar.gz
-dc9326122677df6096864133318a9fea1525cd67ad380b96eeea8f5f9d742d32  EHOT-Launcher-2.1.0-osx-arm64.dmg
-2e8fb619b6b27cc8a4ae078a33d0c0c3c782184c6939603408aebd3ed6e363ee  EHOT-Launcher-2.1.0-osx-x64.dmg
-737de19afc3a56c121938b176165db671a2bacf96f85603ba1db0b5466afd5e6  EHOT-Launcher-2.1.0-win-x64-setup.exe
+f448ddece70597d666af0a901232142a5dead113c58d81f01b24c0d898a915f0  EHOT-Launcher-2.2.0-linux-x64.deb
+b917bb8d666dd9861e8e586d18adfdf3bc0fd7698a700e40a0ad035ba685dec3  EHOT-Launcher-2.2.0-linux-x64.tar.gz
+5eac5e4d8e64db2ac6111007a711f7808fe8e2e427799a45f4460463edb877b3  EHOT-Launcher-2.2.0-osx-arm64.dmg
+ea146ac22f1f5e989dda15c75c3f807e177b1eef17c6f49c66eeadcf576ee329  EHOT-Launcher-2.2.0-osx-x64.dmg
+11ed49f78a338401d5abeec166c47ef080bc08fece36bd0f82e0af7da9416296  EHOT-Launcher-2.2.0-win-x64-setup.exe
