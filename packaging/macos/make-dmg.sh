@@ -60,7 +60,28 @@ STAGE="$(mktemp -d)"
 cp -R "$BUNDLE" "$STAGE/"
 ln -s /Applications "$STAGE/Applications"
 cp "$ROOT/packaging/common/guide-macos.html" "$STAGE/НАЧНИТЕ ЗДЕСЬ.html"
-hdiutil create -volname "EHOT Launcher" -srcfolder "$STAGE" -ov -format UDZO "$DMG" >/dev/null
+# На macOS-раннере может остаться смонтированный том с тем же именем (например,
+# после прерванного задания). Тогда hdiutil create падает с «Resource busy».
+detach_volume() {
+  if [ -d "/Volumes/$APP_NAME" ]; then
+    hdiutil detach "/Volumes/$APP_NAME" -force >/dev/null 2>&1 || true
+  fi
+}
+
+detach_volume
+for attempt in 1 2 3; do
+  if hdiutil create -volname "$APP_NAME" -srcfolder "$STAGE" -ov -format UDZO "$DMG" >/dev/null; then
+    break
+  fi
+  if [ "$attempt" -eq 3 ]; then
+    echo "ОШИБКА: hdiutil create не удалось за 3 попытки" >&2
+    rm -rf "$STAGE"
+    exit 1
+  fi
+  echo "hdiutil create не удался (попытка $attempt), отмонтирую том и повторяю..."
+  detach_volume
+  sleep 3
+done
 rm -rf "$STAGE"
 
 echo "Готово: $DMG ($(du -h "$DMG" | cut -f1))"
