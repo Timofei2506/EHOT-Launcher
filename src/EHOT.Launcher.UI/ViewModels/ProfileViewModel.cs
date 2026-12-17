@@ -3,6 +3,7 @@ using System.Net.Http;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using EHOT.Launcher.Auth;
+using EHOT.Launcher.Core.Achievements;
 using EHOT.Launcher.Core.Models;
 using EHOT.Launcher.Core.Results;
 using EHOT.Launcher.Core.Diagnostics;
@@ -30,6 +31,7 @@ public sealed partial class ProfileViewModel : ViewModelBase
     private readonly ILogService _log;
     private readonly IAppPaths _paths;
     private readonly PresenceReporter _presence;
+    private readonly IAchievementService _achievements;
 
     public ProfileViewModel(
         IAppState state,
@@ -44,6 +46,7 @@ public sealed partial class ProfileViewModel : ViewModelBase
         ILogService log,
         IAppPaths paths,
         PresenceReporter presence,
+        IAchievementService achievements,
         EhotAuthViewModel auth)
     {
         _state = state;
@@ -58,6 +61,7 @@ public sealed partial class ProfileViewModel : ViewModelBase
         _log = log;
         _paths = paths;
         _presence = presence;
+        _achievements = achievements;
         Auth = auth;
 
         MicrosoftConfigured = microsoft.IsConfigured;
@@ -67,6 +71,17 @@ public sealed partial class ProfileViewModel : ViewModelBase
     }
 
     public ObservableCollection<AccountInfo> Accounts { get; } = [];
+
+    /// <summary>Все достижения каталога: открытые ярко, закрытые приглушённо.</summary>
+    public ObservableCollection<EhotAchievementRow> Achievements { get; } = [];
+
+    public bool HasUnlockedAchievements => Achievements.Any(item => item.IsUnlocked);
+
+    public int UnlockedAchievements => Achievements.Count(item => item.IsUnlocked);
+
+    public int TotalAchievements { get; } = AchievementCatalog.All.Count;
+
+    public string AchievementProgress => $"{UnlockedAchievements} / {TotalAchievements}";
 
     public bool MicrosoftConfigured { get; }
 
@@ -144,6 +159,28 @@ public sealed partial class ProfileViewModel : ViewModelBase
         {
             await DownloadProfileSkinAsync(ct).ConfigureAwait(true);
         }
+
+        await LoadAchievementsAsync(ct).ConfigureAwait(true);
+    }
+
+    private async Task LoadAchievementsAsync(CancellationToken ct = default)
+    {
+        var snapshot = await _achievements.SyncLocalAsync(ct).ConfigureAwait(true);
+        Achievements.Clear();
+        foreach (var row in AchievementRows.Build(snapshot))
+        {
+            Achievements.Add(row);
+        }
+
+        OnPropertyChanged(nameof(HasUnlockedAchievements));
+        OnPropertyChanged(nameof(UnlockedAchievements));
+        OnPropertyChanged(nameof(AchievementProgress));
+    }
+
+    [RelayCommand]
+    private async Task RefreshAchievementsAsync(CancellationToken ct)
+    {
+        await LoadAchievementsAsync(ct).ConfigureAwait(true);
     }
 
     private static readonly HttpClient SkinHttp = new() { Timeout = TimeSpan.FromSeconds(20) };

@@ -14,6 +14,11 @@ public sealed record EhotReputation(
     [property: JsonPropertyName("avg")] double? Average,
     [property: JsonPropertyName("count")] int Count);
 
+/// <summary>Достижение игрока EHOT, синхронизированное из одиночных миров Minecraft.</summary>
+public sealed record EhotAchievement(
+    [property: JsonPropertyName("id")] string Id,
+    [property: JsonPropertyName("unlockedAt")] DateTimeOffset? UnlockedAt);
+
 /// <summary>
 /// Профиль игрока EHOT (DTO от edge-функций). Поля presence/reputation приходят только
 /// в ответе /friends (своего Current они не наполняют).
@@ -118,6 +123,14 @@ public interface IEhotAccountService
     Task<OperationResult> SendPresenceAsync(string? state, string? game, string? server = null, CancellationToken ct = default);
     /// <summary>Оценить друга от 1 до 5 звёзд. Единственная оценка на пару — повторная заменяет прежнюю.</summary>
     Task<OperationResult<EhotReputation>> RateFriendAsync(string nick, int stars, CancellationToken ct = default);
+
+    /// <summary>Загрузить открытые достижения (ID advancement-ов) в профиль EHOT.</summary>
+    Task<OperationResult> SyncAchievementsAsync(IReadOnlyCollection<string> ids, CancellationToken ct = default)
+        => Task.FromResult(OperationResult.Fail(ErrorCode.Network, "Синхронизация достижений недоступна."));
+
+    /// <summary>Достижения игрока по нику — их видят друзья в его профиле.</summary>
+    Task<OperationResult<IReadOnlyList<EhotAchievement>>> GetAchievementsAsync(string nick, CancellationToken ct = default)
+        => Task.FromResult(OperationResult<IReadOnlyList<EhotAchievement>>.Fail(ErrorCode.Network, "Достижения недоступны."));
 
     /// <summary>
     /// Отправить отчёт о ПК (характеристики + полный лог + моды) в диагностику EHOT.
@@ -416,6 +429,37 @@ public sealed class EhotAccountService(ISecretStore secrets, ILogService log) : 
             : OperationResult<EhotReputation>.Fail(result.Code, result.Message ?? "Не удалось оценить друга.");
     }
 
+    public async Task<OperationResult> SyncAchievementsAsync(IReadOnlyCollection<string> ids, CancellationToken ct = default)
+    {
+        // На сервер уходят только ванильные ID из каталога: достижения модов остаются локальными.
+        var known = Core.Achievements.AchievementCatalog.Normalize(ids).Take(500).ToArray();
+        if (known.Length == 0)
+        {
+            return OperationResult.Ok();
+        }
+
+        var result = await SendAuthedAsync<OkResponse>(
+            "POST", "/ehot-achievements",
+            JsonSerializer.Serialize(new { ids = known }), ct).ConfigureAwait(false);
+        return result.IsSuccess
+            ? OperationResult.Ok()
+            : OperationResult.Fail(result.Code, result.Message ?? "Не удалось сохранить достижения.");
+    }
+
+    public async Task<OperationResult<IReadOnlyList<EhotAchievement>>> GetAchievementsAsync(string nick, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(nick))
+        {
+            return OperationResult<IReadOnlyList<EhotAchievement>>.Fail(ErrorCode.Validation, "Не указан ник игрока.");
+        }
+
+        var result = await SendAuthedAsync<AchievementsResponse>(
+            "GET", $"/ehot-achievements?nick={Uri.EscapeDataString(nick.Trim())}", null, ct).ConfigureAwait(false);
+        return result.IsSuccess
+            ? OperationResult<IReadOnlyList<EhotAchievement>>.Ok(result.Value?.Achievements ?? [])
+            : OperationResult<IReadOnlyList<EhotAchievement>>.Fail(result.Code, result.Message ?? "Не удалось получить достижения.");
+    }
+
     public void Dispose() => _sessionGate.Dispose();
 
     // --- внутренняя кухня -------------------------------------------------
@@ -671,5 +715,10 @@ public sealed class EhotAccountService(ISecretStore secrets, ILogService log) : 
     private sealed class RateResponse
     {
         [JsonPropertyName("reputation")] public EhotReputation? Reputation { get; set; }
+    }
+
+    private sealed class AchievementsResponse
+    {
+        [JsonPropertyName("achievements")] public List<EhotAchievement>? Achievements { get; set; }
     }
 }

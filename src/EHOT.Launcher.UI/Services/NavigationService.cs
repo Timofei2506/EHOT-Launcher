@@ -48,6 +48,7 @@ public sealed class NavigationService(IServiceProvider services, ILogger<Navigat
         new("settings", "Настройки", "IconSettings", typeof(SettingsViewModel)),
         new("news", "Новости", "IconNews", typeof(NewsViewModel)),
         new("chats", "Чаты", "IconChat", typeof(ChatsViewModel), IsPrimary: false),
+        new("friend-profile", "Профиль друга", "IconUser", typeof(FriendProfileViewModel), IsPrimary: false),
         new("gallery", "Галерея", "IconGallery", typeof(GalleryViewModel), IsPrimary: false),
         new("servers", "Серверы", "IconServer", typeof(ServersViewModel), IsPrimary: false),
         new("builds", "Сборки", "IconBox", typeof(BuildsViewModel), IsPrimary: false),

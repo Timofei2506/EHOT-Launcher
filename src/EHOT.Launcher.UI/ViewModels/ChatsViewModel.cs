@@ -11,10 +11,10 @@ using EHOT.Launcher.UI.Services;
 namespace EHOT.Launcher.UI.ViewModels;
 
 /// <summary>
-/// Вкладка «Чаты»: список друзей, заявки и переписка. Профиль друга открывается
-/// оверлей-карточкой (OpenFriendCommand); оттуда — «Написать», «Войти», «Убрать из друзей».
+/// Вкладка «Чаты»: список друзей, заявки и переписка. Клик по другу открывает
+/// полноценную страницу профиля (FriendProfileViewModel) вместо всплывающей карточки.
 /// </summary>
-public sealed partial class ChatsViewModel : ViewModelBase, IDisposable
+public sealed partial class ChatsViewModel : ViewModelBase, INavigationAware, IDisposable
 {
     private static readonly HttpClient SkinHttp = new() { Timeout = TimeSpan.FromSeconds(20) };
 
@@ -25,6 +25,7 @@ public sealed partial class ChatsViewModel : ViewModelBase, IDisposable
     private readonly IClipboardService _clipboard;
     private readonly RoomJoinService _join;
     private readonly FriendRoomsState _rooms;
+    private readonly INavigationService _navigation;
     private readonly DispatcherTimer _unreadTimer;
     private readonly DispatcherTimer _chatTimer;
     private readonly DispatcherTimer _friendAgeTimer;
@@ -38,6 +39,7 @@ public sealed partial class ChatsViewModel : ViewModelBase, IDisposable
         IClipboardService clipboard,
         RoomJoinService join,
         FriendRoomsState rooms,
+        INavigationService navigation,
         EhotAuthViewModel auth)
     {
         _ehot = ehot;
@@ -47,6 +49,7 @@ public sealed partial class ChatsViewModel : ViewModelBase, IDisposable
         _clipboard = clipboard;
         _join = join;
         _rooms = rooms;
+        _navigation = navigation;
         Auth = auth;
 
         _ehot.Changed += OnEhotChanged;
@@ -87,9 +90,6 @@ public sealed partial class ChatsViewModel : ViewModelBase, IDisposable
     private EhotFriendRow? _selectedFriend;
 
     [ObservableProperty]
-    private EhotFriendRow? _openedProfile;
-
-    [ObservableProperty]
     private int _unreadTotal;
 
     [ObservableProperty]
@@ -111,21 +111,14 @@ public sealed partial class ChatsViewModel : ViewModelBase, IDisposable
 
     public bool HasSelectedFriend => SelectedFriend is not null;
 
-    public bool HasOpenedProfile => OpenedProfile is not null;
-
-    public bool OpenedHasRoom => OpenedProfile?.FriendRoom is not null;
-
     public string ChatHeader => SelectedFriend is null ? string.Empty : $"Переписка с {SelectedFriend.Nick}";
-
-    partial void OnOpenedProfileChanged(EhotFriendRow? value)
-    {
-        OnPropertyChanged(nameof(HasOpenedProfile));
-        OnPropertyChanged(nameof(OpenedHasRoom));
-    }
 
     // ---------- жизненный цикл ----------
 
     public override async Task OnNavigatedToAsync(CancellationToken ct = default)
+        => await LoadChatsAsync(ct).ConfigureAwait(true);
+
+    private async Task LoadChatsAsync(CancellationToken ct)
     {
         await _ehot.LoadSessionAsync(ct).ConfigureAwait(true);
         RefreshProfileState();
@@ -149,6 +142,24 @@ public sealed partial class ChatsViewModel : ViewModelBase, IDisposable
         return Task.CompletedTask;
     }
 
+    /// <summary>Возврат из профиля друга: параметр — ник, которого нужно открыть в чате.</summary>
+    public async Task OnNavigatedToAsync(object? parameter, CancellationToken ct = default)
+    {
+        await LoadChatsAsync(ct).ConfigureAwait(true);
+
+        var target = parameter switch
+        {
+            EhotFriendRow row => Friends.FirstOrDefault(friend => string.Equals(friend.Nick, row.Nick, StringComparison.OrdinalIgnoreCase)),
+            string nick => Friends.FirstOrDefault(friend => string.Equals(friend.Nick, nick, StringComparison.OrdinalIgnoreCase)),
+            _ => null
+        };
+
+        if (target is not null)
+        {
+            await SelectFriendAsync(target, ct).ConfigureAwait(true);
+        }
+    }
+
     private void OnEhotChanged() => RefreshProfileState();
 
     private void RefreshProfileState()
@@ -161,7 +172,6 @@ public sealed partial class ChatsViewModel : ViewModelBase, IDisposable
             OutgoingRequests.Clear();
             Messages.Clear();
             SelectedFriend = null;
-            OpenedProfile = null;
             UnreadTotal = 0;
             HasUnreadTotal = false;
         }
@@ -172,11 +182,6 @@ public sealed partial class ChatsViewModel : ViewModelBase, IDisposable
         foreach (var row in Friends)
         {
             row.FriendRoom = _rooms.RoomFor(row.Nick);
-        }
-
-        if (OpenedProfile is not null)
-        {
-            OnPropertyChanged(nameof(OpenedHasRoom));
         }
     }
 
@@ -238,7 +243,6 @@ public sealed partial class ChatsViewModel : ViewModelBase, IDisposable
             return;
         }
 
-        CloseProfileIf(row);
         if (ReferenceEquals(SelectedFriend, row))
         {
             SelectedFriend = null;
@@ -251,28 +255,10 @@ public sealed partial class ChatsViewModel : ViewModelBase, IDisposable
         await RefreshFriendsAsync(ct).ConfigureAwait(true);
     }
 
-    /// <summary>Открыть оверлей-карточку профиля игрока.</summary>
+    /// <summary>Открыть полноценную страницу друга — не всплывающую карточку.</summary>
     [RelayCommand]
-    private void OpenFriend(EhotFriendRow row) => OpenedProfile = row;
-
-    [RelayCommand]
-    private void CloseProfile() => OpenedProfile = null;
-
-    /// <summary>«Написать» из оверлея: выбираем друга в чат и закрываем карточку.</summary>
-    [RelayCommand]
-    private async Task WriteToFriendAsync(EhotFriendRow row, CancellationToken ct)
-    {
-        OpenedProfile = null;
-        await SelectFriendAsync(row, ct).ConfigureAwait(true);
-    }
-
-    private void CloseProfileIf(EhotFriendRow row)
-    {
-        if (ReferenceEquals(OpenedProfile, row))
-        {
-            OpenedProfile = null;
-        }
-    }
+    private Task OpenFriendAsync(EhotFriendRow row, CancellationToken ct)
+        => _navigation.NavigateAsync<FriendProfileViewModel>(row, ct);
 
     [RelayCommand]
     private async Task SelectFriendAsync(EhotFriendRow row, CancellationToken ct)
@@ -309,7 +295,7 @@ public sealed partial class ChatsViewModel : ViewModelBase, IDisposable
     [RelayCommand]
     private async Task RateFriendAsync(string? starsText)
     {
-        var friend = OpenedProfile ?? SelectedFriend;
+        var friend = SelectedFriend;
         if (friend is null)
         {
             return;
@@ -452,7 +438,6 @@ public sealed partial class ChatsViewModel : ViewModelBase, IDisposable
         if (friends.IsSuccess)
         {
             var previous = SelectedFriend?.Nick;
-            var opened = OpenedProfile?.Nick;
             Friends.Clear();
             foreach (var f in friends.Value!)
             {
@@ -462,7 +447,6 @@ public sealed partial class ChatsViewModel : ViewModelBase, IDisposable
             }
 
             SelectedFriend = previous is null ? null : Friends.FirstOrDefault(r => r.Nick == previous);
-            OpenedProfile = opened is null ? null : Friends.FirstOrDefault(r => r.Nick == opened);
             foreach (var row in Friends)
             {
                 row.IsSelected = SelectedFriend is not null && ReferenceEquals(row, SelectedFriend);

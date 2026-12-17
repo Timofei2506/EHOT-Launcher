@@ -17,6 +17,8 @@
 //   POST /ehot-social/rooms/close                   -> {ok:true}
 //   POST /ehot-social/presence      {state, game?, server?}   -> {ok:true} (state: 'launcher' | 'in_game' | null)
 //   POST /ehot-social/friends/rate  {nick, stars}    -> {ok:true, reputation:{avg,count}}
+//   GET  /ehot-social/achievements?nick=nick         -> {achievements:[{id, unlockedAt}]}
+//   POST /ehot-social/achievements   {ids:[...]}      -> {ok:true, saved:N}
 // друзья в ответе /friends: + presence/presenceGame/presenceServer/heartbeatAt,
 //   reputation{avg,count}, activeDays (дней в игре за 90д), myRating, streakDays (🔥 совместных дней подряд)
 
@@ -474,6 +476,45 @@ Deno.serve(async (req) => {
         await admin.from("player_activity").upsert({ player_id: me.id, day: nowIso.slice(0, 10) });
       }
       return ok({ ok: true });
+    }
+
+    if (req.method === "GET" && path === "/achievements") {
+      const nick = (url.searchParams.get("nick") ?? "").trim();
+      if (!nick) return fail("Нужен параметр ?nick=ник");
+      const target = await findPlayerByNick(nick);
+      if (!target) return fail("Игрок не найден", 404);
+      const { data, error } = await admin
+        .from("player_achievements")
+        .select("advancement_id, unlocked_at")
+        .eq("player_id", target.id)
+        .order("unlocked_at", { ascending: true })
+        .limit(500);
+      if (error) throw new Error(`achievements failed: ${error.message}`);
+      return ok({
+        ok: true,
+        achievements: (data ?? []).map((r: any) => ({ id: r.advancement_id, unlockedAt: r.unlocked_at })),
+      });
+    }
+
+    if (req.method === "POST" && path === "/achievements") {
+      const body = await req.json().catch(() => ({}));
+      const raw = body?.ids;
+      if (!Array.isArray(raw)) return fail("Нужен массив ids");
+      const ids = [...new Set(
+        raw
+          .filter((v): v is string => typeof v === "string")
+          .map((v) => v.trim())
+          .filter((v) => /^[A-Za-z0-9_:.\-/]{1,128}$/.test(v)),
+      )].slice(0, 500);
+      if (ids.length === 0) return ok({ ok: true, saved: 0 });
+      const nowIso = new Date().toISOString();
+      const rows = ids.map((id) => ({ player_id: me.id, advancement_id: id, unlocked_at: nowIso }));
+      // Уже открытые достижения не перезаписываем: дата первого открытия остаётся.
+      const { error } = await admin
+        .from("player_achievements")
+        .upsert(rows, { onConflict: "player_id,advancement_id", ignoreDuplicates: true });
+      if (error) throw new Error(`achievements save failed: ${error.message}`);
+      return ok({ ok: true, saved: ids.length });
     }
 
     if (req.method === "POST" && path === "/friends/rate") {

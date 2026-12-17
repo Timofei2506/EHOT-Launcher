@@ -76,3 +76,15 @@ public sealed class InstalledBadgeBrushConverter : IValueConverter
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
         => throw new NotSupportedException();
 }
+
+/// <summary>Открытое достижение — яркое, закрытое — приглушённое.</summary>
+public sealed class UnlockedToOpacityConverter : IValueConverter
+{
+    public static UnlockedToOpacityConverter Instance { get; } = new();
+
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
+        => value is bool unlocked && unlocked ? 1.0 : 0.38;
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
+        => throw new NotSupportedException();
+}

@@ -46,6 +46,7 @@ public sealed class NavigationSmokeTests
         { "builds", "BuildsView" },
         { "settings", "SettingsView" },
         { "profile", "ProfileView" },
+        { "friend-profile", "FriendProfileView" },
         { "downloads", "DownloadsView" },
         { "import", "ImportView" },
         { "network", "GameNetworkView" }

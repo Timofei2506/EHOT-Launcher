@@ -37,7 +37,51 @@
               <Border Padding="16" MinHeight="94" CornerRadius="10" Background="#D323141B" BorderBrush="#42232B" BorderThickness="1"><StackPanel Spacing="8"><StackPanel Orientation="Horizontal" Spacing="7"><Path Data="{StaticResource IconClock}" Classes="icon" Width="17" Height="17"/><TextBlock Text="В игре" FontSize="12" Foreground="#D7B7B9"/></StackPanel><TextBlock Text="{Binding StatInGame}" FontWeight="Bold" FontSize="14" Foreground="White" ToolTip.Tip="Время в игре пока не отслеживается"/></StackPanel></Border>
             </UniformGrid>
             <Border CornerRadius="10" Padding="16" Background="#C2201219" BorderBrush="#49242C" BorderThickness="1" MinHeight="160">
-              <StackPanel Spacing="14"><TextBlock Text="Мои достижения" FontSize="16" FontWeight="Bold" Foreground="White"/><TextBlock Text="Достижения пока не отслеживаются." Foreground="#C7A2A7" TextWrapping="Wrap"/><StackPanel Orientation="Horizontal" Spacing="10" Opacity="0.35"><Path Data="{StaticResource IconTrophy}" Fill="#FF8A22" Width="32" Height="32" Stretch="Uniform"/><Path Data="{StaticResource IconFlame}" Fill="#FF8A22" Width="32" Height="32" Stretch="Uniform"/></StackPanel></StackPanel>
+              <StackPanel Spacing="12">
+                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+                  <StackPanel Spacing="2">
+                    <TextBlock Text="Мои достижения" FontSize="16" FontWeight="Bold" Foreground="White" />
+                    <TextBlock Text="Одиночные миры Minecraft · синхронизируются с профилем EHOT" Classes="caption" FontSize="11" />
+                  </StackPanel>
+                  <TextBlock Grid.Column="1" Text="{Binding AchievementProgress}" FontSize="15" FontWeight="Bold"
+                             Foreground="#FFB26B" VerticalAlignment="Center" />
+                  <Button Grid.Column="2" Classes="icon" Command="{Binding RefreshAchievementsCommand}" ToolTip.Tip="Обновить достижения">
+                    <Path Data="{StaticResource IconRefresh}" Classes="icon" Width="15" Height="15" />
+                  </Button>
+                </Grid>
+
+                <ScrollViewer MaxHeight="420" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <ItemsControl ItemsSource="{Binding Achievements}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                      <WrapPanel />
+                    </ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:EhotAchievementRow">
+                      <Border Width="214" MinHeight="92" Margin="0,0,8,8" CornerRadius="9" Padding="11"
+                              Background="#E91D0D13" BorderBrush="#643027" BorderThickness="1"
+                              Opacity="{Binding IsUnlocked, Converter={x:Static imgs:UnlockedToOpacityConverter.Instance}}">
+                        <StackPanel Spacing="3">
+                          <StackPanel Orientation="Horizontal" Spacing="7">
+                            <TextBlock Text="{Binding Icon}" FontSize="18" VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding Title}" FontSize="12" FontWeight="SemiBold" Foreground="White"
+                                       TextWrapping="Wrap" MaxWidth="165" />
+                          </StackPanel>
+                          <TextBlock Text="{Binding Description}" FontSize="9.5" Foreground="#C7A2A7" TextWrapping="Wrap" MaxLines="2" />
+                          <TextBlock Text="{Binding UnlockedLabel}" FontSize="8.5" Foreground="#FB923C" />
+                        </StackPanel>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                </ScrollViewer>
+
+                <StackPanel IsVisible="{Binding !HasUnlockedAchievements}" Orientation="Horizontal" Spacing="10" Opacity="0.6">
+                  <Path Data="{StaticResource IconTrophy}" Fill="#FF8A22" Width="28" Height="28" Stretch="Uniform" />
+                  <TextBlock Text="Пока нет открытых достижений. Поиграйте в одиночном мире — лаунчер сам заметит прогресс." Classes="caption" VerticalAlignment="Center" TextWrapping="Wrap" />
+                </StackPanel>
+              </StackPanel>
             </Border>
           </StackPanel>
           <StackPanel Grid.Column="1" Spacing="12">

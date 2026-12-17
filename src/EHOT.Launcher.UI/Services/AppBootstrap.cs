@@ -145,6 +145,7 @@ public static class AppBootstrap
         services.AddSingleton<FriendRoomsState>();
         services.AddSingleton<IRoomInternetRelay, RoomInternetRelay>();
         services.AddSingleton<RoomJoinService>();
+        services.AddSingleton<IAchievementService, AchievementService>();
         services.AddSingleton<IClipboardService, ClipboardService>();
         services.AddSingleton<IGalleryService, GalleryService>();
         services.AddSingleton<IServerCatalogService, ServerCatalogService>();
@@ -175,6 +176,7 @@ public static class AppBootstrap
         services.AddSingleton<EhotAuthViewModel>();
         services.AddSingleton<ProfileViewModel>();
         services.AddSingleton<ChatsViewModel>();
+        services.AddSingleton<FriendProfileViewModel>();
         services.AddSingleton<RoomsViewModel>();
         services.AddSingleton<DownloadsViewModel>();
         services.AddSingleton<SettingsViewModel>();

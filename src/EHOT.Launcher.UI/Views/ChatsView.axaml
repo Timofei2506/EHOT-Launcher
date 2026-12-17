@@ -104,7 +104,7 @@
               </ItemsControl>
             </StackPanel>
 
-            <!-- Список друзей: клик — карточка игрока -->
+            <!-- Список друзей: клик — страница профиля -->
             <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto">
               <Grid>
                 <ItemsControl ItemsSource="{Binding Friends}" IsVisible="{Binding HasFriends}">
@@ -237,89 +237,5 @@
       </Grid>
     </Grid>
 
-    <!-- ══════════ Оверлей: профиль игрока ══════════ -->
-    <Border IsVisible="{Binding HasOpenedProfile}" Background="#B8111216" ZIndex="30">
-      <Panel HorizontalAlignment="Center" VerticalAlignment="Center">
-        <Border Classes="glass-card" CornerRadius="20" Padding="26" Width="400"
-                Background="{StaticResource GlassCardBrush}" BorderBrush="{StaticResource GlassBorderBrush}" BorderThickness="1">
-          <StackPanel Spacing="14">
-            <Grid ColumnDefinitions="*,Auto">
-              <TextBlock Text="Профиль игрока" Classes="eyebrow" VerticalAlignment="Center" />
-              <Button Grid.Column="1" Classes="icon" Command="{Binding CloseProfileCommand}" ToolTip.Tip="Закрыть" Width="28" Height="28">
-                <Path Data="{StaticResource IconClose}" Classes="icon" Width="14" Height="14" />
-              </Button>
-            </Grid>
-
-            <!-- Аватар + ник -->
-            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
-              <Panel Width="88" Height="92">
-                <Border CornerRadius="18" ClipToBounds="True" IsVisible="{Binding OpenedProfile.SkinPath, Converter={x:Static ObjectConverters.IsNull}}"
-                        Background="{StaticResource GlassSurfaceBrush}" BorderBrush="{StaticResource BorderSoftBrush}" BorderThickness="1">
-                  <TextBlock Text="{Binding OpenedProfile.Initial}" FontSize="30" FontWeight="Bold"
-                             HorizontalAlignment="Center" VerticalAlignment="Center" />
-                </Border>
-                <Border CornerRadius="18" ClipToBounds="True" IsVisible="{Binding OpenedProfile.SkinPath, Converter={x:Static ObjectConverters.IsNotNull}}"
-                        Background="{StaticResource GlassSurfaceBrush}" BorderBrush="{StaticResource BorderSoftBrush}" BorderThickness="1">
-                  <Image Stretch="Uniform" RenderOptions.BitmapInterpolationMode="None"
-                         Source="{Binding OpenedProfile.SkinPath, Converter={x:Static conv:SkinFaceConverter.Instance}}" />
-                </Border>
-                <Ellipse Width="18" Height="18" HorizontalAlignment="Right" VerticalAlignment="Bottom"
-                         Fill="{Binding OpenedProfile.PresenceBrush}" Stroke="{StaticResource GlassCardBrush}" StrokeThickness="3" />
-              </Panel>
-              <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
-                <TextBlock Text="{Binding OpenedProfile.Nick}" Classes="h2" TextWrapping="Wrap" />
-                <TextBlock Text="{Binding OpenedProfile.PresenceLabel}" Classes="caption" FontSize="11"
-                           Foreground="{Binding OpenedProfile.PresenceBrush}" TextWrapping="Wrap" />
-              </StackPanel>
-            </Grid>
-
-            <!-- Репутация / активность / серия -->
-            <Border CornerRadius="12" Padding="12" Background="{StaticResource GlassSurfaceBrush}">
-              <StackPanel Spacing="5">
-                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
-                  <TextBlock Text="★" FontSize="16" Foreground="#FBBF24" VerticalAlignment="Center" />
-                  <TextBlock Grid.Column="1" Text="{Binding OpenedProfile.ReputationLine}" FontSize="12"
-                             VerticalAlignment="Center" TextWrapping="Wrap" />
-                </Grid>
-                <TextBlock Text="{Binding OpenedProfile.StreakLine}" FontSize="11.5" Foreground="#FB923C"
-                           IsVisible="{Binding OpenedProfile.HasStreak}" />
-              </StackPanel>
-            </Border>
-
-            <!-- Оценить -->
-            <StackPanel Spacing="4">
-              <TextBlock Text="ВАША ОЦЕНКА" Classes="eyebrow" />
-              <StackPanel Orientation="Horizontal" Spacing="6">
-                <Button Classes="icon" Content="★" FontSize="17" Width="32" Height="32" ToolTip.Tip="1★"
-                        Command="{Binding RateFriendCommand}" CommandParameter="1" />
-                <Button Classes="icon" Content="★" FontSize="17" Width="32" Height="32" ToolTip.Tip="2★"
-                        Command="{Binding RateFriendCommand}" CommandParameter="2" />
-                <Button Classes="icon" Content="★" FontSize="17" Width="32" Height="32" ToolTip.Tip="3★"
-                        Command="{Binding RateFriendCommand}" CommandParameter="3" />
-                <Button Classes="icon" Content="★" FontSize="17" Width="32" Height="32" ToolTip.Tip="4★"
-                        Command="{Binding RateFriendCommand}" CommandParameter="4" />
-                <Button Classes="icon" Content="★" FontSize="17" Width="32" Height="32" ToolTip.Tip="5★"
-                        Command="{Binding RateFriendCommand}" CommandParameter="5" />
-                <TextBlock Text="{Binding OpenedProfile.MyRatingLine}" Classes="caption" FontSize="9.5"
-                           VerticalAlignment="Center" Margin="4,0,0,0" Opacity="0.8" />
-              </StackPanel>
-            </StackPanel>
-
-            <!-- Действия -->
-            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-              <Button Grid.Column="0" Classes="primary" Content="Написать" HorizontalContentAlignment="Center"
-                      Command="{Binding WriteToFriendCommand}" CommandParameter="{Binding OpenedProfile}" />
-              <Button Grid.Column="1" Classes="primary" Content="Войти"
-                      IsVisible="{Binding OpenedHasRoom}"
-                      ToolTip.Tip="{Binding OpenedProfile.FriendRoom.Address}"
-                      Command="{Binding JoinRoomCommand}" CommandParameter="{Binding OpenedProfile.FriendRoom}" />
-            </Grid>
-            <Button Classes="danger" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                    Content="Убрать из друзей"
-                    Command="{Binding RemoveFriendCommand}" CommandParameter="{Binding OpenedProfile}" />
-          </StackPanel>
-        </Border>
-      </Panel>
-    </Border>
   </Panel>
 </UserControl>

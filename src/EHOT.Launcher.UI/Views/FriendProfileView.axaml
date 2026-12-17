@@ -1,0 +1,156 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:EHOT.Launcher.UI.ViewModels"
+             xmlns:conv="using:EHOT.Launcher.UI.Converters"
+             x:Class="EHOT.Launcher.UI.Views.FriendProfileView"
+             x:DataType="vm:FriendProfileViewModel">
+
+  <Grid>
+    <Image Source="avares://EHOT.Launcher/Assets/chats-background.png" Stretch="UniformToFill" Opacity="0.26" IsHitTestVisible="False" />
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+      <StackPanel Margin="8,2,8,20" Spacing="18">
+
+        <StackPanel Orientation="Horizontal" Spacing="20">
+          <Button Classes="ghost" Content="‹  Назад" Padding="8,5" Command="{Binding BackCommand}" />
+          <TextBlock Text="Профиль друга" FontSize="20" FontWeight="Bold" Foreground="White" VerticalAlignment="Center" />
+        </StackPanel>
+
+        <Grid IsVisible="{Binding HasFriend}" ColumnDefinitions="Auto,*" ColumnSpacing="20">
+          <Panel Width="128" Height="132" VerticalAlignment="Center">
+            <Border CornerRadius="24" ClipToBounds="True" IsVisible="{Binding Friend.SkinPath, Converter={x:Static ObjectConverters.IsNull}}"
+                    Background="#331622" BorderBrush="#FF791E" BorderThickness="2">
+              <TextBlock Text="{Binding Friend.Initial}" FontSize="42" FontWeight="Bold" Foreground="White"
+                         HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Border>
+            <Border CornerRadius="24" ClipToBounds="True" IsVisible="{Binding Friend.SkinPath, Converter={x:Static ObjectConverters.IsNotNull}}"
+                    Background="#331622" BorderBrush="#FF791E" BorderThickness="2">
+              <Image Stretch="Uniform" RenderOptions.BitmapInterpolationMode="None"
+                     Source="{Binding Friend.SkinPath, Converter={x:Static conv:SkinFaceConverter.Instance}}" />
+            </Border>
+            <Ellipse Width="22" Height="22" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,4,4"
+                     Fill="{Binding Friend.PresenceBrush}" Stroke="#1B0D11" StrokeThickness="3" />
+          </Panel>
+
+          <StackPanel Grid.Column="1" Spacing="10" VerticalAlignment="Center">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <TextBlock Text="{Binding Friend.Nick}" FontSize="26" FontWeight="ExtraBold" Foreground="White" />
+              <Path Data="{StaticResource IconCrown}" Width="20" Height="20" Fill="#FF9A2E" Stretch="Uniform"
+                    VerticalAlignment="Center" IsVisible="{Binding Friend.Verified}" />
+            </StackPanel>
+            <TextBlock Text="{Binding Friend.PresenceLabel}" FontSize="13" Foreground="{Binding Friend.PresenceBrush}" />
+            <TextBlock Text="{Binding SinceLine}" Classes="caption" FontSize="11" />
+            <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,4,0,0">
+              <Button Classes="primary" Content="Написать" Command="{Binding WriteCommand}" />
+              <Button Classes="primary" Content="Войти в комнату" IsVisible="{Binding HasFriendRoom}"
+                      ToolTip.Tip="{Binding Friend.FriendRoom.Address}" Command="{Binding JoinRoomCommand}" />
+              <Button Classes="ghost" Content="Обновить" Command="{Binding RefreshCommand}" IsEnabled="{Binding !IsBusy}" />
+            </StackPanel>
+          </StackPanel>
+        </Grid>
+
+        <StackPanel IsVisible="{Binding !HasFriend}" Spacing="8" Margin="0,30">
+          <TextBlock Text="Друг не найден" Classes="h2" />
+          <TextBlock Text="Возможно, игрок удалил вас из друзей или профиль ещё не загрузился." Classes="caption" TextWrapping="Wrap" />
+        </StackPanel>
+
+        <UniformGrid Columns="4" IsVisible="{Binding HasFriend}">
+          <Border Margin="0,0,10,0" Padding="16" MinHeight="94" CornerRadius="10" Background="#D323141B" BorderBrush="#42232B" BorderThickness="1">
+            <StackPanel Spacing="8">
+              <TextBlock Text="Репутация" FontSize="12" Foreground="#D7B7B9" />
+              <TextBlock Text="{Binding Friend.ReputationLine}" FontWeight="Bold" FontSize="13" Foreground="White" TextWrapping="Wrap" />
+            </StackPanel>
+          </Border>
+          <Border Margin="0,0,10,0" Padding="16" MinHeight="94" CornerRadius="10" Background="#D323141B" BorderBrush="#42232B" BorderThickness="1">
+            <StackPanel Spacing="8">
+              <TextBlock Text="В игре" FontSize="12" Foreground="#D7B7B9" />
+              <TextBlock Text="{Binding Friend.ActiveDays, StringFormat='{}{0} дн.'}" FontWeight="Bold" FontSize="18" Foreground="White" />
+            </StackPanel>
+          </Border>
+          <Border Margin="0,0,10,0" Padding="16" MinHeight="94" CornerRadius="10" Background="#D323141B" BorderBrush="#42232B" BorderThickness="1">
+            <StackPanel Spacing="8">
+              <TextBlock Text="Серия" FontSize="12" Foreground="#D7B7B9" />
+              <TextBlock Text="{Binding StreakLine}" FontWeight="Bold" FontSize="12" Foreground="#FB923C" TextWrapping="Wrap" />
+            </StackPanel>
+          </Border>
+          <Border Padding="16" MinHeight="94" CornerRadius="10" Background="#D323141B" BorderBrush="#42232B" BorderThickness="1">
+            <StackPanel Spacing="8">
+              <TextBlock Text="Достижения" FontSize="12" Foreground="#D7B7B9" />
+              <TextBlock Text="{Binding AchievementProgress}" FontWeight="Bold" FontSize="18" Foreground="White" />
+            </StackPanel>
+          </Border>
+        </UniformGrid>
+
+        <Border CornerRadius="10" Padding="18" Background="#C2201219" BorderBrush="#49242C" BorderThickness="1"
+                IsVisible="{Binding HasFriend}">
+          <StackPanel Spacing="12">
+            <Grid ColumnDefinitions="*,Auto">
+              <StackPanel Spacing="4">
+                <TextBlock Text="Достижения в одиночной игре" FontSize="16" FontWeight="Bold" Foreground="White" />
+                <TextBlock Text="Прогресс друга по ванильным достижениям. Данные видят только друзья EHOT." Classes="caption" FontSize="11" />
+              </StackPanel>
+              <TextBlock Grid.Column="1" Text="{Binding AchievementProgress}" FontSize="15" FontWeight="Bold"
+                         Foreground="#FFB26B" VerticalAlignment="Center" />
+            </Grid>
+
+            <TextBlock Text="{Binding AchievementHint}" Classes="caption" FontSize="11" Foreground="#C7A2A7" />
+
+            <ItemsControl ItemsSource="{Binding Achievements}" IsVisible="{Binding HasAchievements}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <WrapPanel />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:EhotAchievementRow">
+                  <Border Width="238" MinHeight="104" Margin="0,0,10,10" CornerRadius="10" Padding="12"
+                          Background="#E91D0D13" BorderBrush="#643027" BorderThickness="1">
+                    <StackPanel Spacing="4">
+                      <StackPanel Orientation="Horizontal" Spacing="8">
+                        <TextBlock Text="{Binding Icon}" FontSize="20" VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding Title}" FontSize="12.5" FontWeight="SemiBold" Foreground="White"
+                                   TextWrapping="Wrap" MaxWidth="180" />
+                      </StackPanel>
+                      <TextBlock Text="{Binding Description}" FontSize="10" Foreground="#C7A2A7" TextWrapping="Wrap" MaxLines="2" />
+                      <TextBlock Text="{Binding UnlockedLabel}" FontSize="9" Foreground="#FB923C" />
+                    </StackPanel>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <StackPanel IsVisible="{Binding !HasAchievements}" Orientation="Horizontal" Spacing="10" Opacity="0.7">
+              <Path Data="{StaticResource IconTrophy}" Fill="#FF8A22" Width="28" Height="28" Stretch="Uniform" />
+              <TextBlock Text="Друг ещё не открыл достижения в одиночных мирах." Classes="caption" VerticalAlignment="Center" />
+            </StackPanel>
+          </StackPanel>
+        </Border>
+
+        <Border CornerRadius="10" Padding="16" Background="#D02D1516" BorderBrush="#A1421C" BorderThickness="1"
+                IsVisible="{Binding HasFriend}">
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Spacing="4">
+              <TextBlock Text="Оценить друга" FontSize="14" FontWeight="Bold" Foreground="White" />
+              <TextBlock Text="Ваша оценка видна другу и влияет на репутацию. Повторная оценка заменяет прежнюю."
+                         Classes="caption" FontSize="11" TextWrapping="Wrap" />
+            </StackPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+              <Button Classes="icon" Content="★" FontSize="15" Width="30" Height="30" ToolTip.Tip="1★"
+                      Command="{Binding RateCommand}" CommandParameter="1" />
+              <Button Classes="icon" Content="★" FontSize="15" Width="30" Height="30" ToolTip.Tip="2★"
+                      Command="{Binding RateCommand}" CommandParameter="2" />
+              <Button Classes="icon" Content="★" FontSize="15" Width="30" Height="30" ToolTip.Tip="3★"
+                      Command="{Binding RateCommand}" CommandParameter="3" />
+              <Button Classes="icon" Content="★" FontSize="15" Width="30" Height="30" ToolTip.Tip="4★"
+                      Command="{Binding RateCommand}" CommandParameter="4" />
+              <Button Classes="icon" Content="★" FontSize="15" Width="30" Height="30" ToolTip.Tip="5★"
+                      Command="{Binding RateCommand}" CommandParameter="5" />
+            </StackPanel>
+          </Grid>
+        </Border>
+
+        <Button Classes="danger" HorizontalAlignment="Left" Content="Убрать из друзей" Command="{Binding RemoveFriendCommand}"
+                IsVisible="{Binding HasFriend}" Margin="0,0,0,10" />
+      </StackPanel>
+    </ScrollViewer>
+  </Grid>
+</UserControl>

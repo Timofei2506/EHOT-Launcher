@@ -8,6 +8,8 @@
 | `ehot-social.index.ts` | **ehot-social** | Друзья, сообщения, комнаты, presence, рейтинг, серия 🔥 |
 | `ehot-skins.index.ts` | **ehot-skins** | Публичная выдача PNG-скина по нику (для Fabric-мода `skins-mod/`) |
 | `ehot-sysinfo.index.ts` | **ehot-sysinfo** | Приём отчётов о ПК: характеристики, полный лог сессии, моды |
+| `ehot-achievements.index.ts` | **ehot-achievements** | Достижения одиночных миров: чтение и синхронизация |
+| `ehot-achievements.sql` | схема | Таблица `player_achievements` |
 
 Общее для всех функций:
 
@@ -19,7 +21,15 @@
 
 Деплой: Supabase MCP `create_edge_function` / `update_edge_function` (slug = имя файла без `.index.ts`)
 с телом файла целиком. Схема и миграции — через `create_migration`
-(применённые: presence_ratings_activity, presence_server, create_player_system_specs).
+(применённые: presence_ratings_activity, presence_server, create_player_system_specs, player_achievements).
+
+## Достижения
+
+- `GET /ehot-achievements?nick=ник` — достижения любого игрока EHOT (нужна авторизация).
+- `POST /ehot-achievements {ids:[...]}` — пакетная синхронизация; до 500 ID за запрос,
+  повторная отправка не меняет дату первого открытия.
+- Лаунчер читает `saves/<мир>/advancements/*.json`, отправляет только ванильные ID из каталога.
+  Достижения модов остаются локальными и в профиль не попадают.
 
 ## ehot-sysinfo
 

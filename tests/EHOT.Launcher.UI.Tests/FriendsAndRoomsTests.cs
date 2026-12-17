@@ -28,7 +28,7 @@ namespace EHOT.Launcher.UI.Tests;
 public sealed class FriendsAndRoomsTests
 {
     [AvaloniaFact]
-    public async Task Chats_OpenFriend_Overlay_WriteAndRate()
+    public async Task Chats_OpenFriend_NavigatesToProfileAndRates()
     {
         var service = new FakeEhotAccountService();
         var fixture = CreateChatsFixture(service);
@@ -49,25 +49,19 @@ public sealed class FriendsAndRoomsTests
         Assert.NotNull(FindText(window, "4.8"));
         Assert.NotNull(FindText(window, "🔥 5"));
 
-        // Открываем оверлей профиля игрока
+        // Клик по другу открывает полноценную страницу профиля, а не оверлей.
         var friend = viewModel.Friends.First(f => f.Nick == "LunaVerified");
         viewModel.OpenFriendCommand.Execute(friend);
+        Assert.Equal(typeof(FriendProfileViewModel), fixture.Navigation.LastViewModelType);
+        Assert.Same(friend, fixture.Navigation.LastParameter);
+
+        // Оценка работает из открытого чата и сохраняется в строке друга.
+        await viewModel.SelectFriendCommand.ExecuteAsync(friend);
         Pump(window, TimeSpan.FromSeconds(1));
-
-        Assert.True(viewModel.HasOpenedProfile);
-        Assert.NotNull(FindText(window, "Профиль игрока"));
-        Assert.NotNull(FindText(window, "34д в игре")); // строка репутации включает активность
-        SaveScreen(window, "friend-profile-overlay.png");
-
-        // Оцениваем из оверлея — оценка сохраняется в строке друга
         await viewModel.RateFriendCommand.ExecuteAsync("5");
         Assert.Equal(5, friend.MyRating);
 
-        // «Написать» — карточка закрывается, чат открывается
-        await viewModel.WriteToFriendCommand.ExecuteAsync(friend);
-        Pump(window, TimeSpan.FromSeconds(1));
-
-        Assert.False(viewModel.HasOpenedProfile);
+        // Чат открыт, входящие от друга прочитаны.
         Assert.True(viewModel.HasSelectedFriend);
         Assert.Contains("LunaVerified", viewModel.ChatHeader);
         Assert.NotNull(FindText(window, "привет!"));
@@ -83,6 +77,49 @@ public sealed class FriendsAndRoomsTests
         Assert.Equal(before + 1, viewModel.Messages.Count);
 
         SaveScreen(window, "chats-signed-in.png");
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task FriendProfile_ShowsStatsAchievementsAndActions()
+    {
+        var service = new FakeEhotAccountService();
+        var fixture = CreateChatsFixture(service);
+        var achievements = new FakeAchievementService(
+        [
+            "minecraft:story/mine_diamond",
+            "minecraft:nether/root",
+            "mod:some/unknown"
+        ]);
+        var viewModel = new FriendProfileViewModel(
+            service, fixture.Navigation, new ToastService(), fixture.Join, achievements);
+
+        var friends = await service.GetFriendsAsync();
+        var friend = new EhotFriendRow(friends.Value!.First(player => player.Nick == "LunaVerified"));
+        await viewModel.OnNavigatedToAsync(friend);
+
+        Assert.Equal("LunaVerified", viewModel.Friend?.Nick);
+        Assert.Equal(2, viewModel.UnlockedAchievements);
+        Assert.StartsWith("2 / ", viewModel.AchievementProgress);
+        Assert.Equal(2, viewModel.Achievements.Count);
+        Assert.Contains(viewModel.Achievements, item => item.Id == "minecraft:story/mine_diamond" && item.IsUnlocked);
+        Assert.DoesNotContain(viewModel.Achievements, item => item.Id == "mod:some/unknown");
+
+        var window = new Window { Width = 1360, Height = 820, Content = new FriendProfileView { DataContext = viewModel } };
+        window.Show();
+        Pump(window, TimeSpan.FromSeconds(1));
+        Assert.NotNull(FindText(window, "Профиль друга"));
+        Assert.NotNull(FindText(window, "Достижения в одиночной игре"));
+        Assert.NotNull(FindText(window, "Алмазы!"));
+        SaveScreen(window, "friend-profile-page.png");
+
+        await viewModel.RateCommand.ExecuteAsync("5");
+        Assert.Equal(5, viewModel.Friend?.MyRating);
+
+        await viewModel.WriteCommand.ExecuteAsync(null);
+        Assert.Equal(typeof(ChatsViewModel), fixture.Navigation.LastViewModelType);
+        Assert.Same(viewModel.Friend, fixture.Navigation.LastParameter);
+
         window.Close();
     }
 
@@ -122,7 +159,7 @@ public sealed class FriendsAndRoomsTests
         window.Show();
         await vm.OnNavigatedToAsync();
         var friend = vm.Friends.First(f => f.Nick == "LunaVerified");
-        await vm.WriteToFriendCommand.ExecuteAsync(friend);
+        await vm.SelectFriendCommand.ExecuteAsync(friend);
         var before = vm.Messages.Count;
         await vm.InviteToRoomCommand.ExecuteAsync(null);
         Assert.Equal(before, vm.Messages.Count);
@@ -400,7 +437,12 @@ public sealed class FriendsAndRoomsTests
         viewModel.Dispose();
     }
 
-    private sealed record ChatsFixture(ChatsViewModel ViewModel, FakeGameLauncher Launcher, FakeClipboard Clipboard);
+    private sealed record ChatsFixture(
+        ChatsViewModel ViewModel,
+        FakeGameLauncher Launcher,
+        FakeClipboard Clipboard,
+        FakeNavigationService Navigation,
+        RoomJoinService Join);
 
     private sealed record RoomsFixture(RoomsViewModel ViewModel, FakeGameLauncher Launcher, FakeClipboard Clipboard, FakeLanDiscovery Lan);
 
@@ -428,8 +470,41 @@ public sealed class FriendsAndRoomsTests
         var rooms = new FriendRoomsState(service, toasts, log);
         var auth = new EhotAuthViewModel(service, toasts, new PresenceReporter(service, log, bus));
         var join = new RoomJoinService(new FakeAppState(), new FakeAccountSessionProvider(), launcher, toasts, bus, new AlwaysReachable());
-        var viewModel = new ChatsViewModel(service, toasts, new FakeAppPaths(), log, clipboard, join, rooms, auth);
-        return new ChatsFixture(viewModel, launcher, clipboard);
+        var navigation = new FakeNavigationService();
+        var viewModel = new ChatsViewModel(service, toasts, new FakeAppPaths(), log, clipboard, join, rooms, navigation, auth);
+        return new ChatsFixture(viewModel, launcher, clipboard, navigation, join);
+    }
+
+    private sealed class FakeNavigationService : INavigationService
+    {
+        public ViewModelBase? Current { get; private set; }
+
+        public NavigationEntry? CurrentEntry { get; private set; }
+
+        public IReadOnlyList<NavigationEntry> Entries { get; } = [];
+
+        public event Action<ViewModelBase>? Navigated;
+
+        public void RaiseNavigated(ViewModelBase viewModel) => Navigated?.Invoke(viewModel);
+
+        public Type? LastViewModelType { get; private set; }
+
+        public object? LastParameter { get; private set; }
+
+        public Task NavigateAsync(string key, object? parameter = null, CancellationToken ct = default)
+        {
+            LastViewModelType = null;
+            LastParameter = parameter;
+            return Task.CompletedTask;
+        }
+
+        public Task NavigateAsync<TViewModel>(object? parameter = null, CancellationToken ct = default)
+            where TViewModel : ViewModelBase
+        {
+            LastViewModelType = typeof(TViewModel);
+            LastParameter = parameter;
+            return Task.CompletedTask;
+        }
     }
 
     private static RoomsFixture CreateRoomsFixture(FakeEhotAccountService service, IRoomInternetRelay? relay = null)
@@ -585,6 +660,25 @@ public sealed class FriendsAndRoomsTests
         public void Warn(string category, string message, Exception? ex = null) { }
         public void Error(string category, string message, Exception? ex = null) { }
         public Task FlushAsync() => Task.CompletedTask;
+    }
+
+    private sealed class FakeAchievementService(IEnumerable<string> unlockedIds) : IAchievementService
+    {
+        private readonly AchievementSnapshot _snapshot = new(
+            new HashSet<string>(unlockedIds, StringComparer.Ordinal),
+            new Dictionary<string, DateTimeOffset>
+            {
+                ["minecraft:story/mine_diamond"] = new DateTimeOffset(2026, 12, 1, 12, 0, 0, TimeSpan.Zero)
+            });
+
+        public Task<AchievementSnapshot> ScanLocalAsync(CancellationToken ct = default)
+            => Task.FromResult(_snapshot);
+
+        public Task<AchievementSnapshot> SyncLocalAsync(CancellationToken ct = default)
+            => Task.FromResult(_snapshot);
+
+        public Task<AchievementSnapshot> GetRemoteAsync(string nick, CancellationToken ct = default)
+            => Task.FromResult(_snapshot);
     }
 
     private sealed class FakeEhotAccountService : IEhotAccountService
