@@ -1,41 +1,41 @@
 {
-  "version": "2.0.6",
-  "publishedAt": "2026-12-17T01:23:42Z",
-  "notes": "## Запуск игры\n\n- Проверка обновлений модов перед запуском получила общий бюджет 15 секунд: зависший запрос к Modrinth больше не задерживает игру по 45 секунд.\n- Если проверка не успела, лаунчер запускает игру с текущими версиями модов и повторит проверку в следующий раз.\n- Найденные обновления по-прежнему скачиваются и устанавливаются; бюджет касается только поиска новых версий.",
+  "version": "2.1.0",
+  "publishedAt": "2026-12-17T02:01:55Z",
+  "notes": "## Друзья и достижения\n\n- Профиль друга теперь открывается отдельной страницей, а не всплывающей карточкой: статус, репутация, серия, комната, действия и достижения.\n- Лаунчер читает достижения одиночных миров Minecraft (advancements) и показывает прогресс в профиле — без модов.\n- Достижения синхронизируются с профилем EHOT и видны друзьям; достижения модов остаются локальными.\n- Добавлен каталог ванильных достижений с русскими названиями и описаниями.",
   "files": [
     {
       "kind": "win",
-      "name": "EHOT-Launcher-2.0.6-win-x64-setup.exe",
-      "size": 63750807,
-      "sha256": "1d21d5a301608316ce8776e412e06505dea4ac3ce696a378a2ad19c04f11f232",
+      "name": "EHOT-Launcher-2.1.0-win-x64-setup.exe",
+      "size": 63773073,
+      "sha256": "737de19afc3a56c121938b176165db671a2bacf96f85603ba1db0b5466afd5e6",
       "platform": "Windows x64"
     },
     {
       "kind": "mac-arm",
-      "name": "EHOT-Launcher-2.0.6-osx-arm64.dmg",
-      "size": 81715457,
-      "sha256": "47f849da5ce2e65176bdc51708825d6b91f393128e2c1eea7705a52edb302f3d",
+      "name": "EHOT-Launcher-2.1.0-osx-arm64.dmg",
+      "size": 82201496,
+      "sha256": "dc9326122677df6096864133318a9fea1525cd67ad380b96eeea8f5f9d742d32",
       "platform": "macOS Apple Silicon"
     },
     {
       "kind": "mac-x64",
-      "name": "EHOT-Launcher-2.0.6-osx-x64.dmg",
-      "size": 84114477,
-      "sha256": "7a4fc429c26afd8b5bc1ddde6da181525dd24c084addab560b13d3f0392b67c2",
+      "name": "EHOT-Launcher-2.1.0-osx-x64.dmg",
+      "size": 84076675,
+      "sha256": "2e8fb619b6b27cc8a4ae078a33d0c0c3c782184c6939603408aebd3ed6e363ee",
       "platform": "macOS Intel"
     },
     {
       "kind": "linux-x64",
-      "name": "EHOT-Launcher-2.0.6-linux-x64.tar.gz",
-      "size": 73723071,
-      "sha256": "8008803c5f92a42c1664489719665531898749fd08fc60af9a43e6dd9c6fa7b9",
+      "name": "EHOT-Launcher-2.1.0-linux-x64.tar.gz",
+      "size": 73752031,
+      "sha256": "f62f2d89f33d3d921a884cd4be2e232da75a22b13c7d58cd9632846d871fcf7d",
       "platform": "Linux x64"
     },
     {
       "kind": "linux-deb",
-      "name": "EHOT-Launcher-2.0.6-linux-x64.deb",
-      "size": 63044334,
-      "sha256": "36eb4d02c1d1583d528e2233df35573442821d1a63eb8018e8aec97864d280b6",
+      "name": "EHOT-Launcher-2.1.0-linux-x64.deb",
+      "size": 63066024,
+      "sha256": "d28a7e1665005303b505e1b73ca3454374a4717fa492adb5afbfad607cbb17f3",
       "platform": "Linux x64 (Ubuntu/Debian)"
     }
   ],
