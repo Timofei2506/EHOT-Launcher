@@ -443,6 +443,11 @@ public sealed class LoaderInstaller(
             return OperationResult<string>.Fail(java.Code, java.Message ?? "Для установки Forge требуется Java 17+.");
         }
 
+        if (await ForgeLauncherProfileBootstrap.EnsureAsync(minecraftDirectory, ct).ConfigureAwait(false))
+        {
+            log.Info("Loader", "Создан минимальный launcher_profiles.json для установщика Forge.");
+        }
+
         progress?.Report(new InstallProgress("Запуск установщика", 0.6));
 
         var psi = new ProcessRequest(
@@ -453,7 +458,7 @@ public sealed class LoaderInstaller(
         var result = await runner.RunAsync(psi, ct).ConfigureAwait(false);
         if (result.ExitCode != 0)
         {
-            log.Warn("Loader", $"Установщик {loader} вернул код {result.ExitCode}: {result.StandardError}");
+            log.Warn("Loader", $"Установщик {loader} вернул код {result.ExitCode}:{Environment.NewLine}{FormatInstallerOutput(result)}");
             return OperationResult<string>.Fail(ErrorCode.InstallIncomplete,
                 $"Установщик {loader} завершился с кодом {result.ExitCode}. Подробности — в логе лаунчера.");
         }
@@ -472,6 +477,33 @@ public sealed class LoaderInstaller(
         progress?.Report(new InstallProgress("Готово", 1));
         log.Info("Loader", $"Установлен {loader} {loaderVersion} → {versionId}");
         return OperationResult<string>.Ok(versionId);
+    }
+
+    internal static string FormatInstallerOutput(ProcessResult result)
+    {
+        var output = new List<string>(2);
+        AddProcessOutput(output, "stdout", result.StandardOutput);
+        AddProcessOutput(output, "stderr", result.StandardError);
+        return output.Count == 0
+            ? "Установщик не вывел данные в stdout/stderr."
+            : string.Join(Environment.NewLine, output);
+    }
+
+    private static void AddProcessOutput(List<string> output, string name, string value)
+    {
+        var text = value.Trim();
+        if (text.Length == 0)
+        {
+            return;
+        }
+
+        const int maxLength = 12_000;
+        if (text.Length > maxLength)
+        {
+            text = "[начало вывода сокращено]\n" + text[^maxLength..];
+        }
+
+        output.Add($"{name}:{Environment.NewLine}{text}");
     }
 
     private sealed class FabricLoaderEntry
